@@ -47,7 +47,7 @@ Work on branch `task/portal-day-mexico-time`, cut from an up-to-date `main` that
 - [x] 7.3 With a throwaway read-only script, not committed, load the real access-granting subscriptions and print each client's grid cell, renewal date and Semana row count under the old and new code, at 10:00 and 19:30 Mexico City time. Verify every difference is explained by this change or by the seed's midnight-UTC periods.
 - [x] 7.4 Run the cron route locally with `?dryRun=1` before and after the change, at the same hour. Verify the `candidates` counts match and that any difference in `byRule` is explained. Never run it without `dryRun`.
 - [ ] 7.5 After 18:00 Mexico City time, open the Preview as a seeded client. Verify Hoy, Semana and the other headers show that same day. In Ajustes and the admin payments table, verify the payment dates match each other. Then save one exercise in Hoy as a seeded client with no log for that day, reload, and verify the save is accepted and still there, dated that day in Historial. If no evening check is possible before merge, say so in the PR.
-- [ ] 7.6 Run `/security-review`, since the diff touches a webhook handler and service-role code. Verify each finding is fixed or dismissed with a reason in the PR body.
+- [x] 7.6 Run `/security-review`, since the diff touches a webhook handler and service-role code. Verify each finding is fixed or dismissed with a reason in the PR body.
 - [ ] 7.7 Open the PR. Verify its body states whether the final diff touched a silent-defect surface listed in `CLAUDE.md` (the plan expects none), flags that calendar-day conversions are the same kind of silent risk, and carries the results of 7.2 to 7.5. Merge it before 18:00 Mexico City time (see design.md, Risks).
 
 ## Workflow follow-up
