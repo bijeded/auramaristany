@@ -1,4 +1,5 @@
 schema: spec-driven
+skillsScope: project
 
 # WHAT OPENSPEC INJECTS WHILE PLANNING.
 # This file shapes proposals, specs, designs and task lists. It does not govern how code
@@ -70,7 +71,7 @@ rules:
 
   specs:
     - Every spec file has a real "## Purpose" section. A missing one blocks the
-      delta-spec sync that /opsx:archive performs.
+      delta-spec sync that /openspec-archive-change performs.
     - Requirements state observable behavior, not implementation. One behavior per
       requirement, each with scenarios that test it rather than restate it.
     - Enumerate surfaces by the shape of the content, not by one property spelling or
@@ -110,8 +111,8 @@ rules:
     - Manual smoke steps must be possible with the data that actually exists, and must
       be non-destructive.
     - A change that declared a sensitive surface gets an explicit /security-review task
-      before the PR is opened. Never write a /code-review task — that command belongs to
-      the maintainer alone and cannot be model-invoked (CLAUDE.md -> Review).
+      before the PR is opened. One that touches a silent-defect surface gets an explicit
+      /code-review task at the same point (CLAUDE.md -> Review).
     - "The final task is the PR handoff, and it states whether the diff touched a
       silent-defect surface: enum or status unions, money vs. people aggregation,
       cancellation state, migrations, RLS, anything with a DB CHECK."
@@ -135,6 +136,6 @@ operations:
         prevent.
   archive:
     guidance:
-      - Say yes to the delta-spec sync. /opsx:archive does not merge the deltas into
+      - Say yes to the delta-spec sync. /openspec-archive-change does not merge the deltas into
         openspec/specs/ on its own, and an unsynced archive leaves the main specs
         describing a system that no longer exists, with no change folder left to notice.
