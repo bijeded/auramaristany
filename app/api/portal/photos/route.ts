@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { mexicoDay } from "@/lib/calendar-day";
 import { validatePhotoUpload } from "@/lib/portal/photo-validation";
 
 export async function POST(req: Request) {
@@ -34,7 +35,6 @@ export async function POST(req: Request) {
 
   const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
   const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-  const today = new Date().toISOString().split("T")[0];
 
   const admin = createServiceClient();
   const { error: uploadError } = await admin.storage
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     .insert({
       profile_id: user.id,
       storage_path: path,
-      taken_at: today,
+      taken_at: mexicoDay(new Date()),
       caption,
     })
     .select("id")

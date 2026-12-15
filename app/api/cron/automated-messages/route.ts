@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { serverToday } from "@/lib/content/server-today";
+import { mexicoDay } from "@/lib/calendar-day";
+import { serverNow } from "@/lib/content/server-today";
 import { candidatePeriodKeys, evaluateNotices, resolveMaxPerRun } from "@/lib/cron/notice-rules";
 import {
   NoticeQueryError,
@@ -52,7 +53,10 @@ export async function GET(request: Request) {
   }
 
   const dryRun = new URL(request.url).searchParams.get("dryRun") === "1";
-  const now = serverToday();
+  // Una sola lectura del reloj: el momento, para saber si una llamada aún es
+  // futura, y su día, para las reglas.
+  const now = serverNow();
+  const today = mexicoDay(now);
   const maxPerRun = resolveMaxPerRun(process.env.AUTOMATED_MESSAGES_MAX_PER_RUN);
 
   try {
@@ -64,10 +68,10 @@ export async function GET(request: Request) {
     const [cells, candidates] = await Promise.all([getAgendarCells(), getNoticeCandidates(now)]);
     const sentKeys = await getSentKeys(
       candidates.map((c) => c.profile_id),
-      candidatePeriodKeys(candidates, now)
+      candidatePeriodKeys(candidates, today)
     );
 
-    const intents = evaluateNotices(candidates, cells, sentKeys, templates, now);
+    const intents = evaluateNotices(candidates, cells, sentKeys, templates, today);
 
     if (intents.length > maxPerRun) {
       console.error(

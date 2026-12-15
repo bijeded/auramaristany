@@ -223,13 +223,12 @@ export async function getTodayContent(
   const blocks = rawBlocks as BlockRow[] | null;
 
   // 5. Load any existing progress log for today
-  const todayDate = today.toISOString().split("T")[0];
   const { data: rawLog } = await supabase
     .from("progress_logs")
     .select("id, completed, exercises_done, general_notes:notes")
     .eq("profile_id", userId)
     .eq("program_day_id", day.id)
-    .eq("log_date", todayDate)
+    .eq("log_date", today)
     .maybeSingle();
 
   // SDK types the aliased select (general_notes:notes); cast to LogRow to align.
@@ -244,7 +243,7 @@ export async function getTodayContent(
     programSlug,
     subscriptionId: sub.id,
     existingLog,
-    effectiveDate: todayDate,
+    effectiveDate: today,
   };
 }
 

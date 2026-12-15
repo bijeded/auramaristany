@@ -13,13 +13,14 @@ import {
   type NoticeCandidate,
   type NoticeTemplates,
 } from "@/lib/cron/notice-rules";
+import { mexicoDay, storedDay } from "@/lib/calendar-day";
 
 // --- Fixtures -------------------------------------------------------------
 // Periodo que arranca en MIÉRCOLES 2026-07-01. Para esta clienta:
 //   día 1 = W1 miércoles · día 2 = W1 jueves · día 3 = W1 viernes
 //   día 15 = W3 miércoles (14 días = exactamente 2 semanas)
 const SERIES = "series-mes-1";
-const PERIOD_START = "2026-07-01T00:00:00Z";
+const PERIOD_START = "2026-07-01T15:00:00Z";
 
 const base: NoticeCandidate = {
   profile_id: "p1",
@@ -46,7 +47,7 @@ const cells = new Set([
   agendarCellKey(SERIES, 1, "viernes"),
 ]);
 
-const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
+const at = storedDay;
 
 // --- isFirstDayOfAgendarRun ----------------------------------------------
 describe("isFirstDayOfAgendarRun", () => {
@@ -75,7 +76,7 @@ describe("isFirstDayOfAgendarRun", () => {
     const bea: NoticeCandidate = {
       ...base,
       profile_id: "p2",
-      current_period_start: "2026-06-28T00:00:00Z", // domingo
+      current_period_start: "2026-06-28T15:00:00Z", // domingo
     };
 
     // Act — 2026-07-01 (miércoles) es día 4 de Bea y día 1 de Ana.
@@ -128,7 +129,7 @@ describe("isFirstDayOfAgendarRun", () => {
     it("dispara el día 1 cuando la ventana ya está abierta ese mismo día", () => {
       // Arrange — periodo que arranca en MIÉRCOLES: su día 1 cae dentro de la
       // ventana, y la víspera (martes) también está en la ventana.
-      const cand = { ...base, current_period_start: "2026-07-01T00:00:00Z" };
+      const cand = { ...base, current_period_start: "2026-07-01T15:00:00Z" };
 
       // Act
       const result = isFirstDayOfAgendarRun(cand, win, at("2026-07-01"));
@@ -138,24 +139,49 @@ describe("isFirstDayOfAgendarRun", () => {
     });
 
     it("dispara el día 1 para quien empieza en jueves (antes se retrasaba al día 7)", () => {
-      const cand = { ...base, current_period_start: "2026-07-02T00:00:00Z" }; // jueves
+      const cand = { ...base, current_period_start: "2026-07-02T15:00:00Z" }; // jueves
       expect(isFirstDayOfAgendarRun(cand, win, at("2026-07-02"))).toBe(true);
     });
 
     it("dispara el día 1 para quien empieza en viernes (antes se retrasaba al día 6)", () => {
-      const cand = { ...base, current_period_start: "2026-07-03T00:00:00Z" }; // viernes
+      const cand = { ...base, current_period_start: "2026-07-03T15:00:00Z" }; // viernes
       expect(isFirstDayOfAgendarRun(cand, win, at("2026-07-03"))).toBe(true);
     });
 
     it("no dispara el día 1 si ese día no hay ventana abierta", () => {
-      const cand = { ...base, current_period_start: "2026-07-04T00:00:00Z" }; // sábado
+      const cand = { ...base, current_period_start: "2026-07-04T15:00:00Z" }; // sábado
       expect(isFirstDayOfAgendarRun(cand, win, at("2026-07-04"))).toBe(false);
     });
 
     it("sigue sin disparar el segundo día de la ventana", () => {
-      const cand = { ...base, current_period_start: "2026-07-02T00:00:00Z" }; // jueves
+      const cand = { ...base, current_period_start: "2026-07-02T15:00:00Z" }; // jueves
       // Día 2 = viernes, aún dentro de la ventana → no es el primer día.
       expect(isFirstDayOfAgendarRun(cand, win, at("2026-07-03"))).toBe(false);
+    });
+  });
+
+  // Se suscribió el lunes 5 de enero a las 19:00 en México (martes 6 en UTC).
+  describe("cliente que se suscribió después de las 18:00", () => {
+    const evening = { ...base, current_period_start: "2026-01-06T01:00:00Z" };
+
+    it("recibe el aviso el primer día en que ve la ventana en su portal", () => {
+      // Ventana desde W2 lunes: para ella es el lunes 12, no el martes 13.
+      const w2 = new Set([
+        agendarCellKey(SERIES, 2, "lunes"),
+        agendarCellKey(SERIES, 2, "martes"),
+      ]);
+      expect(isFirstDayOfAgendarRun(evening, w2, at("2026-01-12"))).toBe(true);
+      expect(isFirstDayOfAgendarRun(evening, w2, at("2026-01-13"))).toBe(false);
+    });
+
+    it("su primera noche ya cuenta como día 1 del periodo", () => {
+      const w1 = new Set([agendarCellKey(SERIES, 1, "lunes")]);
+      const firstEvening = mexicoDay("2026-01-06T01:30:00Z");
+      expect(isFirstDayOfAgendarRun(evening, w1, firstEvening)).toBe(true);
+    });
+
+    it("su period_key lleva la fecha de México", () => {
+      expect(bookingPeriodKey(evening, at("2026-01-12"))).toBe("2026-01-05:W2");
     });
   });
 
@@ -185,7 +211,7 @@ describe("bookingPeriodKey", () => {
   it("da la MISMA clave a los dos tramos de una racha partida por el inicio del periodo", () => {
     // Arrange — ventana W1 mié-jue-vie; esta clienta empieza en VIERNES, así que
     // la recorre en dos tramos: su día 1 (viernes) y su día 6 (miércoles).
-    const viernes = { ...base, current_period_start: "2026-07-03T00:00:00Z" };
+    const viernes = { ...base, current_period_start: "2026-07-03T15:00:00Z" };
 
     // Act
     const tramo1 = bookingPeriodKey(viernes, at("2026-07-03")); // día 1
@@ -212,7 +238,7 @@ describe("bookingPeriodKey", () => {
   });
 
   it("cambia cuando cambia el periodo de facturación", () => {
-    const next = { ...base, current_period_start: "2026-08-01T00:00:00Z" };
+    const next = { ...base, current_period_start: "2026-08-01T15:00:00Z" };
     expect(bookingPeriodKey(next, at("2026-08-01"))).not.toBe(bookingPeriodKey(base, at("2026-07-01")));
   });
 });

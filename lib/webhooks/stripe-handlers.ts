@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { createServiceClient } from "@/lib/supabase/service";
+import { mexicoDay } from "@/lib/calendar-day";
 import { stripe } from "@/lib/stripe";
 import {
   advanceLadderPosition,
@@ -146,7 +147,7 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
       stripe_customer_id: stripeCustomerId,
       status: "active",
       months_elapsed: 1,
-      enrollment_date: new Date().toISOString().split("T")[0],
+      enrollment_date: mexicoDay(new Date()),
       current_period_start,
       current_period_end,
     })

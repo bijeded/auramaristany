@@ -26,6 +26,8 @@ import Link from "next/link";
 import { paymentStatusBadge } from "@/lib/admin/payment-status";
 import { requireAdminPage } from "@/lib/admin/auth";
 import { COHORT_FILTER } from "@/lib/admin/clients-helpers";
+import { dayLabel } from "@/lib/admin/date-helpers";
+import { PLATFORM_TIME_ZONE, mexicoDay, storedDay } from "@/lib/calendar-day";
 
 function Card({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
@@ -163,8 +165,8 @@ export default async function AdminDashboardPage() {
   // que quizá se vaya" — ver ADR 0006.
   const churnByVariant = groupChurnByVariant(churnSubs);
   const cancellationReasons = groupCancellationReasons(reasonSurveys);
-  const dayMonth = now.toLocaleDateString("es-MX", { day: "numeric", month: "long" }); // "16 de junio"
-  const dateLabel = `${dayMonth}, ${now.getFullYear()}`; // "16 de junio, 2026"
+  const dayMonth = now.toLocaleDateString("es-MX", { day: "numeric", month: "long", timeZone: PLATFORM_TIME_ZONE }); // "16 de junio"
+  const dateLabel = `${dayMonth}, ${mexicoDay(now).slice(0, 4)}`; // "16 de junio, 2026"
 
   return (
     <div style={{ padding: "28px 32px 40px", maxWidth: 1000 }}>
@@ -276,7 +278,7 @@ export default async function AdminDashboardPage() {
               return (
                 <tr key={i} style={{ borderTop: "1px solid var(--gris-linea)" }}>
                   <td className="font-body" style={{ padding: "13px 22px", fontSize: 13.5, color: "var(--gris-texto)" }}>
-                    {new Date(p.invoice_date).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
+                    {dayLabel(storedDay(p.invoice_date))}
                   </td>
                   <td className="font-body" style={{ padding: "13px 22px", fontSize: 13.5, fontWeight: 600 }}>{p.client_name}</td>
                   <td className="font-body" style={{ padding: "13px 22px", fontSize: 13.5, color: "var(--gris-texto)" }}>{p.program_name}</td>

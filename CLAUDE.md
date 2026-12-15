@@ -240,6 +240,7 @@ Each rule is one imperative plus the failure it prevents, compressed. **The poin
 19. **Middleware** `matcher` **excludes** `api/webhooks` **and** `api/cron` **as an inline literal** — Next doesn't analyze a referenced constant.
 20. **Retiring or renaming an exported symbol updates every** `docs/adr/*.md` **that names it, in the same change.** A stale ADR outlives the symbol, and nothing in CI reads Markdown. (D18)
 21. **Enumerate surfaces for a rendering defect by the shape of the content, not by one property spelling — and name the author, not just the writer.** The wrap audit grepped `pre-line` and never `pre-wrap`, and "text authored by Aura" excluded the client's own day notes by definition: same bug, same screen, found only in review. ⚠ `overflow-wrap` is inert on a **flex child** — `min-width: auto` won't shrink below content width, so it needs `minWidth: 0` beside it. Nothing in CI lays out text (jsdom has no line boxes), so this is caught only by eye at ~375px. (PR #54)
+22. **A moment becomes a day only through** `mexicoDay`**; a stored date only through** `storedDay` (`lib/calendar-day.ts`). Never `toISOString().split("T")[0]`, `.slice(0, 10)` or a `toLocale…String` without `timeZone`: from 18:00 in Mexico they give tomorrow. ⚠ The `CalendarDay` type forces the choice but can't check it: `invoice_date` is a `timestamptz` holding a plain date, so `mexicoDay` compiles and shows the day before. (ADR 0007)
 
 ---
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { mexicoDay } from "@/lib/calendar-day";
 import {
   countCompleted,
   countExercisesInBlocks,
@@ -133,7 +134,7 @@ export async function getPerformanceData(userId: string): Promise<PerfExercise[]
   const sub = rawSub as SubRow | null;
   if (!sub || !sub.current_period_start) return [];
 
-  const periodStart = sub.current_period_start.split("T")[0];
+  const periodStart = mexicoDay(sub.current_period_start);
 
   const { data: rawLogs } = await supabase
     .from("progress_logs")

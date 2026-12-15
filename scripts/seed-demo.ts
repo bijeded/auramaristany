@@ -35,7 +35,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { CancellationReason } from '../lib/supabase/types'
 import Stripe from 'stripe'
 import { STRIPE_BACKED, SEED_METADATA, isSeedCustomer, stripeSeedParams } from './stripe-seed'
-import { planHistory, type SeedDay } from './history-seed'
+import { planHistory, seedAnchor, type SeedDay } from './history-seed'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -115,8 +115,8 @@ function addDays(date: Date, n: number): Date {
   return d
 }
 
-/** Medianoche UTC de hoy: el ancla de toda la aritmética de periodos. */
-const TODAY = new Date(new Date().toISOString().split('T')[0] + 'T00:00:00.000Z')
+/** El ancla de toda la aritmética de periodos. */
+const TODAY = seedAnchor(new Date())
 
 // ── Historial sembrado ──────────────────────────────────────────────────────
 

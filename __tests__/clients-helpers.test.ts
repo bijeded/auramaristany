@@ -412,9 +412,14 @@ describe("nextChargeCell", () => {
   const sub = {
     status: "active" as const,
     cancel_at_period_end: false,
-    current_period_end: "2026-09-29T00:00:00Z",
+    current_period_end: "2026-09-29T15:00:00Z",
     price_mxn: 999,
   };
+
+  it("un periodo que termina a las 19:00 en México conserva su fecha", () => {
+    const evening = { ...sub, current_period_end: "2026-02-06T01:00:00Z" };
+    expect(nextChargeCell(evening).value).toBe("5 feb 2026 · $999");
+  });
 
   it("una suscripción viva anuncia su próximo cobro con importe", () => {
     expect(nextChargeCell(sub)).toEqual({

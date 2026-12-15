@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin/clients-helpers";
 import { paginate } from "@/lib/admin/pagination";
 import { dayLabel, relativeDayLabel } from "@/lib/admin/date-helpers";
+import { storedDay } from "@/lib/calendar-day";
 import { BADGE_TONE } from "@/lib/ui/badge-tones";
 
 export function ClientsTable({
@@ -166,7 +167,7 @@ export function ClientsTable({
                         <span className="font-body" style={{ display: "inline-block", fontSize: 11.5, fontWeight: 600, padding: "3px 9px", borderRadius: 999, ...BADGE_TONE.lavender, whiteSpace: "nowrap" }}>{c.program_name}</span>
                         <div className="font-body" style={{ color: "var(--gris-suave)", fontSize: 12, marginTop: 4 }}>{c.variant_name}</div>
                       </td>
-                      <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--gris-texto)" }}>{dayLabel(c.enrollment_date)}</td>
+                      <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--gris-texto)" }}>{dayLabel(storedDay(c.enrollment_date))}</td>
                       <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--gris-texto)" }}>
                         {(() => {
                           const cell = nextChargeCell(c);
@@ -213,7 +214,7 @@ export function ClientsTable({
                                   prefiere la regla de contraste a parecerse a
                                   celdas que ya la incumplían. */}
                               <div style={{ color: "var(--gris-texto)", fontSize: 12, marginTop: 2 }}>
-                                {dayLabel(c.last_activity_date)}
+                                {dayLabel(storedDay(c.last_activity_date))}
                               </div>
                             </>
                           );

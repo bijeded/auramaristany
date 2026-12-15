@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { SentMessage } from "@/lib/admin/queries";
 import type { RecipientGroup } from "@/lib/admin/message-helpers";
 import { whatsappUrl } from "@/lib/admin/message-helpers";
+import { PLATFORM_TIME_ZONE } from "@/lib/calendar-day";
 import { sendMessage, getSentMessageDetail, deleteMessage, type SentMessageDetail } from "@/lib/admin/messageActions";
 
 export interface ClientOption {
@@ -136,7 +137,7 @@ export function MessagesAdmin({
                 <div className="font-body" style={{ fontSize: 13, color: "var(--gris-texto)" }}>Para: {m.destination}</div>
               </div>
               <div style={{ textAlign: "right", fontSize: 12, color: "var(--gris-suave)" }}>
-                <div>{new Date(m.createdAt).toLocaleDateString("es-MX")}</div>
+                <div>{new Date(m.createdAt).toLocaleDateString("es-MX", { timeZone: PLATFORM_TIME_ZONE })}</div>
                 <div>{m.readLabel}</div>
               </div>
             </button>
@@ -253,7 +254,7 @@ export function MessagesAdmin({
                   </span>
                 </div>
                 <div style={{ fontSize: 12, color: "var(--gris-suave)", marginBottom: 14 }}>
-                  {new Date(detail.createdAt).toLocaleString("es-MX")}
+                  {new Date(detail.createdAt).toLocaleString("es-MX", { timeZone: PLATFORM_TIME_ZONE })}
                 </div>
                 <p className="font-body" style={{ whiteSpace: "pre-line", overflowWrap: "break-word", fontSize: 15, lineHeight: "23px", color: "var(--negro)", marginBottom: 18 }}>{detail.body}</p>
 

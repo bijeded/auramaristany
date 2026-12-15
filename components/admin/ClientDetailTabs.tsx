@@ -8,6 +8,7 @@ import { subscriptionProgressLabel, nextChargeCell, cancellationCell } from "@/l
 import { formatMXN } from "@/lib/admin/finance-helpers";
 import { paymentStatusBadge } from "@/lib/admin/payment-status";
 import { dayLabel, monthLabel, monthKey } from "@/lib/admin/date-helpers";
+import { mexicoDay, storedDay } from "@/lib/calendar-day";
 import { normalizeWhatsappNumber, whatsappUrl } from "@/lib/admin/message-helpers";
 import { ClientPhotosTab } from "./ClientPhotosTab";
 import type { ClientDetail } from "@/lib/admin/clients-queries";
@@ -88,7 +89,7 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
                   // Sólo se pregunta el motivo de quien se fue: la fila entera
                   // desaparece para una suscripción viva.
                   ...(cancellation ? [["Motivo", cancellation.reason] as [string, string]] : []),
-                  ["Fecha de inicio", dayLabel(s.enrollment_date)],
+                  ["Fecha de inicio", dayLabel(storedDay(s.enrollment_date))],
                   // El encabezado de arriba nombra la variante que PAGA; esta fila,
                   // el nivel que ESTÁ HACIENDO, que puede haber subido desde entonces.
                   ["Progreso", subscriptionProgressLabel(s, { billing_model: s.billing_model, duration_months: s.duration_months })],
@@ -155,7 +156,7 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
               <tbody>
                 {detail.progress.map((p, i) => (
                   <tr key={i} style={{ borderTop: "1px solid var(--gris-linea)" }}>
-                    <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5 }}>{dayLabel(p.date)}</td>
+                    <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5 }}>{dayLabel(storedDay(p.date))}</td>
                     <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--gris-texto)" }}>{p.title}{p.focus ? ` · ${p.focus}` : ""}</td>
                     <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5 }}>{p.completed ? "Completo" : "Parcial"}</td>
                     <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5 }}>{p.doneCount}</td>
@@ -185,8 +186,8 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
                   const st = paymentStatusBadge(p.status);
                   return (
                     <tr key={i} style={{ borderTop: "1px solid var(--gris-linea)" }}>
-                      <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5 }}>{dayLabel(p.date.slice(0, 10))}</td>
-                      <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--gris-texto)" }}>{monthLabel(monthKey(p.date.slice(0, 10)))}</td>
+                      <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5 }}>{dayLabel(storedDay(p.date))}</td>
+                      <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--gris-texto)" }}>{monthLabel(monthKey(p.date))}</td>
                       <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5, fontWeight: 600 }}>{formatMXN(p.amount)}</td>
                       <td style={{ padding: "12px 20px" }}>
                         <span className="font-body" style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 9px", borderRadius: 999, background: st.bg, color: st.color }}>{st.text}</span>
@@ -225,7 +226,7 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
                 <Card key={m.id} style={{ padding: 14 }}>
                   <div className="font-head" style={{ fontWeight: 600, fontSize: 15 }}>{m.subject}</div>
                   <div className="font-body" style={{ color: "var(--gris-suave)", fontSize: 12, marginTop: 2 }}>
-                    {dayLabel(m.createdAt.slice(0, 10))} · {m.readAt ? "Leído" : "No leído"}
+                    {dayLabel(mexicoDay(m.createdAt))} · {m.readAt ? "Leído" : "No leído"}
                   </div>
                 </Card>
               ))}

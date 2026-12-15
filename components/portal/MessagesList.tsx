@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { InboxItem } from "@/lib/content/messages";
 import { whatsappUrl } from "@/lib/admin/message-helpers";
+import { PLATFORM_TIME_ZONE } from "@/lib/calendar-day";
 import { PortalHeader } from "./PortalHeader";
 
 export function MessagesList({
@@ -53,7 +54,7 @@ export function MessagesList({
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="font-head" style={{ fontWeight: 600, fontSize: 15, color: m.read ? "var(--gris-texto)" : "var(--negro)" }}>{m.subject}</div>
                 <div className="font-body" style={{ fontSize: 13, color: "var(--gris-suave)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.preview}</div>
-                <div style={{ fontSize: 11, color: "var(--gris-suave)", marginTop: 4 }}>{new Date(m.createdAt).toLocaleDateString("es-MX")}</div>
+                <div style={{ fontSize: 11, color: "var(--gris-suave)", marginTop: 4 }}>{new Date(m.createdAt).toLocaleDateString("es-MX", { timeZone: PLATFORM_TIME_ZONE })}</div>
               </div>
               {!m.read && <span style={{ width: 10, height: 10, borderRadius: "50%", background: "var(--lavanda)", flexShrink: 0, marginTop: 6 }} />}
             </Link>

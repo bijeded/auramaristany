@@ -6,6 +6,7 @@ import { Camera, X, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { compressImage } from "@/lib/portal/photo-compress";
 import { MAX_PHOTOS } from "@/lib/portal/photo-validation";
 import { monthKey, monthLabel, dayLabel } from "@/lib/admin/date-helpers";
+import { storedDay } from "@/lib/calendar-day";
 
 export interface PhotoItem {
   id: string;
@@ -143,7 +144,7 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={f.url} alt={f.caption ?? "Foto de progreso"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               <span style={{ position: "absolute", bottom: 6, left: 6, background: "rgba(26,26,26,.6)", color: "#fff", fontSize: 9.5, fontWeight: 600, padding: "2px 6px", borderRadius: 5 }}>
-                {dayLabel(f.photoDate)}
+                {dayLabel(storedDay(f.photoDate))}
               </span>
             </button>
           ))}
@@ -191,7 +192,7 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
         <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(26,26,26,.92)", display: "flex", flexDirection: "column" }}>
           <div className="flex items-center justify-between" style={{ padding: 16 }}>
             <span className="font-body" style={{ color: "#fff", fontWeight: 600, fontSize: 14 }}>
-              {dayLabel(visible[viewIdx].photoDate)}
+              {dayLabel(storedDay(visible[viewIdx].photoDate))}
             </span>
             <button onClick={() => setViewIdx(null)} style={{ background: "none", border: "none", cursor: "pointer" }}>
               <X size={24} color="#fff" />

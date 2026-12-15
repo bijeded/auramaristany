@@ -5,6 +5,8 @@ import Link from "next/link";
 import { formatMXN, filterPaymentsByStatus, type PaymentRow, type PaymentStatusFilter } from "@/lib/admin/finance-helpers";
 import { paginate } from "@/lib/admin/pagination";
 import { paymentStatusBadge } from "@/lib/admin/payment-status";
+import { dayLabel } from "@/lib/admin/date-helpers";
+import { storedDay } from "@/lib/calendar-day";
 
 const STATUS_FILTERS: { key: PaymentStatusFilter; label: string }[] = [
   { key: "todos", label: "Todos" },
@@ -13,10 +15,6 @@ const STATUS_FILTERS: { key: PaymentStatusFilter; label: string }[] = [
   { key: "void", label: "Anulado" },
   { key: "uncollectible", label: "Fallido" },
 ];
-
-function paymentDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
-}
 
 export function PaymentsTable({ rows }: { rows: PaymentRow[] }) {
   const [status, setStatus] = useState<PaymentStatusFilter>("todos");
@@ -67,7 +65,7 @@ export function PaymentsTable({ rows }: { rows: PaymentRow[] }) {
                   const s = paymentStatusBadge(p.status);
                   return (
                     <tr key={i} style={{ borderTop: "1px solid var(--gris-linea)" }}>
-                      <td className="font-body" style={{ padding: "13px 20px", fontSize: 13.5, color: "var(--gris-texto)" }}>{paymentDate(p.invoice_date)}</td>
+                      <td className="font-body" style={{ padding: "13px 20px", fontSize: 13.5, color: "var(--gris-texto)" }}>{dayLabel(storedDay(p.invoice_date))}</td>
                       <td className="font-body" style={{ padding: "13px 20px", fontSize: 13.5, fontWeight: 600 }}>
                         {p.profile_id ? (
                           <Link href={`/admin/clients/${p.profile_id}`} style={{ color: "var(--lavanda-dark)", textDecoration: "none" }}>{p.client_name}</Link>

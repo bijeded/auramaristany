@@ -248,6 +248,24 @@ describe("handleCheckoutCompleted", () => {
     );
   });
 
+  it("fecha el alta con el día de México, no con el de UTC", async () => {
+    // 19:00 del 4 de junio en México; en UTC ya es día 5.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2026-06-05T01:00:00Z");
+    try {
+      await handleCheckoutCompleted({
+        id: "cs_test_evening",
+        metadata: { supabase_user_id: "user-1", variant_id: "variant-1" },
+        subscription: "sub_123",
+        customer: "cus_123",
+      } as unknown as Stripe.Checkout.Session);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(insertMock.mock.calls[0][0].enrollment_date).toBe("2026-06-04");
+  });
+
   it("registra el primer invoice desde latest_invoice (no depende de invoice.paid) — G4", async () => {
     retrieveMock.mockResolvedValue({
       items: { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] },
