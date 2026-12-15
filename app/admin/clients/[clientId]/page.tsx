@@ -6,10 +6,11 @@ import { requireAdminPage } from "@/lib/admin/auth";
 export default async function AdminClientDetailPage({
   params,
 }: {
-  params: { clientId: string };
+  params: Promise<{ clientId: string }>;
 }) {
   await requireAdminPage();
-  const detail = await getClientDetail(params.clientId);
+  const { clientId } = await params;
+  const detail = await getClientDetail(clientId);
   if (!detail) notFound();
   return <ClientDetailTabs detail={detail} />;
 }

@@ -1,17 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { loadPage } from "@/lib/load-page";
 import { Button } from "@/components/ui/button";
 
 export function LogoutButton() {
-  const router = useRouter();
-
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push("/auth/login");
-    router.refresh();
+    // Carga completa: no deja guardada en el navegador ninguna página suya.
+    loadPage("/auth/login");
   }
 
   return (

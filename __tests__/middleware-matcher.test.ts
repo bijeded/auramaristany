@@ -1,6 +1,6 @@
 // __tests__/middleware-matcher.test.ts
 import { describe, it, expect } from "vitest";
-import { config } from "@/middleware";
+import { config } from "@/proxy";
 
 // Construye el RegExp a partir del patrón del matcher para probar cobertura.
 function matches(pathname: string): boolean {

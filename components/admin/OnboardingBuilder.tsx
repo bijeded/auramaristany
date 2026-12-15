@@ -65,6 +65,7 @@ export function OnboardingBuilder({ questions }: { questions: OnboardingQuestion
   // nueva, el aviso de reorden fallido ya no describe lo que se ve: se quita,
   // o se quedaría colgado mientras la admin edita o activa otras preguntas.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- copia el orden que guardó el servidor; reescribirlo es D39
     setItems(questions);
     setReorderError(null);
   }, [questions]);

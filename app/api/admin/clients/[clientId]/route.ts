@@ -6,8 +6,9 @@ import { logAndGeneric } from "@/lib/admin/errors";
 
 export async function DELETE(
   _req: Request,
-  { params }: { params: { clientId: string } }
+  { params }: { params: Promise<{ clientId: string }> }
 ) {
+  const { clientId } = await params;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
@@ -25,7 +26,7 @@ export async function DELETE(
   const { data: rawSubs } = await admin
     .from("subscriptions")
     .select("status")
-    .eq("profile_id", params.clientId);
+    .eq("profile_id", clientId);
   // El cast que había aquí se justificaba diciendo que `SubStatus` era "más
   // estrecho" que el status real — y lo era, ahí estaba el defecto: tapaba que
   // por aquí pasan también los estados intermedios de Stripe. Ya son el mismo
@@ -40,14 +41,14 @@ export async function DELETE(
   const { data: rawPhotos } = await admin
     .from("progress_photos")
     .select("storage_path")
-    .eq("profile_id", params.clientId);
+    .eq("profile_id", clientId);
   const paths = (rawPhotos ?? []).map((p) => p.storage_path);
   if (paths.length > 0) {
     await admin.storage.from("progress").remove(paths);
   }
 
   // Borrar el auth.user -> cascadea profiles y el resto (migración 007).
-  const { error } = await admin.auth.admin.deleteUser(params.clientId);
+  const { error } = await admin.auth.admin.deleteUser(clientId);
   if (error) {
     return NextResponse.json({ error: logAndGeneric("deleteClient", error) }, { status: 500 });
   }

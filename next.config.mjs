@@ -22,6 +22,15 @@ const csp = [
 ].join("; ");
 
 const nextConfig = {
+  // CLAUDE.md es el único archivo de instrucciones del proyecto: sin esto,
+  // `next dev` escribe un AGENTS.md y lo vuelve a crear si se borra.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+    // Volver a una pestaña visitada hace menos de 30 s no la pide otra vez al
+    // servidor. Era el valor por defecto en Next 14; Next 16 lo bajó a 0.
+    staleTimes: { dynamic: 30 },
+  },
   async headers() {
     return [
       {

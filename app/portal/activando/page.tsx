@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { loadPage } from "@/lib/load-page";
 
 const MAX_ATTEMPTS = 15; // 30 seconds (2s interval)
 
@@ -50,7 +51,9 @@ export default function ActivandoPage() {
         // rawProfile typed by client's DB type; profile.onboarding_completed is boolean.
         const profile = rawProfile;
 
-        router.replace(
+        // Carga completa: la barra del portal ya precargó "Hoy" cuando aún
+        // redirigía a "Sin suscripción", y el router seguiría ese redirect.
+        loadPage(
           profile?.onboarding_completed ? "/portal/today" : "/onboarding/questionnaire"
         );
       }

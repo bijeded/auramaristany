@@ -25,13 +25,14 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 export default async function PortalSettingsPage({
   searchParams,
-}: { searchParams: { page?: string } }) {
+}: { searchParams: Promise<{ page?: string }> }) {
+  const { page: pageParam } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/auth/login");
 
   const data = await getAccountData(user.id);
-  const { items, page, totalPages } = paginate(data.invoices, Number(searchParams.page) || 1, 10);
+  const { items, page, totalPages } = paginate(data.invoices, Number(pageParam) || 1, 10);
 
   const cancelState = data.subscription
     ? deriveCancellationState({

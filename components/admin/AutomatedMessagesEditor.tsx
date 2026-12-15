@@ -74,6 +74,7 @@ function RuleCard({ row }: { row: AutomatedMessageRow }) {
   // respuesta de la acción: el saneado puede devolver un texto distinto al que
   // se envió, y sin esto el formulario se quedaría "sucio" para siempre.
   const [persisted, setPersisted] = useState({ subject: row.subject, body: row.body });
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- copia lo que guardó el servidor; reescribirlo es D39
   useEffect(() => setPersisted({ subject: row.subject, body: row.body }), [row.subject, row.body]);
 
   const dirty = subject !== persisted.subject || body !== persisted.body;
