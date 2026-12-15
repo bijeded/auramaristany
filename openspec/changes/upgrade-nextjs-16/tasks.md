@@ -20,7 +20,7 @@
 - [x] 3.4 Commit the `tsconfig.json` changes that the build makes. Verify: a second build leaves the working tree clean.
 - [x] 3.5 Update the stack table, structure and rule 19 in `CLAUDE.md`, the Next version in `openspec/config.yaml`, and any ADR or comment that names the `middleware.ts` file. Verify: a search for `middleware.ts` and `Next.js 14` outside `openspec/changes/` and `docs/superpowers/` finds nothing.
 - [x] 3.6 Set `experimental.staleTimes.dynamic` to 30 in `next.config.mjs` (design D4, added after measuring). Verify: returning to a portal tab within 30 seconds makes no wait, as on the live demo.
-- [x] 3.7 Clear saved redirects when access changes (design D4, found by 5.8): `submitOnboarding` calls `revalidatePath("/", "layout")`, and `/portal/activando` leaves with a full page load. Verify: tests fail without each change, and in the browser both flows reach Hoy.
+- [x] 3.7 Clear saved redirects when access changes (design D4, found by 5.8): `submitOnboarding` calls `revalidatePath("/", "layout")`, and `/portal/activando`, sign-in and sign-out use a full page load. Verify: tests fail without each change, and in the browser the questionnaire and activation reach Hoy, and so does a paying client who signs in right after a client without a subscription signs out.
 
 ## 4. Lint
 

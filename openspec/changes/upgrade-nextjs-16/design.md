@@ -71,12 +71,12 @@ In the trial, the renamed file redirected signed-out visits to `/portal` and `/a
 
 The maintainer approved `staleTimes` on 2026-12-15, after that measurement. It is an experimental option, but it is the only one that keeps the old behavior without adopting Cache Components. A note saved in Hoy must still be there when the client returns within those 30 seconds (task 5.3).
 
-**Cached redirects need their own handling.** In Next 16, `router.refresh()` clears cached pages but not cached redirects. Task 5.8 found it: after the questionnaire, the browser followed an old "Hoy → questionnaire" redirect and showed a blank page. A small copy of the flow reproduced the stale redirect with `staleTimes: 30`, and not with Next 14 or without the setting. Two places change what a person can reach while a redirect may be cached:
+**Cached redirects need their own handling.** In Next 16, `router.refresh()` clears cached pages but not cached redirects. Task 5.8 found it: after the questionnaire, the browser followed an old "Hoy → questionnaire" redirect and showed a blank page. A small copy of the flow reproduced the stale redirect with `staleTimes: 30`, and not with Next 14 or without the setting. These places change what a person can reach while a redirect may be cached:
 
 - `submitOnboarding` calls `revalidatePath("/", "layout")`, which clears them.
 - `/portal/activando` leaves with a full page load. Here the same copy also failed on Next 14: a returning client who pays again lands on "Sin suscripción", because the tab bar had already preloaded Hoy. That is an older bug with the same cause, fixed here because it is the same line of the same flow.
 
-Signing out and back in was tested the same way and is not affected.
+- `LoginForm` and `LogoutButton` use a full page load too. On the Preview, a client without a subscription signed out and a paying client signed in 11 seconds later, and the browser requested "Sin suscripción" for her first. A small copy confirmed it: without tapping anything, the second person stays on the first one's page. A full load keeps nothing from the previous person.
 
 ### D5. Build with Turbopack
 
