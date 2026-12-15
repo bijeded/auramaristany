@@ -11,13 +11,14 @@ The demo is **not** exposed to the three critical ones. Five high-severity denia
 | | 15.5.29 | 16.5.2 |
 |---|---|---|
 | Security releases | End **31 January 2027** | Active support |
-| Production `npm audit` after upgrading | 1 high, 1 moderate (the `postcss` that `next` bundles) | **0** |
-| Passes L8 | **No** | **Yes** |
+| December 2026 security release | Not named in the [advance notice](https://nextjs.org/blog/upcoming-nextjs-security-release-december-2026); 15.5.29, from 3 November, was still the newest 15.x on 15 December | 16.5.x is the only line it names |
+| Production `npm audit` after upgrading | 1 high, 1 moderate (the `postcss` that `next` bundles), or 0 with an npm override | **0** |
+| Passes L8 | Only with that override | **Yes** |
 | Needs React 19 | Yes | Yes |
 | ESLint | Can stay on 8 | Needs 9 |
 | Oldest iPhone system supported | iOS 12 | **iOS 16.4** |
 
-Most of the work is React 19 and async request data, and both versions need it. Choosing 15.5 would save the ESLint move, fail L8, and need a second upgrade within weeks.
+The deciding reason is support: 15.x stops receiving security fixes in about six weeks, and the advance notice for the latest release does not mention it. 15.5 could pass L8 today by overriding `next`'s `postcss` to 8.5.23, but the app would need a second upgrade almost at once. Most of the work is React 19 and async request data, which both versions need, so 15.5 would save only the ESLint move.
 
 **Minimum version: 16.5.2.** The advisories published so far are fixed from 16.4.5. Next.js also announced a security release for 15 December 2026 with eight more high-severity fixes. 16.5.2 was published that day, but its advisories were not public when this was written, so task 1.2 confirms the final number.
 
@@ -37,6 +38,7 @@ Most of the work is React 19 and async request data, and both versions need it. 
 - No move to `next/image`, Tailwind 4 or ESLint 10.
 - Test files stay outside lint, as now. They have 24 existing unused-variable errors.
 - No change to the Stripe `apiVersion`, the database, RLS or environment variables.
+- No fix for the password-reset link. It ends on `/auth/reset-password/update`, a page that does not exist, and the live demo already returns 404 there. It needs its own change; this one only checks that the steps before it still work.
 - `@tailwindcss/typography` keeps its moderate advisory. It is a build tool with no fixed release.
 
 **Sensitive surface: yes — auth.** The route gate is renamed and changes runtime, and the three API routes use the service role. `/security-review` is required before the PR. Webhook and cron code does not change, but the framework under it does, so both are checked at runtime. **Fan-out: none added.**
@@ -76,4 +78,4 @@ Other files:
 - `CLAUDE.md` (stack, commands, structure, rule 19) and the Next version in `openspec/config.yaml`.
 - `cookies()` is already awaited in `lib/supabase/server.ts`. The app does not use `headers()` or `draftMode()`.
 
-**Depends on** [bijeded/auramaristany#98](https://github.com/bijeded/auramaristany/pull/98) merging first: both change the lockfile, and it moves CI to Node 24.
+**Builds on** [bijeded/auramaristany#98](https://github.com/bijeded/auramaristany/pull/98), merged on 2026-12-15: both change the lockfile, and it moved CI to Node 24.

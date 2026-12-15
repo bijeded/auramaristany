@@ -91,12 +91,14 @@ The new rules report two errors, both in effects that copy server data into loca
 - **React 19 changes a chart, drag and drop or the text editor** → Their packages declare React 19 support and the tests pass, but tests do not draw screens. Each is used in the browser.
 - **Emails render differently** → Every template is rendered with React 18 and React 19, and the HTML compared.
 - **A page open during the deploy fails on its next save** → This happens on every deploy already. Reloading fixes it.
+- **Sign-up or payment breaks without any test failing** → Task 5.8 follows a new client from registration to Hoy, with a Stripe test card.
+- **The live demo hides a local webhook failure** → Both use the same database. If the demo's webhook is on the same Stripe test account, it also records the payment, and the local app would look correct. Task 5.8 therefore checks the local responses, not only the screens.
 - **The December advisories ask for a later version** → Task 1.2 checks them before anything is installed.
 
 ## Migration Plan
 
-1. Merge bijeded/auramaristany#98.
-2. Implement on `task/upgrade-nextjs-16` and verify locally against a production build.
+1. Bring `task/upgrade-nextjs-16` up to date with `main`, which includes bijeded/auramaristany#98.
+2. Implement on that branch and verify locally against a production build.
 3. Open the PR and repeat the gate checks on the Preview URL.
 4. Squash-merge on green CI, then check the live demo.
 

@@ -2,7 +2,7 @@
 
 ## 1. Preconditions
 
-- [ ] 1.1 Confirm bijeded/auramaristany#98 is merged and cut the work from the updated `main`. Verify: `npm ls sanitize-html` shows 2.18.x, and CI uses Node 24.
+- [ ] 1.1 Merge the updated `main` into `task/upgrade-nextjs-16`, so it includes bijeded/auramaristany#98. Verify: `npm ls sanitize-html` shows 2.18.x, and CI uses Node 24.
 - [ ] 1.2 Read the Next.js advisories published on or after 2026-12-15 and choose the newest 16.5.x that fixes all of them, never below 16.5.2. If a fix needs 16.6 or later, stop and update this plan. Verify: the chosen version and the advisories it covers are listed in the PR.
 - [ ] 1.3 Before upgrading, save the HTML of the four email templates rendered with the current packages, and screenshots at desktop width and 375px of: Hoy, Semana, Historial, Mi progreso, Ajustes, dashboard, client detail, onboarding settings and the day editor. Verify: the files exist outside the repo, for comparison in group 5.
 
@@ -27,26 +27,34 @@
 
 ## 5. Runtime verification
 
-Use a local production build (`npm run build`, then `npm start`) in the built-in browser. The maintainer signs in to the admin and client accounts when asked. Do not save over real content: use a draft day created for this check, and delete it afterwards.
+Use a local production build (`npm run build`, then `npm start`) on port 3000 in the built-in browser. The maintainer signs in to the admin and client accounts when asked. Do not save over real content: use a draft day created for this check, and delete it afterwards.
 
-- [ ] 5.1 Route gate: check signed out, admin, active client, graduated client and client without a subscription against `/portal/today`, `/portal/settings`, `/admin/dashboard` and `/auth/login`. Verify: every redirect matches what the live demo does today.
+- [ ] 5.1 Route gate: check signed out, admin, active client, active client who has not finished onboarding, graduated client and client without a subscription against `/portal/today`, `/portal/settings`, `/onboarding/questionnaire`, `/admin/dashboard` and `/auth/login`. The test account from 5.8 covers two of these: no subscription before it pays, and unfinished onboarding after it pays. Verify: every redirect matches `getRedirectPath`, and the unfinished one goes from `/portal/*` to `/onboarding/questionnaire`.
 - [ ] 5.2 The three pages that the build cannot check: open a past workout from Historial, open a client's detail, and open page 2 of the payment history. If no demo client has more than 10 payments, cover that page with a test instead and say so in the PR. Verify: each shows the item in the URL.
 - [ ] 5.3 Portal: move between all tabs, write a note in Hoy, leave and return within 30 seconds, and upload then delete a test photo. Verify: the note is still there, the photo is gone, and moving between tabs is not noticeably slower than before. Restore the original note.
 - [ ] 5.4 Admin: check the dashboard charts, drag an onboarding question and put it back, and use formatting and colors in the day editor. Verify: they match the screenshots from 1.3 at desktop width and 375px, with no console errors.
 - [ ] 5.5 Emails: render the four templates again and compare them with 1.3. Verify: the HTML is the same, or every difference is explained in the PR.
 - [ ] 5.6 Stripe: run `stripe listen` against the local build and resend an existing test event twice. Verify: both return 200, the second changes nothing, and an altered signature returns 400.
 - [ ] 5.7 Cron: call `automated-messages` with `?dryRun=1` and the secret, then both cron routes without it. Verify: the dry run returns its summary and sends nothing, and the calls without the secret return 401. Do not run `purge-messages` with the secret, because it deletes messages.
-- [ ] 5.8 iPhone: this Mac has no iOS simulator, so the maintainer opens the Preview URL on a real iPhone, signs in and types in Hoy. Verify: the PR names the iOS version tested. If it is newer than 16.4, say that 16.4 relies on Next.js's published minimum.
-- [ ] 5.9 Run `npm audit` and `npm audit --omit=dev`. Verify: zero findings in production and no high or critical anywhere. Report the counts before and after.
+- [ ] 5.8 New client, from registration to Hoy. The database is the one the live demo uses, so **ask the maintainer before creating anything**.
+  - **Who:** the maintainer registers one account with an email address they own, and types the password.
+  - **Confirmation email:** Supabase sends it, not the app, so it arrives even though local app email is off. The maintainer opens the link in the same browser that registered. First, the maintainer checks that Supabase allows `http://localhost:3000/auth/callback` as a redirect. If it does not, ask before adding it.
+  - **Steps:** start `stripe listen`, open `/checkout/[variantSlug]`, pay with Stripe's published test card, wait on `/portal/activando`, check the unfinished-onboarding state for 5.1, fill in the questionnaire, and reach Hoy.
+  - Verify: each step leads to the next. `stripe listen` shows 200 from the **local** app for `checkout.session.completed` and `invoice.paid`. Reaching Hoy is not enough, because the live demo may record the same payment. The live demo may also send that address its welcome email.
+- [ ] 5.9 Password reset, with the account from 5.8: request the email on `/auth/reset-password` and open the link in the same browser. Verify: the request shows its confirmation, and `/auth/callback` signs the account in and redirects to `/auth/reset-password/update`. That page returns 404 on the live demo today, so the same 404 is the expected result here. Also open `/auth/callback` without a code and check that it returns to sign-in with its error.
+- [ ] 5.10 Calendly on `/portal/booking`: it loads only on a day whose content has an "agendar" block, for a client with no future call, and with `NEXT_PUBLIC_CALENDLY_URL` set when the app is built. `.env.local` does not have that value, so ask the maintainer for it, and use `DEV_DATE` to reach an eligible day. If no seeded day is eligible, say so in the PR; do not edit real content. Verify: the calendar appears, the loading placeholder goes away, and the console shows no CSP error. **Do not book a call.**
+- [ ] 5.11 Clean up the account from 5.8, after 5.1 to 5.10. Cancel its subscription **immediately** in the Stripe test dashboard, because cancelling from the portal waits until the period ends and the app blocks deletion until then. Then confirm the exact email address with the maintainer and delete only that account from the admin panel. This also exercises the client `DELETE` route with a real id. Verify: the subscription is `canceled` in Stripe, the account is gone from the clients list, and the number of clients is the same as before 5.8.
+- [ ] 5.12 iPhone: this Mac has no iOS simulator, so the maintainer opens the Preview URL on a real iPhone, signs in and types in Hoy. Verify: the PR names the iOS version tested. If it is newer than 16.4, say that 16.4 relies on Next.js's published minimum.
+- [ ] 5.13 Run `npm audit` and `npm audit --omit=dev`. Verify: zero findings in production and no high or critical anywhere. Report the counts before and after.
 
 ## 6. Review and handoff
 
 - [ ] 6.1 Run `/security-review`, because the route gate and the service-role routes change. Verify: each finding is fixed, or dismissed with a reason in the PR.
 - [ ] 6.2 Run `/code-review`, because this upgrade can break pages without failing the build. Verify: each finding is fixed, or dismissed with a reason in the PR.
-- [ ] 6.3 Open the PR from `task/upgrade-nextjs-16` and repeat 5.1 on its Preview URL, where the gate runs on Vercel. The PR states whether the diff touched a silent-defect surface, whether both reviews ran, what was not verified, and how to roll back. Verify: CI is green and the Preview results are in the PR.
+- [ ] 6.3 Open the PR from `task/upgrade-nextjs-16` and repeat 5.1 on its Preview URL, where the gate runs on Vercel. Leave out the unfinished-onboarding state, whose account is already deleted; the PR says it was checked locally and by the `getRedirectPath` tests. The PR states whether the diff touched a silent-defect surface, whether both reviews ran, what was not verified, and how to roll back. Verify: CI is green and the Preview results are in the PR.
 
 ## Workflow follow-up
 
-- After the merge, repeat 5.1 and 5.2 on the live demo and confirm the next scheduled cron run succeeded in Vercel. If a check fails, promote the previous deployment first and investigate after.
+- After the merge, repeat 5.1 (without the unfinished-onboarding state) and 5.2 on the live demo and confirm the next scheduled cron run succeeded in Vercel. If a check fails, promote the previous deployment first and investigate after.
 - Record the result in `BACKLOG.md` → L8.
 - Archive the change in `chore/archive-upgrade-nextjs-16`, with the spec sync.
