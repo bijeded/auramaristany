@@ -35,7 +35,7 @@ Use a local production build (`npm run build`, then `npm start`) on port 3000 in
 - [ ] 5.4 Admin: check the dashboard charts, drag an onboarding question and put it back, and use formatting and colors in the day editor. Verify: they match the live demo (see 1.3) at desktop width and 375px, with no console errors.
 - [x] 5.5 Emails: render the four templates again and compare them with 1.3. Verify: the HTML is the same, or every difference is explained in the PR.
 - [ ] 5.6 Stripe: run `stripe listen` against the local build and resend an existing test event twice. Verify: both return 200, the second changes nothing, and an altered signature returns 400.
-- [ ] 5.7 Cron: call `automated-messages` with `?dryRun=1` and the secret, then both cron routes without it. Verify: the dry run returns its summary and sends nothing, and the calls without the secret return 401. Do not run `purge-messages` with the secret, because it deletes messages.
+- [x] 5.7 Cron: call `automated-messages` with `?dryRun=1` and the secret, then both cron routes without it. Verify: the dry run returns its summary and sends nothing, and the calls without the secret return 401. Do not run `purge-messages` with the secret, because it deletes messages.
 - [ ] 5.8 New client, from registration to Hoy. The database is the one the live demo uses, so **ask the maintainer before creating anything**.
   - **Who:** the maintainer registers one account with an email address they own, and types the password.
   - **Confirmation email:** Supabase sends it, not the app, so it arrives even though local app email is off. The maintainer opens the link in the same browser that registered. First, the maintainer checks that Supabase allows `http://localhost:3000/auth/callback` as a redirect. If it does not, ask before adding it.
@@ -49,7 +49,7 @@ Use a local production build (`npm run build`, then `npm start`) on port 3000 in
 
 ## 6. Review and handoff
 
-- [ ] 6.1 Run `/security-review`, because the route gate and the service-role routes change. Verify: each finding is fixed, or dismissed with a reason in the PR.
+- [x] 6.1 Run `/security-review`, because the route gate and the service-role routes change. Verify: each finding is fixed, or dismissed with a reason in the PR.
 - [ ] 6.2 Run `/code-review`, because this upgrade can break pages without failing the build. Verify: each finding is fixed, or dismissed with a reason in the PR.
 - [ ] 6.3 Open the PR from `task/upgrade-nextjs-16` and repeat 5.1 on its Preview URL, where the gate runs on Vercel. Leave out the unfinished-onboarding state, whose account is already deleted; the PR says it was checked locally and by the `getRedirectPath` tests. The PR states whether the diff touched a silent-defect surface, whether both reviews ran, what was not verified, and how to roll back. Verify: CI is green and the Preview results are in the PR.
 
