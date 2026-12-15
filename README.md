@@ -6,7 +6,7 @@ Next.js (App Router) · TypeScript · Supabase · Stripe · Tailwind + shadcn/ui
 
 ## Run it locally
 
-Requires Node 20+ and npm.
+Requires Node 22.12+ and npm.
 
 ```bash
 npm ci
