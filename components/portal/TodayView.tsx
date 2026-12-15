@@ -11,7 +11,7 @@ import { CardioZone2Block } from "./blocks/CardioZone2Block";
 import { AgendarBlock, type AgendarBookingState } from "./blocks/AgendarBlock";
 import { PortalHeader } from "./PortalHeader";
 import { useProgressForm } from "@/hooks/useProgressForm";
-import type { ExerciseSeriesEntry, WeightUnit } from "@/hooks/useProgressForm";
+import type { ExerciseSeriesEntry, SaveStatus, WeightUnit } from "@/hooks/useProgressForm";
 
 const PROGRAM_NAMES: Record<string, string> = {
   "cuarenta-mas": "CuarentaMás",
@@ -236,8 +236,32 @@ function ContentNotAvailableCard() {
   );
 }
 
-function SaveStatusBar({ status }: { status: "idle" | "saving" | "saved" | "error" }) {
+function SaveStatusBar({ status, onOpenToday }: { status: SaveStatus; onOpenToday: () => void }) {
   if (status === "idle") return null;
+
+  if (status === "stale") {
+    return (
+      <div className="rounded-xl p-4 text-center" style={{ background: "var(--gris-claro)" }}>
+        <p role="status" className="font-body mb-3" style={{ fontSize: 14, color: "var(--negro)" }}>
+          Este entrenamiento es de otro día y tu cambio no se guardó.
+        </p>
+        <button
+          type="button"
+          onClick={onOpenToday}
+          className="font-body w-full rounded-xl"
+          style={{
+            minHeight: 48,
+            fontSize: 15,
+            fontWeight: 600,
+            background: "var(--negro)",
+            color: "var(--blanco)",
+          }}
+        >
+          Ver el de hoy
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -346,9 +370,10 @@ export function TodayView({
     )
     .map(({ id, sets }) => ({ id, sets })) ?? [];
 
-  const { exercises, generalNotes, saveStatus, weightUnits, updateCompleted, updateSeries, updateGeneralNotes, setWeightUnit } =
+  const { exercises, generalNotes, saveStatus, weightUnits, updateCompleted, updateSeries, updateGeneralNotes, setWeightUnit, openToday } =
     useProgressForm({
       dayId: content?.day.id ?? "",
+      logDate: content?.effectiveDate ?? "",
       subscriptionId: content?.subscriptionId ?? "",
       existingLog: content?.existingLog ?? null,
       exercises: exerciseDefs,
@@ -425,7 +450,7 @@ export function TodayView({
                   />
                 </div>
 
-                <SaveStatusBar status={saveStatus} />
+                <SaveStatusBar status={saveStatus} onOpenToday={openToday} />
               </>
             )}
           </>
