@@ -68,7 +68,7 @@ Classify every finding: **BLOCKER** (must not launch) · **WARNING** (fix before
 
 **1 · Environment, config, dependencies**
 - All 11+ env vars from `CLAUDE.md` → "Environment variables" set in Vercel Production — **not just locally**; `DEV_DATE` **absent**.
-- No `.env`/`.env.local` committed; **`npm audit` clean of high/critical** (unfixable transitive advisories documented as NOTES, never silently ignored); `package-lock.json` in sync with `package.json`.
+- No `.env`/`.env.local` committed; **`npm audit` clean of high/critical** (unfixable transitive advisories documented as NOTES, never silently ignored; production was at zero on 2026-12-15, after the Next.js 16.5.2 upgrade in #99, with two moderate findings left in `@tailwindcss/typography`, a build tool with no fixed release); `package-lock.json` in sync with `package.json`.
 - gitleaks green **and a full-history scan run at least once** — the per-PR scan only sees new commits.
 
 **2 · CI gate actually enforced on `main`**
