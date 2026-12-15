@@ -1,6 +1,7 @@
 // lib/onboarding/responsesActions.ts
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { validateResponses, type ActiveQuestion } from "./responses-validation";
 
@@ -45,5 +46,9 @@ export async function submitOnboarding(
     return { ok: false, error: GENERIC_ERROR };
   }
 
+  // El navegador puede tener guardado "Hoy → cuestionario" de antes de este
+  // momento, y `router.refresh()` no borra redirects guardados: sin esto, la
+  // cliente termina el cuestionario y se queda en una página en blanco.
+  revalidatePath("/", "layout");
   return { ok: true };
 }

@@ -71,6 +71,13 @@ In the trial, the renamed file redirected signed-out visits to `/portal` and `/a
 
 The maintainer approved `staleTimes` on 2026-12-15, after that measurement. It is an experimental option, but it is the only one that keeps the old behavior without adopting Cache Components. A note saved in Hoy must still be there when the client returns within those 30 seconds (task 5.3).
 
+**Cached redirects need their own handling.** In Next 16, `router.refresh()` clears cached pages but not cached redirects. Task 5.8 found it: after the questionnaire, the browser followed an old "Hoy → questionnaire" redirect and showed a blank page. A small copy of the flow reproduced the stale redirect with `staleTimes: 30`, and not with Next 14 or without the setting. Two places change what a person can reach while a redirect may be cached:
+
+- `submitOnboarding` calls `revalidatePath("/", "layout")`, which clears them.
+- `/portal/activando` leaves with a full page load. Here the same copy also failed on Next 14: a returning client who pays again lands on "Sin suscripción", because the tab bar had already preloaded Hoy. That is an older bug with the same cause, fixed here because it is the same line of the same flow.
+
+Signing out and back in was tested the same way and is not affected.
+
 ### D5. Build with Turbopack
 
 It is the default in 16, the trial built and loaded with it, and the app has no webpack config. If a problem appears only with Turbopack, `next build --webpack` is the fallback.
