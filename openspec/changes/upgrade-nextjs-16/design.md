@@ -79,6 +79,8 @@ It is the default in 16, the trial built and loaded with it, and the app has no 
 
 `eslint-config-next` 16 needs ESLint 9 and its new config format. The script becomes `eslint app components lib`, which is what `next lint` covers today.
 
+`eslint-config-next` 16 also lowers `no-unused-vars` and `no-unused-expressions` to warnings, which CI would let through. The config sets both back to errors, as they were.
+
 The new rules report two errors, both in effects that copy server data into local state after a save. Each gets a one-line exception with its reason, and a backlog entry. Rewriting them would change how two admin editors behave inside a security upgrade.
 
 ### D7. Stop `next dev` from writing `AGENTS.md`
