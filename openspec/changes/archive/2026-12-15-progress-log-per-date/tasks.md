@@ -41,10 +41,10 @@ Run as executed: `npm run dev` does not hydrate under the app's CSP (it blocks `
 
 ## 6. PR, deploy and old constraint
 
-- [ ] 6.1 Open PR `fix(portal): keep one progress log per date` from `task/progress-log-per-date`. The body states: when 024 was applied and verified (rule 11), that 025 is applied after the deploy and why, the results of 1.1, 1.5 and section 5, the security-review outcome, and the silent-defect flag: **yes — migrations on a client-data table**. Verify: CI is green, then squash-merge.
-- [ ] 6.2 When the Production deployment is ready, save an ordinary entry as a demo client on `app.auramaristany.com` and reload. Verify: the entry is still there. If not, revert the PR and do not continue.
-- [ ] 6.3 Apply 025. Verify: query 1.1(a) returns only `progress_logs_profile_day_date_key`.
-- [ ] 6.4 Verify the original defect is gone. Locally, as Sofía, pick a week-4 date W (days 22–24 of her period) with a log, and set `DEV_DATE` to W + 7. Verify: the form opens empty; after saving, Historial lists both dates and W's log has its original contents. Delete the row created, by id. Post the result as a PR comment.
+- [x] 6.1 Open PR `fix(portal): keep one progress log per date` from `task/progress-log-per-date`. The body states: when 024 was applied and verified (rule 11), that 025 is applied after the deploy and why, the results of 1.1, 1.5 and section 5, the security-review outcome, and the silent-defect flag: **yes — migrations on a client-data table**. Verify: CI is green, then squash-merge.
+- [x] 6.2 When the Production deployment is ready, save an ordinary entry as a demo client on `app.auramaristany.com` and reload. Verify: the entry is still there. If not, revert the PR and do not continue.
+- [x] 6.3 Apply 025. Verify: query 1.1(a) returns only `progress_logs_profile_day_date_key`.
+- [x] 6.4 Verify the original defect is gone. Locally, as Sofía, pick a week-4 date W (days 22–24 of her period) with a log, and set `DEV_DATE` to W + 7. Verify: the form opens empty; after saving, Historial lists both dates and W's log has its original contents. Delete the row created, by id. Post the result as a PR comment.
 
 ## Workflow follow-up
 
