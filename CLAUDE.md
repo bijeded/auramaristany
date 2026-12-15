@@ -121,7 +121,7 @@ They are separate because a change cannot honestly be archived until it has ship
 | Email               | Resend + React Email (`lib/email/`)                                                                 |
 | Charts              | Recharts · **Drag & drop:** dnd-kit · **Validation:** zod · **Sanitization:** sanitize-html         |
 | Tests               | Vitest 4 + Testing Library + jsdom                                                                  |
-| Package manager     | **npm** (package-lock.json) · Node 20+ (CI runs 20; the OpenSpec and Vercel CLIs need 22.20+)       |
+| Package manager     | **npm** (package-lock.json) · Node 22.12+ (CI and Vercel run 24; the OpenSpec and Vercel CLIs need 22.20+) |
 
 ## Key commands
 
