@@ -38,7 +38,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20 # conservative match for @types/node ^20; bump to match Vercel if needed
+          node-version: 24 # matches the Vercel project; sanitize-html >=2.17.6 requires >=22.12
           cache: npm
 
       - name: Install
