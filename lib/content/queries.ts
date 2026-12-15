@@ -244,7 +244,7 @@ export async function getTodayContent(
     programSlug,
     subscriptionId: sub.id,
     existingLog,
-    effectiveDate: today.toISOString().split("T")[0],
+    effectiveDate: todayDate,
   };
 }
 
@@ -368,21 +368,24 @@ export async function getAccessSubscriptionId(userId: string): Promise<string | 
 }
 
 /**
- * Upserts a progress log for the current day.
+ * Upserts the progress log of one program day on one date.
  * Called from the auto-save API route.
+ *
+ * El mismo día de programa se repite en otra fecha (días 29–31 del periodo,
+ * peldaño repetido), así que la fecha es parte de la identidad del registro. La
+ * pone el formulario, no el reloj del guardado: una sesión que cruza el cambio
+ * de día quedaría partida en dos.
  */
 export async function upsertProgressLog(params: {
   userId: string;
   subscriptionId: string;
   programDayId: string;
+  logDate: string; // "YYYY-MM-DD", ya validada por la ruta
   exercisesDone: Record<string, unknown>;
   generalNotes: string;
   completed: boolean;
 }): Promise<{ id: string } | null> {
   const supabase = await createClient();
-  // Mismo "hoy" que getTodayContent, para que el día simulado y el log_date
-  // sean coherentes en desarrollo.
-  const logDate = serverToday().toISOString().split("T")[0];
 
   const { data, error } = await supabase
     .from("progress_logs")
@@ -391,12 +394,12 @@ export async function upsertProgressLog(params: {
         profile_id: params.userId,
         subscription_id: params.subscriptionId,
         program_day_id: params.programDayId,
-        log_date: logDate,
+        log_date: params.logDate,
         exercises_done: params.exercisesDone as Json,
         notes: params.generalNotes,
         completed: params.completed,
       },
-      { onConflict: "profile_id,program_day_id" }
+      { onConflict: "profile_id,program_day_id,log_date" }
     )
     .select("id")
     .single();

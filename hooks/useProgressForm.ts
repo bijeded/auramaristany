@@ -19,10 +19,14 @@ export interface ExerciseFormState {
   series: ExerciseSeriesEntry[];
 }
 
-type SaveStatus = "idle" | "saving" | "saved" | "error";
+// "stale": el servidor ya no acepta la fecha de este formulario (409).
+export type SaveStatus = "idle" | "saving" | "saved" | "error" | "stale";
 
+// Quien monta el formulario le pone `key={todayFormKey(...)}`: `dayId` y
+// `logDate` no cambian mientras viva, así que su estado nunca pasa a otro día.
 interface Params {
   dayId: string;
+  logDate: string; // "YYYY-MM-DD" — la fecha en la que se abrió
   subscriptionId: string;
   existingLog: ProgressLog | null;
   exercises: { id: string; sets: number }[];
@@ -84,6 +88,7 @@ function serializeExercises(
 
 export function useProgressForm({
   dayId,
+  logDate,
   subscriptionId,
   existingLog,
   exercises: exerciseDefs,
@@ -101,6 +106,9 @@ export function useProgressForm({
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestRef = useRef({ exercises, generalNotes, weightUnits });
+  const mountedRef = useRef(true);
+  const staleRef = useRef(false);
+  const refreshOwedRef = useRef(false);
 
   useEffect(() => {
     latestRef.current = { exercises, generalNotes, weightUnits };
@@ -117,6 +125,7 @@ export function useProgressForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           dayId,
+          logDate,
           subscriptionId,
           exercisesDone: serializeExercises(ex, units),
           generalNotes: notes,
@@ -124,24 +133,40 @@ export function useProgressForm({
         }),
       });
       if (res.ok) {
+        const { isCurrentDay } = (await res.json()) as { isCurrentDay: boolean };
         setSaveStatus("saved");
         // Invalida la Router Cache de Next: al volver a /portal/today por
         // navegación interna, el RSC se re-renderiza con el existingLog recién
         // guardado (si no, se servía el payload cacheado con el form en blanco).
-        router.refresh();
+        //
+        // Si el día ya cambió, refrescar aquí sustituiría el entrenamiento en
+        // curso por el del día siguiente: se deja para cuando salga de la página.
+        if (isCurrentDay || !mountedRef.current) router.refresh();
+        else refreshOwedRef.current = true;
+      } else if (res.status === 409) {
+        staleRef.current = true;
+        setSaveStatus("stale");
       } else {
         setSaveStatus("error");
       }
     } catch {
       setSaveStatus("error");
     }
-  }, [dayId, subscriptionId, router]);
+  }, [dayId, logDate, subscriptionId, router]);
 
   const scheduleSave = useCallback(() => {
+    // Una fecha vencida no vuelve a ser válida: el aviso se queda a la vista.
+    if (staleRef.current) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     setSaveStatus("idle");
-    debounceRef.current = setTimeout(save, 1500);
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = null;
+      save();
+    }, 1500);
   }, [save]);
+
+  /** Cambia un formulario vencido por el de hoy. */
+  const openToday = useCallback(() => router.refresh(), [router]);
 
   const updateCompleted = useCallback(
     (exerciseId: string, completed: boolean) => {
@@ -221,9 +246,28 @@ export function useProgressForm({
     [scheduleSave]
   );
 
+  // Al salir: se guarda la edición que seguía en espera y se hace el refresh
+  // pendiente. Por refs, para que sólo corra al desmontar y no en cada render.
+  const onLeaveRef = useRef(() => {});
   useEffect(() => {
+    onLeaveRef.current = () => {
+      if (refreshOwedRef.current) {
+        refreshOwedRef.current = false;
+        router.refresh();
+      }
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+        save();
+      }
+    };
+  }, [save, router]);
+
+  useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      mountedRef.current = false;
+      onLeaveRef.current();
     };
   }, []);
 
@@ -236,5 +280,6 @@ export function useProgressForm({
     updateSeries,
     updateGeneralNotes,
     setWeightUnit,
+    openToday,
   };
 }
