@@ -20,7 +20,9 @@ The demo is **not** exposed to the three critical ones. Five high-severity denia
 
 The deciding reason is support: 15.x stops receiving security fixes in about six weeks, and the advance notice for the latest release does not mention it. 15.5 could pass L8 today by overriding `next`'s `postcss` to 8.5.23, but the app would need a second upgrade almost at once. Most of the work is React 19 and async request data, which both versions need, so 15.5 would save only the ESLint move.
 
-**Minimum version: 16.5.2.** The advisories published so far are fixed from 16.4.5. Next.js also announced a security release for 15 December 2026 with eight more high-severity fixes. 16.5.2 was published that day, but its advisories were not public when this was written, so task 1.2 confirms the final number.
+**Minimum version: 16.5.2.** The advisories published so far are fixed from 16.4.5. The security release of 15 December 2026 added eight advisories (five high, three moderate), all fixed in 16.5.2, which is the version installed.
+
+**Update, 15 December 2026:** that release also fixed the 15.x line, as 15.5.31, after the comparison above was written. The choice of 16 stands, because 15.x still stops receiving security fixes on 31 January 2027.
 
 ## What Changes
 

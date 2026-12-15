@@ -6,15 +6,16 @@ import { HistoryDayView } from "@/components/portal/HistoryDayView";
 export default async function HistoryDetailPage({
   params,
 }: {
-  params: { logId: string };
+  params: Promise<{ logId: string }>;
 }) {
+  const { logId } = await params;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/auth/login");
 
-  const detail = await getHistoryLog(user.id, params.logId);
+  const detail = await getHistoryLog(user.id, logId);
   if (!detail) notFound();
 
   return <HistoryDayView detail={detail} />;

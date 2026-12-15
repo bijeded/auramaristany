@@ -4,8 +4,9 @@ import { createServiceClient } from "@/lib/supabase/service";
 
 export async function DELETE(
   _req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const supabase = await createClient();
   const {
     data: { user },
@@ -16,7 +17,7 @@ export async function DELETE(
   const { data: rawPhoto } = await supabase
     .from("progress_photos")
     .select("id, storage_path, profile_id")
-    .eq("id", params.id)
+    .eq("id", id)
     .eq("profile_id", user.id)
     .maybeSingle();
 
@@ -26,7 +27,7 @@ export async function DELETE(
 
   const admin = createServiceClient();
   await admin.storage.from("progress").remove([photo.storage_path]);
-  await admin.from("progress_photos").delete().eq("id", params.id);
+  await admin.from("progress_photos").delete().eq("id", id);
 
   return NextResponse.json({ ok: true });
 }

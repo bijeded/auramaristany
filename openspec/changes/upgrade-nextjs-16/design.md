@@ -18,6 +18,7 @@ See proposal.md → Why for the motivation, the 15.5 versus 16.5 comparison and 
 | Image optimizer code execution with AVIF: `2xp9-vwfh-vxw4` | Critical | No | [Vercel states](https://vercel.com/changelog/nextjs-august-2026-security-release) that hosted apps are protected. It turned off AVIF processing in its own image service. |
 | Image optimizer code execution with SVG: `2464-fhr4-w9xw` | Critical | No, **inferred** | The flaw is in `sharp`, which this app does not install. The live `/_next/image` endpoint does answer, but Vercel's service handles it, and it rejected an external image URL. No Vercel statement about this advisory was found. |
 | Code execution on Windows servers: `p293-qw3h-jr36` | Critical | No | Vercel runs Linux. |
+| Platform credentials disclosed through a Server Action redirect: `4f2j-f7g9-g3gf` (15 December 2026) | High | No | It needs a Server Action that calls `redirect`. None of the 24 does. |
 | Other image optimizer issues: `9g9p-9gw9-jx7f`, `3x4c-7xq6-9pq8`, `h64f-5h5j-jqjh` | 3 moderate | No | Self-hosted apps only. |
 | Cache poisoning: `wfc6-r584-vfw7`, `vfv6-92ff-j949`, `3g8h-86w9-wvmq` | 1 moderate, 2 low | Unlikely | They need a shared cache that mixes response types. Live responses carry the `Vary` header that separates them. Not tested further. |
 | Request forgery and smuggling: `p9j2-gv94-2wf4`, `c4j6-fc7j-m34r`, `89xv-2m56-2m9x`, `ggv3-7p47-pfv8` | 3 high, 1 moderate | No | They need rewrites, a custom server or self-hosting. |

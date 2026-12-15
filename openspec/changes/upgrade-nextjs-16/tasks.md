@@ -2,15 +2,15 @@
 
 ## 1. Preconditions
 
-- [ ] 1.1 Merge the updated `main` into `task/upgrade-nextjs-16`, so it includes bijeded/auramaristany#98. Verify: `npm ls sanitize-html` shows 2.18.x, and CI uses Node 24.
-- [ ] 1.2 Read the Next.js advisories published on or after 2026-12-15 and choose the newest 16.5.x that fixes all of them, never below 16.5.2. If a fix needs 16.6 or later, stop and update this plan. Verify: the chosen version and the advisories it covers are listed in the PR.
-- [ ] 1.3 Before upgrading, save the HTML of the four email templates rendered with the current packages, and screenshots at desktop width and 375px of: Hoy, Semana, Historial, Mi progreso, Ajustes, dashboard, client detail, onboarding settings and the day editor. Verify: the files exist outside the repo, for comparison in group 5.
+- [x] 1.1 Merge the updated `main` into `task/upgrade-nextjs-16`, so it includes bijeded/auramaristany#98. Verify: `npm ls sanitize-html` shows 2.18.x, and CI uses Node 24.
+- [x] 1.2 Read the Next.js advisories published on or after 2026-12-15 and choose the newest 16.5.x that fixes all of them, never below 16.5.2. If a fix needs 16.6 or later, stop and update this plan. Verify: the chosen version and the advisories it covers are listed in the PR.
+- [x] 1.3 Before upgrading, save the HTML of the four email templates rendered with the current packages. For screens, the baseline is the live demo, which runs the pre-upgrade code on the same database until this merges: group 5 compares it with the local build at desktop width and 375px on Hoy, Semana, Historial, Mi progreso, Ajustes, dashboard, client detail, onboarding settings and the day editor. Verify: the email files exist outside the repo, and the live demo is still on the pre-upgrade commit when the comparison runs.
 
 ## 2. Async request data (still on Next 14)
 
-- [ ] 2.1 Write a test that reads every `page.tsx`, `layout.tsx` and `route.ts` under `app/` and fails, naming the file, when `params` or `searchParams` is not typed as a `Promise`. Verify: it fails on exactly the six files listed in the proposal.
-- [ ] 2.2 Write tests for the three `DELETE` routes that pass `params` as a promise and check that the real id reaches each query. Client deletion must include the case where an active subscription blocks it. Verify: they fail on the current code for that reason.
-- [ ] 2.3 Move the six files to `Promise` types with `await`. Verify: the tests from 2.1 and 2.2 pass, and so do the full suite, `tsc` and the build.
+- [x] 2.1 Write a test that reads every `page.tsx`, `layout.tsx` and `route.ts` under `app/` and fails, naming the file, when `params` or `searchParams` is not typed as a `Promise`. Verify: it fails on exactly the six files listed in the proposal.
+- [x] 2.2 Write tests for the three `DELETE` routes that pass `params` as a promise and check that the real id reaches each query. Client deletion must include the case where an active subscription blocks it. Verify: they fail on the current code for that reason.
+- [x] 2.3 Move the six files to `Promise` types with `await`. Verify: the tests from 2.1 and 2.2 pass, and so do the full suite, `tsc` and the build.
 
 ## 3. Framework upgrade
 
@@ -32,7 +32,7 @@ Use a local production build (`npm run build`, then `npm start`) on port 3000 in
 - [ ] 5.1 Route gate: check signed out, admin, active client, active client who has not finished onboarding, graduated client and client without a subscription against `/portal/today`, `/portal/settings`, `/onboarding/questionnaire`, `/admin/dashboard` and `/auth/login`. The test account from 5.8 covers two of these: no subscription before it pays, and unfinished onboarding after it pays. Verify: every redirect matches `getRedirectPath`, and the unfinished one goes from `/portal/*` to `/onboarding/questionnaire`.
 - [ ] 5.2 The three pages that the build cannot check: open a past workout from Historial, open a client's detail, and open page 2 of the payment history. If no demo client has more than 10 payments, cover that page with a test instead and say so in the PR. Verify: each shows the item in the URL.
 - [ ] 5.3 Portal: move between all tabs, write a note in Hoy, leave and return within 30 seconds, and upload then delete a test photo. Verify: the note is still there, the photo is gone, and moving between tabs is not noticeably slower than before. Restore the original note.
-- [ ] 5.4 Admin: check the dashboard charts, drag an onboarding question and put it back, and use formatting and colors in the day editor. Verify: they match the screenshots from 1.3 at desktop width and 375px, with no console errors.
+- [ ] 5.4 Admin: check the dashboard charts, drag an onboarding question and put it back, and use formatting and colors in the day editor. Verify: they match the live demo (see 1.3) at desktop width and 375px, with no console errors.
 - [ ] 5.5 Emails: render the four templates again and compare them with 1.3. Verify: the HTML is the same, or every difference is explained in the PR.
 - [ ] 5.6 Stripe: run `stripe listen` against the local build and resend an existing test event twice. Verify: both return 200, the second changes nothing, and an altered signature returns 400.
 - [ ] 5.7 Cron: call `automated-messages` with `?dryRun=1` and the secret, then both cron routes without it. Verify: the dry run returns its summary and sends nothing, and the calls without the secret return 401. Do not run `purge-messages` with the secret, because it deletes messages.
