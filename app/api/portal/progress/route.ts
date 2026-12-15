@@ -32,9 +32,9 @@ export async function POST(request: Request) {
   }
   const { dayId, logDate, exercisesDone, generalNotes, completed } = parsed.data;
 
-  // ⚠ El mismo "hoy" que `effectiveDate` en getTodayContent. Si uno cambia de
-  // zona horaria (D37) y el otro no, se rechazarían guardados válidos.
-  const today = serverToday().toISOString().split("T")[0];
+  // ⚠ El mismo "hoy" que `effectiveDate` en getTodayContent: si no salieran de
+  // la misma función, se rechazarían guardados válidos.
+  const today = serverToday();
   if (!isAcceptedLogDate(logDate, today)) {
     return NextResponse.json({ error: "Form out of date" }, { status: 409 });
   }

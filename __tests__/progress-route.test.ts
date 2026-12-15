@@ -71,6 +71,41 @@ describe("POST /api/portal/progress", () => {
     expect(upsertProgressLog).not.toHaveBeenCalled();
   });
 
+  // 19:30 del 15 de diciembre en México; en UTC ya es día 16.
+  describe("después de las 18:00 en México", () => {
+    beforeEach(() => {
+      vi.setSystemTime("2026-12-16T01:30:00Z");
+    });
+
+    it.each([
+      ["2026-12-15", true],
+      ["2026-12-14", false],
+    ])("acepta %s (isCurrentDay: %s)", async (logDate, isCurrentDay) => {
+      const res = await post({ ...validBody, logDate });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ id: "log-1", isCurrentDay });
+    });
+
+    it("rechaza la fecha de UTC, que en México aún es mañana", async () => {
+      const res = await post({ ...validBody, logDate: "2026-12-16" });
+
+      expect(res.status).toBe(409);
+      expect(upsertProgressLog).not.toHaveBeenCalled();
+    });
+  });
+
+  it("a las 00:05 acepta el formulario abierto la noche anterior, con su fecha", async () => {
+    vi.setSystemTime("2026-12-16T06:05:00Z");
+
+    const res = await post(validBody);
+
+    expect(await res.json()).toEqual({ id: "log-1", isCurrentDay: false });
+    expect(upsertProgressLog).toHaveBeenCalledWith(
+      expect.objectContaining({ logDate: "2026-12-15" })
+    );
+  });
+
   it.each([
     ["sin logDate", { ...validBody, logDate: undefined }],
     ["logDate con otro formato", { ...validBody, logDate: "15/12/2026" }],

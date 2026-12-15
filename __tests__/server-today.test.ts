@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
-import { serverToday } from "@/lib/content/server-today";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { serverNow, serverToday } from "@/lib/content/server-today";
 
 const ORIGINAL = process.env.DEV_DATE;
 const ORIGINAL_VERCEL_ENV = process.env.VERCEL_ENV;
@@ -13,18 +13,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("serverToday", () => {
+describe("serverNow", () => {
   it("usa DEV_DATE cuando está definida", () => {
     // Arrange
     process.env.DEV_DATE = "2026-03-15";
 
     // Act
-    const today = serverToday();
+    const now = serverNow();
 
     // Assert
-    expect(today.getFullYear()).toBe(2026);
-    expect(today.getMonth()).toBe(2); // marzo
-    expect(today.getDate()).toBe(15);
+    expect(now.getFullYear()).toBe(2026);
+    expect(now.getMonth()).toBe(2); // marzo
+    expect(now.getDate()).toBe(15);
   });
 
   it("ancla DEV_DATE al mediodía local, no a medianoche", () => {
@@ -33,11 +33,11 @@ describe("serverToday", () => {
     process.env.DEV_DATE = "2026-03-15";
 
     // Act
-    const today = serverToday();
+    const now = serverNow();
 
     // Assert
-    expect(today.getHours()).toBe(12);
-    expect(today.getMinutes()).toBe(0);
+    expect(now.getHours()).toBe(12);
+    expect(now.getMinutes()).toBe(0);
   });
 
   it("cae al reloj real cuando DEV_DATE no está definida", () => {
@@ -48,10 +48,10 @@ describe("serverToday", () => {
     vi.setSystemTime(real);
 
     // Act
-    const today = serverToday();
+    const now = serverNow();
 
     // Assert
-    expect(today.getTime()).toBe(real.getTime());
+    expect(now.getTime()).toBe(real.getTime());
   });
 
   it("ignora una DEV_DATE vacía y usa el reloj real", () => {
@@ -62,10 +62,10 @@ describe("serverToday", () => {
     vi.setSystemTime(real);
 
     // Act
-    const today = serverToday();
+    const now = serverNow();
 
     // Assert
-    expect(today.getTime()).toBe(real.getTime());
+    expect(now.getTime()).toBe(real.getTime());
   });
 
   it("devuelve una fecha válida (nunca Invalid Date) con DEV_DATE malformada", () => {
@@ -76,12 +76,12 @@ describe("serverToday", () => {
     vi.setSystemTime(real);
 
     // Act
-    const today = serverToday();
+    const now = serverNow();
 
     // Assert — degradar al reloj real es preferible a propagar NaN a los
     // cálculos de día/semana de todo el portal.
-    expect(Number.isNaN(today.getTime())).toBe(false);
-    expect(today.getTime()).toBe(real.getTime());
+    expect(Number.isNaN(now.getTime())).toBe(false);
+    expect(now.getTime()).toBe(real.getTime());
   });
 
   it("IGNORA DEV_DATE en producción aunque esté definida", () => {
@@ -95,11 +95,11 @@ describe("serverToday", () => {
     vi.setSystemTime(real);
 
     // Act
-    const today = serverToday();
+    const now = serverNow();
 
     // Assert
-    expect(today.getTime()).toBe(real.getTime());
-    expect(today.getFullYear()).not.toBe(2020);
+    expect(now.getTime()).toBe(real.getTime());
+    expect(now.getFullYear()).not.toBe(2020);
   });
 
   it("avisa por consola cuando descarta una DEV_DATE malformada", () => {
@@ -108,7 +108,7 @@ describe("serverToday", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     // Act
-    serverToday();
+    serverNow();
 
     // Assert
     expect(warn).toHaveBeenCalled();
@@ -119,11 +119,32 @@ describe("serverToday", () => {
     process.env.DEV_DATE = "2026-03-15";
 
     // Act
-    const a = serverToday();
-    const b = serverToday();
+    const a = serverNow();
+    const b = serverNow();
 
     // Assert — mutar el resultado no debe contaminar llamadas posteriores.
     a.setFullYear(1999);
     expect(b.getFullYear()).toBe(2026);
+  });
+});
+
+describe("serverToday", () => {
+  beforeEach(() => {
+    delete process.env.DEV_DATE;
+    vi.useFakeTimers();
+  });
+
+  it.each([
+    ["19:30 del lunes", "2026-01-13T01:30:00Z", "2026-01-12"],
+    ["23:59 del lunes", "2026-01-13T05:59:00Z", "2026-01-12"],
+    ["00:01 del martes", "2026-01-13T06:01:00Z", "2026-01-13"],
+  ])("a las %s en México devuelve ese mismo día", (_label, instant, expected) => {
+    vi.setSystemTime(new Date(instant));
+    expect(serverToday()).toBe(expected);
+  });
+
+  it("sigue a DEV_DATE en desarrollo", () => {
+    process.env.DEV_DATE = "2026-03-15";
+    expect(serverToday()).toBe("2026-03-15");
   });
 });

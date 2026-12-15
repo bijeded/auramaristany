@@ -1,4 +1,4 @@
-// Reglas puras de los mensajes automáticos (A4). Sin BD, sin reloj: `now` se
+// Reglas puras de los mensajes automáticos (A4). Sin BD, sin reloj: `today` se
 // inyecta siempre. Ésta es TODA la superficie de riesgo del cron — la ruta sólo
 // autentica, orquesta y reporta.
 //
@@ -6,6 +6,7 @@
 //   getCurrentDayKey  → lib/content/access.ts
 //   isInactive / INACTIVITY_THRESHOLD_DAYS     → lib/admin/clients-helpers.ts
 //   subscriptionGrantsAccess                   → lib/content/subscription-access.ts
+import { addDays, mexicoDay, storedDay, type CalendarDay } from "@/lib/calendar-day";
 import { getCurrentDayKey, type DayOfWeek } from "@/lib/content/access";
 import {
   INACTIVITY_THRESHOLD_DAYS,
@@ -65,8 +66,6 @@ export function sentKey(profileId: string, rule: NoticeRule, periodKey: string):
   return `${profileId}|${rule}|${periodKey}`;
 }
 
-const dateOnly = (value: string): string => value.slice(0, 10);
-
 /**
  * Clave del recordatorio de agenda: inicio del periodo + la SEMANA de la rejilla.
  *
@@ -87,9 +86,9 @@ const dateOnly = (value: string): string => value.slice(0, 10);
  * distintas dentro de la misma semana cuentan como una. Ninguno de los dos casos
  * corresponde a la cadencia quincenal para la que se diseñó (ver design.md §1).
  */
-export function bookingPeriodKey(candidate: NoticeCandidate, now: Date): string {
-  const key = getCurrentDayKey(candidate.current_period_start, now);
-  return `${dateOnly(candidate.current_period_start)}:W${key.week_number}`;
+export function bookingPeriodKey(candidate: NoticeCandidate, today: CalendarDay): string {
+  const key = getCurrentDayKey(candidate.current_period_start, today);
+  return `${mexicoDay(candidate.current_period_start)}:W${key.week_number}`;
 }
 
 /**
@@ -98,17 +97,13 @@ export function bookingPeriodKey(candidate: NoticeCandidate, now: Date): string 
  * fecha avanza y una recaída posterior genera una clave nueva.
  */
 export function inactivityPeriodKey(candidate: NoticeCandidate): string {
-  return candidate.last_activity_date ?? `never:${dateOnly(candidate.enrollment_date)}`;
+  return candidate.last_activity_date ?? `never:${storedDay(candidate.enrollment_date)}`;
 }
 
 // --- Detección de la ventana ---------------------------------------------
 
-const DAY_MS = 86_400_000;
-
-const utcDay = (d: Date): number => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-
 /**
- * ¿La celda que ocupa la clienta en `when` expone un bloque "agendar"?
+ * ¿La celda que ocupa la clienta en `day` expone un bloque "agendar"?
  *
  * ⚠ Trampa del modelo, corregida aquí: `getCurrentDayKey` topa `daysElapsed` en
  * 0 pero toma `day_of_week` del calendario, así que para una fecha ANTERIOR al
@@ -123,11 +118,11 @@ const utcDay = (d: Date): number => Date.UTC(d.getUTCFullYear(), d.getUTCMonth()
 function hasAgendarBlock(
   candidate: NoticeCandidate,
   cells: Set<string>,
-  when: Date
+  day: CalendarDay
 ): boolean {
   if (!candidate.series_id) return false;
-  if (utcDay(when) < utcDay(new Date(candidate.current_period_start))) return false;
-  const key = getCurrentDayKey(candidate.current_period_start, when);
+  if (day < mexicoDay(candidate.current_period_start)) return false;
+  const key = getCurrentDayKey(candidate.current_period_start, day);
   return cells.has(agendarCellKey(candidate.series_id, key.week_number, key.day_of_week as DayOfWeek));
 }
 
@@ -143,11 +138,10 @@ function hasAgendarBlock(
 export function isFirstDayOfAgendarRun(
   candidate: NoticeCandidate,
   cells: Set<string>,
-  now: Date
+  today: CalendarDay
 ): boolean {
-  if (!hasAgendarBlock(candidate, cells, now)) return false;
-  const yesterday = new Date(now.getTime() - DAY_MS);
-  return !hasAgendarBlock(candidate, cells, yesterday);
+  if (!hasAgendarBlock(candidate, cells, today)) return false;
+  return !hasAgendarBlock(candidate, cells, addDays(today, -1));
 }
 
 // --- Plantillas -----------------------------------------------------------
@@ -201,10 +195,10 @@ export function resolveMaxPerRun(raw: string | undefined): number {
  * ledger a lo que de verdad está en evaluación (ver getSentKeys). Es una
  * sobre-aproximación barata: incluye claves de reglas que quizá no se disparen.
  */
-export function candidatePeriodKeys(candidates: NoticeCandidate[], now: Date): string[] {
+export function candidatePeriodKeys(candidates: NoticeCandidate[], today: CalendarDay): string[] {
   const keys = new Set<string>();
   for (const c of candidates) {
-    keys.add(bookingPeriodKey(c, now));
+    keys.add(bookingPeriodKey(c, today));
     keys.add(inactivityPeriodKey(c));
   }
   return Array.from(keys);
@@ -223,10 +217,9 @@ export function evaluateNotices(
   agendarCells: Set<string>,
   sentKeys: Set<string>,
   templates: NoticeTemplates,
-  now: Date
+  today: CalendarDay
 ): NoticeIntent[] {
   const intents: NoticeIntent[] = [];
-  const todayIso = now.toISOString().split("T")[0];
 
   for (const c of candidates) {
     // Sin acceso al portal no hay nada que recordar ni a quién reenganchar.
@@ -261,13 +254,13 @@ export function evaluateNotices(
     // Regla A — recordatorio de agenda.
     // past_due queda fuera: pedirle agendar mientras le falla el cobro es mal
     // momento, y Stripe ya le está escribiendo por el pago.
-    if (c.status !== "past_due" && !c.has_future_call && isFirstDayOfAgendarRun(c, agendarCells, now)) {
-      push("booking_reminder", bookingPeriodKey(c, now));
+    if (c.status !== "past_due" && !c.has_future_call && isFirstDayOfAgendarRun(c, agendarCells, today)) {
+      push("booking_reminder", bookingPeriodKey(c, today));
     }
 
     // Regla B — aviso de inactividad. past_due sí lo recibe: sigue teniendo
     // acceso al portal y es justo cuando conviene reenganchar.
-    if (isInactive(c.last_activity_date, todayIso, INACTIVITY_THRESHOLD_DAYS)) {
+    if (isInactive(c.last_activity_date, today, INACTIVITY_THRESHOLD_DAYS)) {
       push("inactivity_nudge", inactivityPeriodKey(c));
     }
   }

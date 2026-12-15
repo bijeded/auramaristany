@@ -2,6 +2,7 @@ import { contentProgressLabel } from "@/lib/portal/progress-display";
 import { cancellationReasonLabel, deriveCancellationState, isChurned } from "@/lib/portal/cancellation";
 import type { SubscriptionStatus } from "@/lib/supabase/types";
 import { dayLabel, daysBetween } from "@/lib/admin/date-helpers";
+import { mexicoDay } from "@/lib/calendar-day";
 import { decodePlainText } from "@/lib/admin/plain-text";
 import { formatMXN } from "@/lib/admin/finance-helpers";
 import { BADGE_TONE } from "@/lib/ui/badge-tones";
@@ -43,7 +44,7 @@ export function nextChargeCell(sub: {
       ? { kind: "charge", label: "Próximo cobro", value: "—" }
       : { kind: "ending", label: "Acceso hasta", value: "—" };
   }
-  const date = dayLabel(sub.current_period_end.slice(0, 10));
+  const date = dayLabel(mexicoDay(sub.current_period_end));
   return bills
     ? { kind: "charge", label: "Próximo cobro", value: `${date} · ${formatMXN(sub.price_mxn)}` }
     : { kind: "ending", label: "Acceso hasta", value: date };

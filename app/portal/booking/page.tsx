@@ -6,6 +6,7 @@ import { getTodayContent } from "@/lib/content/queries";
 import { getBookingState } from "@/lib/content/booking-queries";
 import { dayHasAgendarBlock } from "@/lib/content/booking-helpers";
 import { longDateLabel } from "@/lib/admin/date-helpers";
+import { mexicoDay } from "@/lib/calendar-day";
 import { BookingEmbed } from "@/components/portal/BookingEmbed";
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
@@ -64,7 +65,7 @@ export default async function PortalBookingPage() {
           <div className="flex items-center gap-2 font-head" style={{ color: "var(--lavanda-dark)" }}>
             <CheckCircle2 size={18} />
             {booking.nextCallDate
-              ? `Tu llamada es el ${longDateLabel(booking.nextCallDate)}`
+              ? `Tu llamada es el ${longDateLabel(mexicoDay(booking.nextCallDate))}`
               : "Ya tienes una llamada agendada"}
           </div>
           <p className="font-body mt-1" style={{ fontSize: 13, color: "var(--gris-texto)" }}>

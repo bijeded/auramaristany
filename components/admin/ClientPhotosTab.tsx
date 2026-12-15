@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2, X } from "lucide-react";
 import { monthKey, monthLabel, dayLabel } from "@/lib/admin/date-helpers";
+import { storedDay } from "@/lib/calendar-day";
 import type { ClientPhoto } from "@/lib/admin/clients-queries";
 
 export function ClientPhotosTab({ clientId, photos }: { clientId: string; photos: ClientPhoto[] }) {
@@ -49,7 +50,7 @@ export function ClientPhotosTab({ clientId, photos }: { clientId: string; photos
               <img src={p.url} alt={p.caption ?? "Foto de progreso"} onClick={() => setViewIdx(idx)}
                 style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               <span style={{ position: "absolute", bottom: 6, left: 6, background: "rgba(26,26,26,.6)", color: "#fff", fontSize: 9.5, fontWeight: 600, padding: "2px 6px", borderRadius: 5, fontFamily: "var(--font-body)" }}>
-                {dayLabel(p.photoDate)}
+                {dayLabel(storedDay(p.photoDate))}
               </span>
               <button onClick={() => handleDelete(p.id)} disabled={deleting === p.id}
                 title="Eliminar foto"

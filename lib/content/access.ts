@@ -1,3 +1,6 @@
+import { daysBetween } from "@/lib/admin/date-helpers";
+import { addDays, mexicoDay, type CalendarDay } from "@/lib/calendar-day";
+
 export type DayOfWeek =
   | "lunes"
   | "martes"
@@ -12,8 +15,7 @@ export interface DayKey {
   day_of_week: DayOfWeek;
 }
 
-// JS getUTCDay() → DayOfWeek (0=domingo, 1=lunes, …). UTC para alinearse con
-// getCurrentDayKey, que computa la semana con Date.UTC (EDGE-3).
+// JS getUTCDay() → DayOfWeek (0=domingo, 1=lunes, …).
 const JS_DAY_TO_DOW: DayOfWeek[] = [
   "domingo",
   "lunes",
@@ -24,41 +26,27 @@ const JS_DAY_TO_DOW: DayOfWeek[] = [
   "sabado",
 ];
 
-export function toDayOfWeek(date: Date): DayOfWeek {
-  return JS_DAY_TO_DOW[date.getUTCDay()];
+export function toDayOfWeek(day: CalendarDay): DayOfWeek {
+  return JS_DAY_TO_DOW[new Date(`${day}T00:00:00Z`).getUTCDay()];
 }
 
 /**
  * Computes (week_number, day_of_week) for `today` within a Stripe billing period.
- * Uses UTC date arithmetic to avoid timezone drift.
+ * `currentPeriodStart` is the raw timestamp: it is placed on the same Mexico City
+ * calendar as `today` here, so no caller can move one without the other (ADR 0007).
  * week_number is clamped to 4 (the model only defines weeks 1–4).
  */
 export function getCurrentDayKey(
   currentPeriodStart: string,
-  today = new Date()
+  today: CalendarDay
 ): DayKey {
-  const start = new Date(currentPeriodStart);
-  const startUTC = Date.UTC(
-    start.getUTCFullYear(),
-    start.getUTCMonth(),
-    start.getUTCDate()
-  );
-  const todayUTC = Date.UTC(
-    today.getUTCFullYear(),
-    today.getUTCMonth(),
-    today.getUTCDate()
-  );
-  const daysElapsed = Math.max(
-    0,
-    Math.floor((todayUTC - startUTC) / 86_400_000)
-  );
+  const daysElapsed = Math.max(0, daysBetween(mexicoDay(currentPeriodStart), today));
   const week_number = Math.min(Math.floor(daysElapsed / 7) + 1, 4);
-  const day_of_week = toDayOfWeek(today);
-  return { week_number, day_of_week };
+  return { week_number, day_of_week: toDayOfWeek(today) };
 }
 
 export interface UpcomingDayKey {
-  date: string; // "YYYY-MM-DD" (UTC)
+  date: CalendarDay;
   week_number: number; // 1–4 (clamped, same as getCurrentDayKey)
   day_of_week: DayOfWeek;
   isToday: boolean;
@@ -67,49 +55,22 @@ export interface UpcomingDayKey {
 /**
  * Genera las claves de día para el calendario "Semana": hoy + los próximos
  * 7 días (máx. 8), recortados al periodo de facturación actual.
- * Días ≥ current_period_end se descartan (aún no pagados); días más allá de
- * la semana 4 pero dentro del periodo se fijan en semana 4 (mismo clamp que
- * getCurrentDayKey). Aritmética UTC, como el resto del módulo.
+ * Los días futuros ≥ current_period_end se descartan (aún no pagados); hoy va
+ * siempre, porque el día de la renovación Hoy sigue mostrando el entrenamiento.
+ * La semana de cada día la resuelve getCurrentDayKey.
  */
 export function getUpcomingDayKeys(
   currentPeriodStart: string,
   currentPeriodEnd: string | null,
-  today = new Date()
+  today: CalendarDay
 ): UpcomingDayKey[] {
-  const start = new Date(currentPeriodStart);
-  const startUTC = Date.UTC(
-    start.getUTCFullYear(),
-    start.getUTCMonth(),
-    start.getUTCDate()
-  );
-  const todayUTC = Date.UTC(
-    today.getUTCFullYear(),
-    today.getUTCMonth(),
-    today.getUTCDate()
-  );
-  let endUTC: number | null = null;
-  if (currentPeriodEnd) {
-    const end = new Date(currentPeriodEnd);
-    endUTC = Date.UTC(
-      end.getUTCFullYear(),
-      end.getUTCMonth(),
-      end.getUTCDate()
-    );
-  }
+  const end = currentPeriodEnd ? mexicoDay(currentPeriodEnd) : null;
 
   const keys: UpcomingDayKey[] = [];
   for (let i = 0; i < 8; i++) {
-    const dayUTC = todayUTC + i * 86_400_000;
-    if (endUTC !== null && dayUTC >= endUTC) break; // siguiente periodo: fuera
-    const d = new Date(dayUTC);
-    const daysElapsed = Math.max(0, Math.floor((dayUTC - startUTC) / 86_400_000));
-    keys.push({
-      date: d.toISOString().split("T")[0],
-      week_number: Math.min(Math.floor(daysElapsed / 7) + 1, 4),
-      day_of_week: toDayOfWeek(d),
-      isToday: i === 0,
-    });
+    const date = addDays(today, i);
+    if (i > 0 && end !== null && date >= end) break; // siguiente periodo: fuera
+    keys.push({ date, ...getCurrentDayKey(currentPeriodStart, date), isToday: i === 0 });
   }
   return keys;
 }
-

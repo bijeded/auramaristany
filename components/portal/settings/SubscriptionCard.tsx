@@ -2,6 +2,7 @@ import type { AccountSubscription } from "@/lib/portal/account-queries";
 import { accountProgressLabel } from "@/lib/portal/account-queries";
 import { repeatMarker } from "@/lib/portal/progress-display";
 import { longDateLabel } from "@/lib/admin/date-helpers";
+import { mexicoDay, storedDay } from "@/lib/calendar-day";
 import type { CancellationState } from "@/lib/portal/cancellation";
 import { BADGE_TONE } from "@/lib/ui/badge-tones";
 
@@ -85,19 +86,19 @@ export function SubscriptionCard({
           {badge.text}
         </span>
       </Row>
-      <Row label="Fecha de inicio">{longDateLabel(subscription.enrollment_date)}</Row>
+      <Row label="Fecha de inicio">{longDateLabel(storedDay(subscription.enrollment_date))}</Row>
       {subscription.current_period_end && (
         isCompleted ? (
           <Row label="Tu acceso terminó el">
-            {longDateLabel(subscription.current_period_end)}
+            {longDateLabel(mexicoDay(subscription.current_period_end))}
           </Row>
         ) : isCompleting || isEnding ? (
           <Row label={isEnding ? "Tu acceso termina el" : "Tu último mes termina el"}>
-            {longDateLabel(subscription.current_period_end)}
+            {longDateLabel(mexicoDay(subscription.current_period_end))}
           </Row>
         ) : (
           <Row label="Próximo cobro">
-            {longDateLabel(subscription.current_period_end)} · {formatMoney(subscription.price_mxn)}
+            {longDateLabel(mexicoDay(subscription.current_period_end))} · {formatMoney(subscription.price_mxn)}
           </Row>
         )
       )}

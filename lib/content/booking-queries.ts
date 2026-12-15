@@ -8,7 +8,7 @@ import {
   nextScheduledDate,
   type BookingLike,
 } from "./booking-helpers";
-import { serverToday } from "./server-today";
+import { serverNow } from "./server-today";
 
 export interface BookingState {
   hasFutureCall: boolean;
@@ -20,7 +20,7 @@ export interface BookingState {
  * /portal/booking (una sola fuente). Deriva `now` respetando DEV_DATE.
  */
 export async function getBookingState(userId: string): Promise<BookingState> {
-  const now = serverToday();
+  const now = serverNow();
   const bookings = await getUserBookings(userId);
   return {
     hasFutureCall: hasFutureCall(bookings, now),

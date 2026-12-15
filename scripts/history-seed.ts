@@ -9,6 +9,7 @@
  * Determinista: el mismo periodo produce siempre el mismo historial.
  */
 
+import { addDays, mexicoDay, type CalendarDay } from '../lib/calendar-day'
 import { getCurrentDayKey } from '../lib/content/access'
 import type { ExercisesDone, SeriesEntry } from '../lib/content/history-helpers'
 
@@ -33,10 +34,15 @@ export interface PlannedLog {
   exercises_done: ExercisesDone
 }
 
-const DAY_MS = 86_400_000
-
-function utcMidnight(d: Date): number {
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+/**
+ * Ancla de las fechas sembradas: el día de hoy en México, a mediodía UTC.
+ *
+ * Son las 06:00 en México, la misma fecha en los dos calendarios, así que la
+ * aritmética en UTC del seed y el portal coinciden. A medianoche UTC, cada
+ * periodo empezaría para el portal el día anterior (ADR 0007).
+ */
+export function seedAnchor(now: Date): Date {
+  return new Date(`${mexicoDay(now)}T12:00:00.000Z`)
 }
 
 /** Hash estable de un id → entero pequeño, para variar pesos base sin azar. */
@@ -85,13 +91,11 @@ export function planHistory({
   today: Date
   days: SeedDay[]
 }): PlannedLog[] {
-  const start = utcMidnight(periodStart)
-  const end = utcMidnight(today)
+  const end = mexicoDay(today)
   const cells = new Map(days.map((d) => [`${d.week_number}:${d.day_of_week}`, d]))
 
-  const loggable: { date: Date; day: SeedDay; week: number }[] = []
-  for (let t = start; t < end; t += DAY_MS) {
-    const date = new Date(t)
+  const loggable: { date: CalendarDay; day: SeedDay; week: number }[] = []
+  for (let date = mexicoDay(periodStart); date < end; date = addDays(date, 1)) {
     const key = getCurrentDayKey(periodStart.toISOString(), date)
     if (key.day_of_week === 'domingo') continue // Descanso Activo: nunca se registra.
     const day = cells.get(`${key.week_number}:${key.day_of_week}`)
@@ -111,7 +115,7 @@ export function planHistory({
     const exercises = isPartial ? day.exercises.slice(0, -1) : day.exercises
     return [{
       program_day_id: day.id,
-      log_date: date.toISOString().split('T')[0],
+      log_date: date,
       completed: !isPartial,
       exercises_done: Object.fromEntries(exercises.map((e) => [e.id, logExercise(e, week)])),
     }]

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { isAcceptedLogDate, todayFormKey } from "@/lib/content/log-date";
+import { storedDay } from "@/lib/calendar-day";
 
 describe("isAcceptedLogDate", () => {
   it.each([
@@ -9,7 +10,7 @@ describe("isAcceptedLogDate", () => {
     ["el día anterior, cruzando el año", "2026-12-31", "2027-01-01"],
     ["el 29 de febrero, desde el 1 de marzo", "2028-02-29", "2028-03-01"],
   ])("acepta %s", (_label, logDate, today) => {
-    expect(isAcceptedLogDate(logDate, today)).toBe(true);
+    expect(isAcceptedLogDate(logDate, storedDay(today))).toBe(true);
   });
 
   it.each([
@@ -19,7 +20,7 @@ describe("isAcceptedLogDate", () => {
     ["un texto vacío", "", "2026-12-15"],
     ["el 28 de febrero de un bisiesto, desde el 1 de marzo", "2028-02-28", "2028-03-01"],
   ])("rechaza %s", (_label, logDate, today) => {
-    expect(isAcceptedLogDate(logDate, today)).toBe(false);
+    expect(isAcceptedLogDate(logDate, storedDay(today))).toBe(false);
   });
 });
 

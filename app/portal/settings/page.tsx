@@ -13,6 +13,7 @@ import { GraduatedCard } from "@/components/portal/settings/GraduatedCard";
 import { deriveCancellationState } from "@/lib/portal/cancellation";
 import type { SubscriptionStatus } from "@/lib/supabase/types";
 import { weekdayLabel } from "@/lib/admin/date-helpers";
+import { mexicoDay } from "@/lib/calendar-day";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -45,7 +46,7 @@ export default async function PortalSettingsPage({
 
   return (
     <>
-      <PortalHeader dateLabel={weekdayLabel()} />
+      <PortalHeader dateLabel={weekdayLabel(mexicoDay(new Date()))} />
       <div className="p-5">
         <h1 className="font-head text-xl mb-2" style={{ color: "var(--negro)" }}>Mi cuenta</h1>
 

@@ -5,6 +5,7 @@ import { todayFormKey } from "@/lib/content/log-date";
 import { getBookingState } from "@/lib/content/booking-queries";
 import { TodayView } from "@/components/portal/TodayView";
 import { weekdayLabel } from "@/lib/admin/date-helpers";
+import { mexicoDay } from "@/lib/calendar-day";
 
 export default async function PortalTodayPage() {
   const supabase = await createClient();
@@ -25,7 +26,7 @@ export default async function PortalTodayPage() {
       key={todayFormKey(content)}
       content={content}
       booking={booking}
-      dateLabel={weekdayLabel()}
+      dateLabel={weekdayLabel(mexicoDay(new Date()))}
     />
   );
 }

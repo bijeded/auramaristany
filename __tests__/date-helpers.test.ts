@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { monthKey, monthLabel, dayLabel, weekdayLabel, longDateLabel, relativeDayLabel } from "@/lib/admin/date-helpers";
+import { mexicoDay, storedDay } from "@/lib/calendar-day";
 
 describe("monthKey", () => {
   it("devuelve YYYY-MM de un ISO date", () => {
@@ -14,42 +15,24 @@ describe("monthLabel", () => {
 });
 
 describe("dayLabel", () => {
-  it("formatea un ISO date a día corto capitalizado", () => {
-    expect(dayLabel("2026-06-10")).toBe("10 jun 2026");
+  it("formatea una fecha a día corto", () => {
+    expect(dayLabel(storedDay("2026-06-10"))).toBe("10 jun 2026");
   });
-  it("tolera iso con tiempo (timestamptz)", () => {
-    expect(dayLabel("2026-06-08T04:00:00+00:00")).toBe("8 jun 2026");
+
+  // `invoice_date` guarda una fecha como medianoche UTC: no debe recorrerse.
+  it("una factura del 8 de junio se lee 8 de junio", () => {
+    expect(dayLabel(storedDay("2026-06-08T00:00:00+00:00"))).toBe("8 jun 2026");
   });
 });
 
 describe("weekdayLabel", () => {
   it("formatea weekday + día + mes, capitalizado, sin año", () => {
-    expect(weekdayLabel("2026-06-08")).toBe("Lunes, 8 de junio");
-  });
-  it("default a hoy cuando no recibe iso (no truena)", () => {
-    expect(typeof weekdayLabel()).toBe("string");
+    expect(weekdayLabel(storedDay("2026-06-08"))).toBe("Lunes, 8 de junio");
   });
 
-  // D12 — los siete encabezados del portal llaman `weekdayLabel()` sin fecha:
-  // la de hoy según el reloj real, no la simulada de DEV_DATE.
-  describe("sin iso: el reloj real", () => {
-    afterEach(() => {
-      vi.useRealTimers();
-      vi.unstubAllEnvs();
-    });
-
-    it("sigue la hora del sistema", () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date("2026-06-08T12:00:00"));
-      expect(weekdayLabel()).toBe("Lunes, 8 de junio");
-    });
-
-    it("ignora DEV_DATE", () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date("2026-06-08T12:00:00"));
-      vi.stubEnv("DEV_DATE", "2026-01-15");
-      expect(weekdayLabel()).toBe("Lunes, 8 de junio");
-    });
+  // Los siete encabezados del portal: el día real en México, no el de UTC.
+  it("a las 19:30 en México sigue siendo el mismo día", () => {
+    expect(weekdayLabel(mexicoDay("2026-06-09T01:30:00Z"))).toBe("Lunes, 8 de junio");
   });
 });
 
@@ -88,9 +71,10 @@ describe("relativeDayLabel", () => {
 
 describe("longDateLabel", () => {
   it("formatea día + mes largo + año", () => {
-    expect(longDateLabel("2026-06-08")).toBe("8 de junio de 2026");
+    expect(longDateLabel(storedDay("2026-06-08"))).toBe("8 de junio de 2026");
   });
-  it("tolera iso con tiempo (toma la parte de fecha)", () => {
-    expect(longDateLabel("2026-06-08T00:00:00Z")).toBe("8 de junio de 2026");
+
+  it("una llamada a las 18:30 en México conserva su día", () => {
+    expect(longDateLabel(mexicoDay("2026-06-05T00:30:00+00:00"))).toBe("4 de junio de 2026");
   });
 });

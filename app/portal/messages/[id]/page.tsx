@@ -5,6 +5,7 @@ import { getMessageDetail } from "@/lib/content/messages";
 import { MarkReadOnView } from "@/components/portal/MarkReadOnView";
 import { PortalHeader } from "@/components/portal/PortalHeader";
 import { weekdayLabel } from "@/lib/admin/date-helpers";
+import { PLATFORM_TIME_ZONE, mexicoDay } from "@/lib/calendar-day";
 
 export default async function MessageDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,7 +21,7 @@ export default async function MessageDetailPage({ params }: { params: Promise<{ 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       <MarkReadOnView messageId={id} />
-      <PortalHeader dateLabel={weekdayLabel()} />
+      <PortalHeader dateLabel={weekdayLabel(mexicoDay(new Date()))} />
       <div style={{ padding: "16px 16px 8px" }}>
         <Link href="/portal/messages" style={{ color: "var(--gris-texto)", fontSize: 14, textDecoration: "none" }}>← Mensajes</Link>
       </div>
@@ -30,7 +31,7 @@ export default async function MessageDetailPage({ params }: { params: Promise<{ 
           <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--lavanda)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>A</div>
           <div>
             <div className="font-body" style={{ fontWeight: 600, fontSize: 14 }}>Aura Maristany</div>
-            <div style={{ fontSize: 12, color: "var(--gris-suave)" }}>{new Date(msg.createdAt).toLocaleDateString("es-MX")}</div>
+            <div style={{ fontSize: 12, color: "var(--gris-suave)" }}>{new Date(msg.createdAt).toLocaleDateString("es-MX", { timeZone: PLATFORM_TIME_ZONE })}</div>
           </div>
         </div>
         <p className="font-body" style={{ whiteSpace: "pre-line", overflowWrap: "break-word", fontSize: 15.5, lineHeight: "24px", color: "var(--negro)" }}>{msg.body}</p>

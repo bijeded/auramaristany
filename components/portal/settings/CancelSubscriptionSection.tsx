@@ -10,6 +10,7 @@ import {
 } from "@/lib/portal/cancellation";
 import type { CancellationReason } from "@/lib/supabase/types";
 import { longDateLabel } from "@/lib/admin/date-helpers";
+import { mexicoDay } from "@/lib/calendar-day";
 import { Button } from "@/components/ui/button";
 
 export function CancelSubscriptionSection({ state }: { state: CancellationState }) {
@@ -32,7 +33,7 @@ export function CancelSubscriptionSection({ state }: { state: CancellationState 
         <p className="font-body text-sm" style={{ color: "var(--gris-texto)" }}>
           Estás en tu último mes. Tu programa termina el{" "}
           <span style={{ fontWeight: 600, color: "var(--negro)" }}>
-            {state.endsAt ? longDateLabel(state.endsAt) : "final del periodo"}
+            {state.endsAt ? longDateLabel(mexicoDay(state.endsAt)) : "final del periodo"}
           </span>
           , y no se te hará ningún cobro después.
         </p>
@@ -55,7 +56,7 @@ export function CancelSubscriptionSection({ state }: { state: CancellationState 
         <p className="font-body text-sm" style={{ color: "var(--gris-texto)" }}>
           Tu plan termina el{" "}
           <span style={{ fontWeight: 600, color: "var(--negro)" }}>
-            {state.endsAt ? longDateLabel(state.endsAt) : "final del periodo"}
+            {state.endsAt ? longDateLabel(mexicoDay(state.endsAt)) : "final del periodo"}
           </span>
           . Seguirás con acceso hasta esa fecha.
         </p>

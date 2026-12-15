@@ -1,15 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { getUpcomingDayKeys } from "@/lib/content/access";
+import { addDays, mexicoDay, storedDay } from "@/lib/calendar-day";
 
-// Helper: build a UTC date for a given offset from a reference start
-function daysAfter(startIso: string, days: number): Date {
-  const d = new Date(startIso);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d;
-}
+/** El día `days` días después del inicio del periodo. */
+const daysAfter = (startIso: string, days: number) => addDays(mexicoDay(startIso), days);
 
-const PERIOD_START = "2026-06-02T00:00:00Z"; // a Tuesday (martes)
-const PERIOD_END = "2026-07-02T00:00:00Z"; // 30-day period
+const PERIOD_START = "2026-06-02T15:00:00Z"; // a Tuesday (martes), 09:00 in Mexico City
+const PERIOD_END = "2026-07-02T15:00:00Z"; // 30-day period
 
 describe("getUpcomingDayKeys", () => {
   it("returns 8 entries (today + 7) mid-period", () => {
@@ -28,7 +25,7 @@ describe("getUpcomingDayKeys", () => {
     expect(keys.slice(1).every((k) => !k.isToday)).toBe(true);
   });
 
-  it("computes consecutive UTC dates and day_of_week", () => {
+  it("computes consecutive dates and day_of_week", () => {
     const today = daysAfter(PERIOD_START, 0); // martes 2026-06-02
     const keys = getUpcomingDayKeys(PERIOD_START, PERIOD_END, today);
     expect(keys[0]).toMatchObject({
@@ -76,9 +73,25 @@ describe("getUpcomingDayKeys", () => {
     expect(keys).toHaveLength(8);
   });
 
-  it("returns an empty list when today is on/after period end", () => {
-    const today = daysAfter(PERIOD_START, 30);
+  // El día de la renovación, antes de que se cobre: Hoy sigue mostrando el
+  // entrenamiento, así que Semana no puede quedarse vacía.
+  it.each([30, 31])("still returns today, alone, on day %i of a 30-day period", (n) => {
+    const today = daysAfter(PERIOD_START, n);
     const keys = getUpcomingDayKeys(PERIOD_START, PERIOD_END, today);
-    expect(keys).toHaveLength(0);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatchObject({ date: today, isToday: true, week_number: 4 });
+  });
+
+  it("places evening period bounds on their Mexico City date", () => {
+    // Del lunes 5 de enero al jueves 5 de febrero, 19:00 en México.
+    const start = "2026-01-06T01:00:00Z";
+    const end = "2026-02-06T01:00:00Z";
+
+    const firstWeek = getUpcomingDayKeys(start, end, storedDay("2026-01-05"));
+    expect(firstWeek[6]).toMatchObject({ date: "2026-01-11", week_number: 1 });
+    expect(firstWeek[7]).toMatchObject({ date: "2026-01-12", week_number: 2 });
+
+    const lastDays = getUpcomingDayKeys(start, end, storedDay("2026-02-03"));
+    expect(lastDays.map((k) => k.date)).toEqual(["2026-02-03", "2026-02-04"]);
   });
 });

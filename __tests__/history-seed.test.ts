@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { planHistory, type SeedDay } from "../scripts/history-seed";
+import { planHistory, seedAnchor, type SeedDay } from "../scripts/history-seed";
 import { getCurrentDayKey, type DayOfWeek } from "../lib/content/access";
+import { mexicoDay, storedDay } from "../lib/calendar-day";
 
 const DOWS: DayOfWeek[] = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
 
@@ -26,8 +27,21 @@ function fullGrid(): SeedDay[] {
 const day = (d: Date) => d.toISOString().split("T")[0];
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
+describe("seedAnchor", () => {
+  it.each([
+    ["10:00", "2026-06-04T16:00:00Z"],
+    ["20:00, cuando en UTC ya es día 5", "2026-06-05T02:00:00Z"],
+  ])("a las %s en México ancla en el 4 de junio", (_label, now) => {
+    const anchor = seedAnchor(new Date(now));
+    // La misma fecha en los dos calendarios: es lo que el script imprime y lo
+    // que el portal muestra.
+    expect(day(anchor)).toBe("2026-06-04");
+    expect(mexicoDay(anchor)).toBe("2026-06-04");
+  });
+});
+
 describe("planHistory", () => {
-  const today = new Date("2026-09-22T00:00:00Z");
+  const today = seedAnchor(new Date("2026-09-22T16:00:00Z"));
   const periodStart = addDays(today, -25);
 
   it("logs only dates from the period start up to, not including, today", () => {
@@ -52,7 +66,7 @@ describe("planHistory", () => {
       const rows = planHistory({ periodStart: start, today: t, days });
       // Assert
       for (const r of rows) {
-        const key = getCurrentDayKey(start.toISOString(), new Date(`${r.log_date}T00:00:00Z`));
+        const key = getCurrentDayKey(start.toISOString(), storedDay(r.log_date));
         expect(r.program_day_id).toBe(`d-${key.week_number}-${key.day_of_week}`);
       }
     }

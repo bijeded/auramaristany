@@ -3,36 +3,20 @@ import {
   getCurrentDayKey,
   toDayOfWeek,
 } from "@/lib/content/access";
+import { addDays, mexicoDay, storedDay } from "@/lib/calendar-day";
 
-// Helper: build a UTC date string for a given offset from a reference start
-function daysAfter(startIso: string, days: number): Date {
-  const d = new Date(startIso);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d;
-}
+const PERIOD_START = "2026-06-02T15:00:00Z"; // martes, 09:00 en México
 
-const PERIOD_START = "2026-06-02T00:00:00Z"; // a Monday
+/** El día `days` días después del inicio del periodo. */
+const daysAfter = (startIso: string, days: number) => addDays(mexicoDay(startIso), days);
 
 describe("toDayOfWeek", () => {
   it("maps Sunday (0) to domingo", () => {
-    const d = new Date("2026-06-07T12:00:00Z"); // Sunday
-    expect(toDayOfWeek(d)).toBe("domingo");
+    expect(toDayOfWeek(storedDay("2026-06-07"))).toBe("domingo");
   });
 
   it("maps Monday (1) to lunes", () => {
-    const d = new Date("2026-06-08T12:00:00Z"); // Monday
-    expect(toDayOfWeek(d)).toBe("lunes");
-  });
-
-  it("usa UTC: 2026-06-08T02:00:00Z (madrugada) sigue siendo lunes", () => {
-    const d = new Date("2026-06-08T02:00:00Z"); // lunes en UTC
-    expect(toDayOfWeek(d)).toBe("lunes");
-  });
-
-  it("usa UTC: instante con offset que cae en lunes UTC", () => {
-    // 2026-06-07T20:00:00-06:00 === 2026-06-08T02:00:00Z (lunes UTC)
-    const d = new Date("2026-06-07T20:00:00-06:00");
-    expect(toDayOfWeek(d)).toBe("lunes");
+    expect(toDayOfWeek(storedDay("2026-06-08"))).toBe("lunes");
   });
 });
 
@@ -74,8 +58,7 @@ describe("getCurrentDayKey", () => {
   });
 
   it("returns the correct day_of_week for today", () => {
-    // PERIOD_START is Tuesday 2026-06-02 (UTC); day +2 = 2026-06-04 = Thursday
-    // Uses getUTCDay() to align with Date.UTC week computation (EDGE-3).
+    // PERIOD_START is Tuesday 2026-06-02; day +2 = 2026-06-04 = Thursday
     const today = daysAfter(PERIOD_START, 2);
     const key = getCurrentDayKey(PERIOD_START, today);
     expect(key.day_of_week).toBe("jueves");
@@ -86,5 +69,21 @@ describe("getCurrentDayKey", () => {
     const key = getCurrentDayKey(PERIOD_START, yesterday);
     expect(key.week_number).toBeGreaterThanOrEqual(1);
   });
-});
 
+  // Se suscribió el lunes 5 de enero a las 19:00 en México, que en UTC ya era
+  // martes. Mover sólo "hoy" y no el inicio del periodo retrasaría sus semanas.
+  describe("cliente que se suscribió después de las 18:00", () => {
+    const EVENING_START = "2026-01-06T01:00:00Z";
+
+    it.each([
+      ["lunes 5, 19:30", "2026-01-06T01:30:00Z", 1],
+      ["lunes 12, 10:00", "2026-01-12T16:00:00Z", 2],
+      ["lunes 12, 19:30", "2026-01-13T01:30:00Z", 2],
+    ])("%s", (_label, instant, week) => {
+      expect(getCurrentDayKey(EVENING_START, mexicoDay(instant))).toEqual({
+        week_number: week,
+        day_of_week: "lunes",
+      });
+    });
+  });
+});

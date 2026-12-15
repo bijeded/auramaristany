@@ -7,7 +7,7 @@ export default async function AdminClientsPage() {
   await requireAdminPage();
   const rows = await getClientsList();
   // "Hoy" date-only, mismo origen que lib/content/queries.ts.
-  const now = serverToday().toISOString().split("T")[0];
+  const now = serverToday();
   // D24 — los filtros (?status=, ?program=) los lee ClientsTable de la URL en
   // cada render; el deep link de D17 del dashboard entra por la misma vía.
   return <ClientsTable rows={rows} now={now} />;

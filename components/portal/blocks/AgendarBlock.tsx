@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarClock, CheckCircle2 } from "lucide-react";
 import { longDateLabel } from "@/lib/admin/date-helpers";
+import { mexicoDay } from "@/lib/calendar-day";
 
 export interface AgendarBookingState {
   hasFutureCall: boolean;
@@ -27,7 +28,7 @@ export function AgendarBlock({ booking }: { booking?: AgendarBookingState }) {
         <div className="flex items-center gap-2 font-head" style={{ color: "var(--lavanda-dark)" }}>
           <CheckCircle2 size={18} />
           {booking.nextCallDate
-            ? `Tu llamada es el ${longDateLabel(booking.nextCallDate)}`
+            ? `Tu llamada es el ${longDateLabel(mexicoDay(booking.nextCallDate))}`
             : "Ya tienes una llamada agendada"}
         </div>
         <p className="font-body mt-1" style={{ fontSize: 13, color: "var(--gris-texto)" }}>
