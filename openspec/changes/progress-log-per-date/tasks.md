@@ -25,8 +25,8 @@ Database: project `bgvxaagfnzvzamtxqbkg`, through the Management API, SQL on one
 
 ## 4. Review
 
-- [ ] 4.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify: all four exit 0.
-- [ ] 4.2 Run `/security-review` (sensitive surface: migrations, and an endpoint that now takes a date from the browser). Verify: each finding is fixed or dismissed with a reason in the PR body.
+- [x] 4.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify: all four exit 0.
+- [x] 4.2 Run `/security-review` (sensitive surface: migrations, and an endpoint that now takes a date from the browser). Verify: each finding is fixed or dismissed with a reason in the PR body.
 
 ## 5. Runtime verification before merge
 
