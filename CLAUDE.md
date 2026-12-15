@@ -14,7 +14,7 @@ Holistic health coaching for women 40+. Sells, delivers, and manages training/nu
 
 `openspec/config.yaml` is the one other file carrying process, and the division is strict:
 
-- **`config.yaml` shapes a plan** — it is injected while OpenSpec generates a proposal, specs, a design or a task list, and it stops mattering once the plan is approved.
+- **`config.yaml` shapes a plan** — it is injected while OpenSpec generates a proposal, specs, a design or a task list, and once the plan is approved only its `context:` and short `operations:` guidance still apply.
 - **`CLAUDE.md` shapes the code** — it governs everything from the first edit to the merge.
 
 So a rule that changes what gets *specified* lives there; a rule that changes what gets *written* lives here. Where config names one of the numbered review rules, it carries the trigger only — **the rule and its reasoning live here.** The one deliberate exception is the four domain facts repeated in `config.yaml`'s `context:` block, duplicated because a spec is often drafted before this file is consulted; change them here first.
@@ -28,16 +28,16 @@ History, not authority: `openspec/changes/archive/` and `docs/superpowers/` (whi
 ## Workflow (OpenSpec for the what · the assistant for the how)
 
 ```
-/opsx:explore  →  /opsx:propose  →  [ plan review ]  →  /opsx:apply  →  /opsx:archive
+/openspec-explore  →  /openspec-propose  →  [ plan review ]  →  /openspec-apply-change  →  /openspec-archive-change
 ```
 
-**OpenSpec owns the *what*** — proposal, delta specs, task list. **The *how* is the assistant's judgment, governed by this file.** There is no orchestrator skill: the discipline written here is the process, so a rule that isn't in this file isn't enforced anywhere.
+**OpenSpec owns the *what*** — proposal, delta specs, task list. **The *how* is the assistant's judgment, governed by this file.** The `/openspec` skill only routes a request to the right `openspec-*` skill; it carries none of this project's rules. The discipline written here is the process, so a rule that isn't in this file isn't enforced anywhere.
 
-- **Non-trivial or unclear work starts with `/opsx:explore`** — no artifacts, no code, just enough investigation to make the proposal precise. Skip it when the scope is already obvious.
-- **`/opsx:propose` produces the plan, and then work stops for review.** This is the single gate. The maintainer reads the proposal, the delta specs and the task list, and pushes back by editing them directly or asking for a revision.
-- **After that approval, `/opsx:apply` runs to a merged PR without stopping again** — including diffs that touch frontend, auth, money or migrations. The obligations that used to be enforced by stopping are now enforced by the two sections below, and they are not optional just because `apply` reports every task done.
-- **When implementation proves the plan wrong, update the artifacts** (`/opsx:update`) rather than letting the code and the spec drift. If the *intent* changed rather than the execution, that is a new change, not an update.
-- **Close with `/opsx:archive`, and say yes to the delta-spec sync it offers** — archive does not merge the deltas into `openspec/specs/` on its own, and once the change folder is gone nothing is left to notice they never landed.
+- **Non-trivial or unclear work starts with `/openspec-explore`** — no artifacts, no code, just enough investigation to make the proposal precise. Skip it when the scope is already obvious.
+- **`/openspec-propose` produces the plan, and then work stops for review.** This is the single gate. The maintainer reads the proposal, the delta specs and the task list, and pushes back by editing them directly or asking for a revision.
+- **After that approval, `/openspec-apply-change` runs to a merged PR without stopping again** — including diffs that touch frontend, auth, money or migrations. The obligations that used to be enforced by stopping are now enforced by the two sections below, and they are not optional just because `apply` reports every task done.
+- **When implementation proves the plan wrong, update the artifacts** (`/openspec-update-change`) rather than letting the code and the spec drift. If the *intent* changed rather than the execution, that is a new change, not an update.
+- **Close with `/openspec-archive-change`, and say yes to the delta-spec sync it offers** — archive does not merge the deltas into `openspec/specs/` on its own, and once the change folder is gone nothing is left to notice they never landed.
 - ⚠ `main` **= Production for the demo Aura sees.** Branch → Preview URL → PR → green CI → squash merge; **never push to** `main` **directly, including docs.** Branch naming, commit format and the two-PR shape of an OpenSpec change are in Git & PR.
 
 Scope discipline: the approved plan is the deliverable. Don't quietly narrow, widen or transform it — if it turns out to be wrong, say so and revise the artifacts in the open.
@@ -52,15 +52,13 @@ Two reviewers, and they are not interchangeable. The hand-written `code-reviewer
 
 **`/security-review` — the assistant runs it, unattended.** Any change whose proposal declared a **sensitive surface** (auth, RLS, service-role, webhooks, money, migrations) gets it before the PR is opened, without asking and without stopping. Findings are addressed or explicitly dismissed with a reason in the PR body.
 
-**`/code-review` — the maintainer's, and only theirs.** It cannot be model-invoked, by design. The assistant never runs it and **never asks for it** — a standing request becomes a stop by habit, which is the thing this workflow is built to avoid. It is run at the maintainer's discretion when they want depth: before a PR, on a PR number, or when a smoke check surfaces something. It runs as a background subagent with its own context window, so it costs nothing but the wait.
+**`/code-review` — the assistant or the maintainer runs it.** The assistant runs it, without asking and without stopping, before opening the PR for any diff that touches a **silent-defect surface**: enum or status unions, money vs. people aggregation, cancellation state, migrations, RLS, anything with a DB `CHECK`. On any other diff it runs at the assistant's judgment. Findings are fixed or explicitly dismissed with a reason in the PR body. `max` and `ultra` are the maintainer's to start: they cost the most. It runs as a background subagent with its own context window, so wait for its findings before opening the PR.
 
-**What the assistant owes instead of a request: a flag.** Every PR handoff states in one line whether the diff touched a **silent-defect surface** — enum or status unions, money vs. people aggregation, cancellation state, migrations, RLS, anything with a DB `CHECK`. That is the class self-review demonstrably misses: rule 8 (PR #33, the union that blanked the clients list), rule 21 (PR #54, the `pre-wrap` surface an audit missed, found *only* in review), two defects in D17 — all green on `tsc`, lint, tests and build, none of them the sort of thing a smoke check would raise. The flag exists so the decision to review is informed rather than intuitive. It is a statement, not a request for permission.
+**Every PR handoff carries a flag:** one line stating whether the diff touched a silent-defect surface, and whether `/code-review` ran. That is the class self-review demonstrably misses: rule 8 (PR #33, the union that blanked the clients list), rule 21 (PR #54, the `pre-wrap` surface an audit missed, found *only* in review), two defects in D17 — all green on `tsc`, lint, tests and build, none of them the sort of thing a smoke check would raise. The flag lets the maintainer decide whether to review further. It is a statement, not a request for permission.
 
 **A PR never phrases self-review as a verdict**, and never implies an independent review ran when none did.
 
-Under the current workflow nothing stops between plan approval and merge, so `/security-review`, CI, and the maintainer's discretionary `/code-review` are the whole of what stands between a defect and the demo.
-
-> `REVIEW.md` is deliberately absent. Only the GitHub App version of Code Review reads it; the local `/code-review` follows **this file**, which is why the numbered rules below are written to be read by a reviewer as much as by an author.
+Under the current workflow nothing stops between plan approval and merge, so `/security-review`, CI, and `/code-review` are the whole of what stands between a defect and the demo.
 
 ---
 
@@ -68,13 +66,15 @@ Under the current workflow nothing stops between plan approval and merge, so `/s
 
 **Green CI is not verification.** Every CI command reads only the repo (see CI below), so a change touching the DB, Stripe, email or the cron is unverified until it has been exercised for real — this is the shared root of review rules 7, 9 and 11. Anything with fan-out (cron, email, backfill) is verified at runtime before merge, never on tests alone.
 
+**UI changes are checked in the built-in browser** by the assistant, without asking, including at ~375px. Smoke checks are for what it can't reach.
+
 **Smoke checks** carry what a human must click. Every step must be **possible with the data that actually exists** and **non-destructive** — one card asked for a Stripe subscription that didn't exist, another told the reader to delete a client for real. What the seeded demo data can and cannot be exercised against is a planning constraint and lives in `openspec/config.yaml` → `context:`.
 
 ---
 
 ## Git & PR
 
-These are descriptions of what the repo already does, not new proposals — PRs #33–#61 follow them without exception. Match them.
+These are descriptions of what the repo already does, not new proposals — every PR since #33 follows them. Match them.
 
 **Branches** are `<type>/<kebab-slug>`, cut from an up-to-date `main`, one per PR, deleted on merge (the repo has no stale branches; keep it that way).
 
@@ -89,11 +89,11 @@ These are descriptions of what the repo already does, not new proposals — PRs 
 **An OpenSpec change ships as two PRs, in order:**
 
 1. `task/<change-id>` — the implementation. Merges once CI is green.
-2. `chore/archive-<change-id>` — `/opsx:archive` plus the delta-spec sync, cut *after* the first merged.
+2. `chore/archive-<change-id>` — `/openspec-archive-change` plus the delta-spec sync, cut *after* the first merged.
 
 They are separate because a change cannot honestly be archived until it has shipped, and because it keeps the spec sync out of a diff that is being reviewed for behavior. Don't collapse them. Don't leave step 2 undone either — an unsynced archive leaves `openspec/specs/` describing a system that no longer exists.
 
-**Merging:** the assistant opens the PR and squash-merges it on green CI, without stopping — that follows from the single gate at plan review. What must be true first: CI green, `/security-review` run if the proposal declared a sensitive surface, runtime verification done for anything CI cannot reach (see Verification), and the PR body carrying the silent-defect flag (see Review). A red CI run is never merged past and never rerun in hope; fix the cause.
+**Merging:** the assistant opens the PR and squash-merges it on green CI, without stopping — that follows from the single gate at plan review. What must be true first: CI green, `/security-review` run if the proposal declared a sensitive surface, `/code-review` run if the diff touched a silent-defect surface, runtime verification done for anything CI cannot reach (see Verification), and the PR body carrying the silent-defect flag (see Review). A red CI run is never merged past and never rerun in hope; fix the cause.
 
 ⚠ **Never push to** `main` **directly, including docs.** `main` is the live demo. Every change goes branch → Preview URL → PR → green CI → squash merge.
 
@@ -121,7 +121,7 @@ They are separate because a change cannot honestly be archived until it has ship
 | Email               | Resend + React Email (`lib/email/`)                                                                 |
 | Charts              | Recharts · **Drag & drop:** dnd-kit · **Validation:** zod · **Sanitization:** sanitize-html         |
 | Tests               | Vitest 4 + Testing Library + jsdom                                                                  |
-| Package manager     | **npm** (package-lock.json) · Node 20+                                                              |
+| Package manager     | **npm** (package-lock.json) · Node 20+ (CI runs 20; the OpenSpec and Vercel CLIs need 22.20+)       |
 
 ## Key commands
 
@@ -138,21 +138,21 @@ npm run build               # production build
 > `stripe listen --forward-to localhost:3000/api/webhooks/stripe`
 > (the signing secret it prints must match `STRIPE_WEBHOOK_SECRET` in `.env.local`). Without this, `checkout.session.completed` never arrives and `/portal/activando` times out — not a bug.
 
-**Green baseline (2026-07-30):** tsc PASS · lint clean · tests green · build OK.
+**Green baseline (2026-12-15):** tsc PASS · lint clean · tests green · build OK.
 
 ## Project structure
 
 ```
 app/            App Router routes — (marketing) · auth · onboarding · portal · admin · api
 components/     UI — portal/*, admin/*, auth/*, ui/* (shadcn)
-lib/            Logic — content/ (access, queries, history) · admin/ · portal/ · webhooks/ · cron/ · email/ · auth/ · supabase/
+lib/            Logic — content/ (access, queries, history) · admin/ · portal/ · webhooks/ · cron/ · email/ · auth/ · onboarding/ · storage/ · validation/ · supabase/ · calendar-day.ts
                 ⚠ cron/ = service-role modules driven by a CRON_SECRET route, NOT by requireAdmin().
                   They take an id and write on its behalf, so they must never be imported from a
                   server action or an admin screen (a form-supplied id would become an arbitrary write).
 hooks/          useProgressForm.ts (debounced autosave)
 middleware.ts   Gate by role / subscription / onboarding
-supabase/migrations/  numbered SQL, all applied (through 019)
-scripts/        seed-stripe.ts, seed-demo.ts, backfill-first-invoices.ts (tsx)
+supabase/migrations/  numbered SQL, all applied (the directory is the list)
+scripts/        seed-stripe.ts, seed-demo.ts (+ stripe-seed.ts, history-seed.ts), backfill-first-invoices.ts (tsx)
 __tests__/      Vitest (AAA)
 docs/adr/       Durable architectural decisions (numbered; read the directory)
 docs/superpowers/  Historical specs/plans/audits/context (reference)
@@ -161,7 +161,7 @@ design-handoff-aura/prototype/  Design JSX prototypes (reference)
 
 ## Environment variables
 
-Local in `.env.local` (see `.env.example`). Production in Vercel (11 vars, Stripe **TEST** during the demo).
+Local in `.env.local` (see `.env.example`). Production in Vercel (13 vars, Stripe **TEST** during the demo).
 
 ```
 NEXT_PUBLIC_SUPABASE_URL · NEXT_PUBLIC_SUPABASE_ANON_KEY · SUPABASE_SERVICE_ROLE_KEY (server-only)
@@ -186,7 +186,7 @@ Visual source: `design-handoff-aura/` — hi-fi prototype (17 screens, build-les
 
 The prototype's **product** rules — video-per-exercise, per-set logging, no body metrics — are requirements rather than styling, so they live in `openspec/config.yaml` → `specs` rules, where a change honors them before any code exists. Same for the **precedence** between prototype and shipped code when the two disagree.
 
-The **tap-target floors** (buttons ≥48px, tap targets ≥44px, and the one documented 32px exception) are in that file's `context:` block instead — the only block that also reaches `/opsx:apply`, because that rule has to be in hand when the button is written, not only when it is specified.
+The **tap-target floors** (buttons ≥48px, tap targets ≥44px, and the one documented 32px exception) are in that file's `context:` block instead — the only block that also reaches `/openspec-apply-change`, because that rule has to be in hand when the button is written, not only when it is specified.
 
 ---
 
@@ -257,8 +257,9 @@ Each rule is one imperative plus the failure it prevents, compressed. **The poin
 ## MCPs / tools
 
 - **Durable decisions →** `docs/adr/*.md`**.**
-- **Playwright MCP:** ask before using (token-heavy).
-- **Don't add MCPs, skills or subagents unless explicitly requested.** The global set was retired on purpose (2026-08-01); re-adding one quietly puts a second source of truth beside this file.
+- **Built-in browser:** use it whenever it helps, without asking. This project rule overrides the global "ask before using browser automation". Claude in Chrome (the maintainer's real browser) and Playwright (token-heavy) still need asking first.
+- **OpenSpec skills are generated** — `.agents/skills/openspec*`, linked from `.claude/skills/`. Never hand-edit them: `openspec update` overwrites the edits. Project rules go here or in `openspec/config.yaml`. After upgrading the CLI, run `openspec update` and commit the result.
+- **Don't add MCPs, other skills or subagents unless explicitly requested.** The global set was retired on purpose (2026-08-01); re-adding one quietly puts a second source of truth beside this file.
 
 ---
 

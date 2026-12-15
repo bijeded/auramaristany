@@ -38,7 +38,7 @@ next-env.d.ts
 # git worktrees
 .worktrees/
 
-# Claude Code local artifacts (the opsx/* integration IS committed; these are machine-local)
+# Claude Code local artifacts (the openspec-* skills ARE committed; these are machine-local)
 .claude/worktrees/
 .claude/settings.local.json
 

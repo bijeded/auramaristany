@@ -3,11 +3,11 @@
 Living list of **pending** work. **Each item has a stable ID** to launch it directly into the OpenSpec loop.
 
 ```
-/opsx:propose "D36 — with check on admin policies"   # when scope is already clear
-/opsx:explore "L9 — admin UI for prices"   # when it still needs defining
+/openspec-propose "D36 — with check on admin policies"   # when scope is already clear
+/openspec-explore "L9 — admin UI for prices"   # when it still needs defining
 ```
 
-**When closing an item:** `/opsx:archive` → **delete its row and section here**.
+**When closing an item:** `/openspec-archive-change` → **delete its row and section here**.
 Closed work is not summarized here — the durable record is `openspec/changes/archive/`, `docs/adr/*.md`, and the review rules in `CLAUDE.md`.
 
 **Size:** `S` ≈ hours · `M` ≈ ~1 day · `L` ≈ several days.
