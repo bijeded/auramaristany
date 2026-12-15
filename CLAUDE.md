@@ -113,7 +113,7 @@ They are separate because a change cannot honestly be archived until it has ship
 
 | Layer               | Technology                                                                                          |
 | ------------------- | --------------------------------------------------------------------------------------------------- |
-| Framework           | Next.js 14.2 (App Router) + React 18 + TypeScript 5                                                 |
+| Framework           | Next.js 16.5 (App Router) + React 19 + TypeScript 5                                                 |
 | DB + Auth + Storage | Supabase (PostgreSQL + RLS + Storage) — project `bgvxaagfnzvzamtxqbkg`                              |
 | Payments            | Stripe (MXN subscriptions, 10 Prices). SDK `stripe` v22, `apiVersion` pinned to `2026-05-27.dahlia` |
 | UI                  | shadcn/ui + Tailwind CSS 3 · Oswald/Hind · pink `#eddbd8` / lavender `#9982f4`                      |
@@ -150,7 +150,7 @@ lib/            Logic — content/ (access, queries, history) · admin/ · porta
                   They take an id and write on its behalf, so they must never be imported from a
                   server action or an admin screen (a form-supplied id would become an arbitrary write).
 hooks/          useProgressForm.ts (debounced autosave)
-middleware.ts   Gate by role / subscription / onboarding
+proxy.ts        Gate by role / subscription / onboarding (Next's middleware; its pure logic is in lib/middleware-utils.ts)
 supabase/migrations/  numbered SQL, all applied (the directory is the list)
 scripts/        seed-stripe.ts, seed-demo.ts (+ stripe-seed.ts, history-seed.ts), backfill-first-invoices.ts (tsx)
 __tests__/      Vitest (AAA)
@@ -237,7 +237,7 @@ Each rule is one imperative plus the failure it prevents, compressed. **The poin
 **Rendering and hygiene**
 
 18. **Plain-text columns rendered by React need** `sanitizePlainTextBody`**, not** `sanitizePlainText` — React escapes a second time, so a stored `&amp;` reaches the user literally. **Invariant:** such a column may hold HTML-shaped text, so it reaches only escaping sinks (React text, React Email `<Text>`) — never `dangerouslySetInnerHTML` or a raw HTML email body. Pinned in `__tests__/email-send.test.ts`. (A4, PR #15)
-19. **Middleware** `matcher` **excludes** `api/webhooks` **and** `api/cron` **as an inline literal** — Next doesn't analyze a referenced constant.
+19. **The** `proxy.ts` `matcher` **excludes** `api/webhooks` **and** `api/cron` **as an inline literal** — Next doesn't analyze a referenced constant.
 20. **Retiring or renaming an exported symbol updates every** `docs/adr/*.md` **that names it, in the same change.** A stale ADR outlives the symbol, and nothing in CI reads Markdown. (D18)
 21. **Enumerate surfaces for a rendering defect by the shape of the content, not by one property spelling — and name the author, not just the writer.** The wrap audit grepped `pre-line` and never `pre-wrap`, and "text authored by Aura" excluded the client's own day notes by definition: same bug, same screen, found only in review. ⚠ `overflow-wrap` is inert on a **flex child** — `min-width: auto` won't shrink below content width, so it needs `minWidth: 0` beside it. Nothing in CI lays out text (jsdom has no line boxes), so this is caught only by eye at ~375px. (PR #54)
 22. **A moment becomes a day only through** `mexicoDay`**; a stored date only through** `storedDay` (`lib/calendar-day.ts`). Never `toISOString().split("T")[0]`, `.slice(0, 10)` or a `toLocale…String` without `timeZone`: from 18:00 in Mexico they give tomorrow. ⚠ The `CalendarDay` type forces the choice but can't check it: `invoice_date` is a `timestamptz` holding a plain date, so `mexicoDay` compiles and shows the day before. (ADR 0007)

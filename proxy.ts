@@ -7,7 +7,7 @@ import {
 import { getRedirectPath } from "@/lib/middleware-utils";
 import type { UserRole } from "@/lib/supabase/types";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(

@@ -10,7 +10,7 @@ skillsScope: project
 
 context: |
   Aura Maristany — holistic health coaching for women 40+, sold as recurring monthly
-  subscriptions in MXN. Next.js 14 App Router + TypeScript, Supabase (Postgres + RLS +
+  subscriptions in MXN. Next.js 16 App Router + TypeScript, Supabase (Postgres + RLS +
   Auth + Storage), Stripe, Tailwind + shadcn/ui, Tiptap, Resend, Recharts, dnd-kit, zod,
   Vitest. Deployed on Vercel; DB on Supabase Cloud. main is the live demo Aura sees, so
   no change reaches it except through a branch, a Preview URL, a PR and green CI.

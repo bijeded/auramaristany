@@ -14,11 +14,11 @@
 
 ## 3. Framework upgrade
 
-- [ ] 3.1 Install the chosen `next`, with `react`, `react-dom` and their types on 19. Do not use `--force` or `--legacy-peer-deps`. Verify: `npm ls` reports no invalid packages, and the Stripe version and `apiVersion` are unchanged.
-- [ ] 3.2 Set `agentRules: false` and `experimental.agentUpgrade: false` in `next.config.mjs`. Verify: `npm run dev` creates no `AGENTS.md`, and the sign-in screen accepts input in dev mode.
-- [ ] 3.3 Rename `middleware.ts` to `proxy.ts` and its function to `proxy`, keep the matcher as an inline literal, and update the test import. Verify: `middleware-matcher.test.ts` and `middleware.test.ts` pass, and the build shows no deprecation or Edge warning.
-- [ ] 3.4 Commit the `tsconfig.json` changes that the build makes. Verify: a second build leaves the working tree clean.
-- [ ] 3.5 Update the stack table, structure and rule 19 in `CLAUDE.md`, the Next version in `openspec/config.yaml`, and any ADR or comment that names the `middleware.ts` file. Verify: a search for `middleware.ts` and `Next.js 14` outside `openspec/changes/` and `docs/superpowers/` finds nothing.
+- [x] 3.1 Install the chosen `next`, with `react`, `react-dom` and their types on 19. Do not use `--force` or `--legacy-peer-deps`. Verify: `npm ls` reports no invalid packages, and the Stripe version and `apiVersion` are unchanged.
+- [x] 3.2 Set `agentRules: false` and `experimental.agentUpgrade: false` in `next.config.mjs`. Verify: `npm run dev` creates no `AGENTS.md`, and the sign-in screen accepts input in dev mode.
+- [x] 3.3 Rename `middleware.ts` to `proxy.ts` and its function to `proxy`, keep the matcher as an inline literal, and update the test import. Verify: `middleware-matcher.test.ts` and `middleware.test.ts` pass, and the build shows no deprecation or Edge warning.
+- [x] 3.4 Commit the `tsconfig.json` changes that the build makes. Verify: a second build leaves the working tree clean.
+- [x] 3.5 Update the stack table, structure and rule 19 in `CLAUDE.md`, the Next version in `openspec/config.yaml`, and any ADR or comment that names the `middleware.ts` file. Verify: a search for `middleware.ts` and `Next.js 14` outside `openspec/changes/` and `docs/superpowers/` finds nothing.
 
 ## 4. Lint
 

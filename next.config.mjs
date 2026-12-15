@@ -22,6 +22,10 @@ const csp = [
 ].join("; ");
 
 const nextConfig = {
+  // CLAUDE.md es el único archivo de instrucciones del proyecto: sin esto,
+  // `next dev` escribe un AGENTS.md y lo vuelve a crear si se borra.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {
