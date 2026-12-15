@@ -32,10 +32,12 @@ Database: project `bgvxaagfnzvzamtxqbkg`, through the Management API, SQL on one
 
 Local dev server against the real database, as Sofía Ramírez, with `DEV_DATE` simulating the day. Choose a date D in her current period with published exercises and no log on D or D + 1. D, D + 1 and D + 3 must not be rest days. Note the id of every row created, and delete only those rows at the end.
 
-- [ ] 5.1 With `DEV_DATE=D`, save an entry. Leaving the tab open, restart with `DEV_DATE=D+1` and save again from that tab. Verify: one row, dated D, with the latest contents, and the page still shows D's workout.
-- [ ] 5.2 From there, go to Semana and back to Hoy. Verify: Hoy shows D + 1's content with no entries from D (design → D4's open point). Then type and open Semana within a second. Verify: the edit is in the log for D + 1.
-- [ ] 5.3 Open Hoy with `DEV_DATE=D`, then restart with `DEV_DATE=D+3` and type in the open tab at about 375px wide. Verify: the notice and button show without overflow, no row changes, the typed text stays, and the button opens D + 3's content.
-- [ ] 5.4 Delete the rows created in 5.1–5.3 by id. Verify: Sofía's log count equals the count before 5.1.
+Run as executed: `npm run dev` does not hydrate under the app's CSP (it blocks `eval`, and the problem predates this change), so the checks ran on a local production build with the date shifted inside the server process instead of through `DEV_DATE`. D was 2026-09-22.
+
+- [x] 5.1 With `DEV_DATE=D`, save an entry. Leaving the tab open, restart with `DEV_DATE=D+1` and save again from that tab. Verify: one row, dated D, with the latest contents, and the page still shows D's workout.
+- [x] 5.2 From there, go to Semana and back to Hoy. Verify: Hoy shows D + 1's content with no entries from D (design → D4's open point). Then type and open Semana within a second. Verify: the edit is in the log for D + 1.
+- [x] 5.3 Open Hoy with `DEV_DATE=D`, then restart with `DEV_DATE=D+3` and type in the open tab at about 375px wide. Verify: the notice and button show without overflow, no row changes, the typed text stays, and the button opens D + 3's content.
+- [x] 5.4 Delete the rows created in 5.1–5.3 by id. Verify: Sofía's log count equals the count before 5.1.
 
 ## 6. PR, deploy and old constraint
 
