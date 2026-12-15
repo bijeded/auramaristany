@@ -61,15 +61,15 @@ In the trial, the renamed file redirected signed-out visits to `/portal` and `/a
 - The exported function becomes `proxy`. The `matcher` stays an inline literal (rule 19).
 - `lib/middleware-utils.ts` and the test files keep their names, so the diff shows only what changes behavior. Comments that say "middleware" still describe what it does.
 
-### D4. Keep the default caching behavior of Next 16
+### D4. Keep the caching defaults of Next 16, except for visited pages
 
 | Change in Next 15 and 16 | Effect here |
 |---|---|
 | `fetch` is not cached by default | None expected. Pages that read data depend on the session cookie, so they are already uncached. |
 | `GET` routes are not cached by default | None. The two cron routes are already `force-dynamic`, and `/auth/callback` reads the request. |
-| Visited pages are no longer reused for 30 seconds | Going back to Hoy always loads fresh data. Moving between tabs makes more requests, so this is measured in the browser check. |
+| Visited pages are no longer reused for 30 seconds | Returning to a portal tab took 545–1,158 ms locally, against 11–20 ms on the live demo. `experimental.staleTimes.dynamic: 30` restores the Next 14 value. |
 
-If moving between tabs is clearly slower, the fix is the `staleTimes` setting. That would be a plan change, not a quiet adjustment.
+The maintainer approved `staleTimes` on 2026-12-15, after that measurement. It is an experimental option, but it is the only one that keeps the old behavior without adopting Cache Components. A note saved in Hoy must still be there when the client returns within those 30 seconds (task 5.3).
 
 ### D5. Build with Turbopack
 

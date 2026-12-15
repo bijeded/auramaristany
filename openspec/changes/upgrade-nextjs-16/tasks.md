@@ -19,6 +19,7 @@
 - [x] 3.3 Rename `middleware.ts` to `proxy.ts` and its function to `proxy`, keep the matcher as an inline literal, and update the test import. Verify: `middleware-matcher.test.ts` and `middleware.test.ts` pass, and the build shows no deprecation or Edge warning.
 - [x] 3.4 Commit the `tsconfig.json` changes that the build makes. Verify: a second build leaves the working tree clean.
 - [x] 3.5 Update the stack table, structure and rule 19 in `CLAUDE.md`, the Next version in `openspec/config.yaml`, and any ADR or comment that names the `middleware.ts` file. Verify: a search for `middleware.ts` and `Next.js 14` outside `openspec/changes/` and `docs/superpowers/` finds nothing.
+- [x] 3.6 Set `experimental.staleTimes.dynamic` to 30 in `next.config.mjs` (design D4, added after measuring). Verify: returning to a portal tab within 30 seconds makes no wait, as on the live demo.
 
 ## 4. Lint
 
@@ -31,7 +32,7 @@ Use a local production build (`npm run build`, then `npm start`) on port 3000 in
 
 - [ ] 5.1 Route gate: check signed out, admin, active client, active client who has not finished onboarding, graduated client and client without a subscription against `/portal/today`, `/portal/settings`, `/onboarding/questionnaire`, `/admin/dashboard` and `/auth/login`. The test account from 5.8 covers two of these: no subscription before it pays, and unfinished onboarding after it pays. Verify: every redirect matches `getRedirectPath`, and the unfinished one goes from `/portal/*` to `/onboarding/questionnaire`.
 - [ ] 5.2 The three pages that the build cannot check: open a past workout from Historial, open a client's detail, and open page 2 of the payment history. If no demo client has more than 10 payments, cover that page with a test instead and say so in the PR. Verify: each shows the item in the URL.
-- [ ] 5.3 Portal: move between all tabs, write a note in Hoy, leave and return within 30 seconds, and upload then delete a test photo. Verify: the note is still there, the photo is gone, and moving between tabs is not noticeably slower than before. Restore the original note.
+- [x] 5.3 Portal: move between all tabs, write a note in Hoy, leave and return within 30 seconds, and upload then delete a test photo. Verify: the note is still there, the photo is gone, and moving between tabs is not noticeably slower than before. Restore the original note.
 - [ ] 5.4 Admin: check the dashboard charts, drag an onboarding question and put it back, and use formatting and colors in the day editor. Verify: they match the live demo (see 1.3) at desktop width and 375px, with no console errors.
 - [x] 5.5 Emails: render the four templates again and compare them with 1.3. Verify: the HTML is the same, or every difference is explained in the PR.
 - [ ] 5.6 Stripe: run `stripe listen` against the local build and resend an existing test event twice. Verify: both return 200, the second changes nothing, and an altered signature returns 400.

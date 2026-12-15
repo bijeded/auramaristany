@@ -32,6 +32,7 @@ The deciding reason is support: 15.x stops receiving security fixes in about six
 - A new test fails if any page or route goes back to the old form. Neither `tsc` nor the build catches it in pages (see Impact).
 - `middleware.ts` becomes `proxy.ts`, its new name in Next 16. Who can reach which route does not change.
 - `next lint` no longer exists. Linting runs ESLint 9 directly, over the same folders as today.
+- `staleTimes` keeps the 30-second reuse of visited pages, which Next 16 turns off by default. Without it, returning to a portal tab goes from instant to about a second.
 - `next dev` would otherwise write an `AGENTS.md` file into the repo. That is turned off, because `CLAUDE.md` is this project's only instruction file.
 
 **Non-goals**
