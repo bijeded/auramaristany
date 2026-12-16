@@ -31,7 +31,7 @@
 ## 5. Going live
 
 - [x] 5.1 The maintainer sets the link in Supabase → Authentication → Email Templates → Reset password to `{{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}`, and confirms that Site URL is `https://app.auramaristany.com` and the minimum password length is at least 8. Verify by reading the saved template back. *Saved and confirmed by the maintainer on 2026-12-15. There is no management token to read it back with, so the emailed link in 5.2 is the proof.*
-- [x] 5.2 The maintainer registers with their own email on the live demo, requests a reset in Safari, and opens the link from the mail app on their phone. Verify the password changes and they end up signed in. Seeded clients can't be used: `@test.aura.mx` doesn't receive email. Remove the test account afterwards, with the maintainer's approval. *The maintainer reported on 2026-12-15 that every step worked, including the rejected second use. The test account had not been removed when this was archived: approval was pending.*
+- [x] 5.2 The maintainer registers with their own email on the live demo, requests a reset in Safari, and opens the link from the mail app on their phone. Verify the password changes and they end up signed in. Seeded clients can't be used: `@test.aura.mx` doesn't receive email. Remove the test account afterwards, with the maintainer's approval. *The maintainer reported on 2026-12-15 that every step worked, including the rejected second use. The test account was then removed with their approval.*
 
 ## Workflow follow-up
 
