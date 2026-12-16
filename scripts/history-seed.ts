@@ -45,6 +45,20 @@ export function seedAnchor(now: Date): Date {
   return new Date(`${mexicoDay(now)}T12:00:00.000Z`)
 }
 
+export type SeedMode = 'full' | 'dry-run' | 'history-only'
+
+/**
+ * Qué corre el seed según sus argumentos. Rechaza lo que no conoce: el modo por
+ * defecto borra y recrea la demo entera, así que un error de dedo en
+ * `--history-only` no puede caer en él.
+ */
+export function seedMode(args: string[]): SeedMode {
+  if (args.length === 0) return 'full'
+  if (args.length === 1 && args[0] === '--dry-run') return 'dry-run'
+  if (args.length === 1 && args[0] === '--history-only') return 'history-only'
+  throw new Error(`Argumentos no reconocidos: ${args.join(' ')}. Usa --dry-run, --history-only o ninguno.`)
+}
+
 /** Hash estable de un id → entero pequeño, para variar pesos base sin azar. */
 function hash(s: string): number {
   let h = 0
@@ -84,14 +98,17 @@ function pick(length: number, fractions: number[], taken: Set<number>): Set<numb
 
 export function planHistory({
   periodStart,
+  periodEnd,
   today,
   days,
 }: {
   periodStart: Date
+  /** Un periodo sembrado no se renueva solo: pasado su fin ya no hay días suyos. */
+  periodEnd?: Date
   today: Date
   days: SeedDay[]
 }): PlannedLog[] {
-  const end = mexicoDay(today)
+  const end = mexicoDay(periodEnd && periodEnd < today ? periodEnd : today)
   const cells = new Map(days.map((d) => [`${d.week_number}:${d.day_of_week}`, d]))
 
   const loggable: { date: CalendarDay; day: SeedDay; week: number }[] = []

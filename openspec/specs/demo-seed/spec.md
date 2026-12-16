@@ -96,6 +96,10 @@ Each exercise entry in a log SHALL be keyed by an exercise id that exists in tha
 - **WHEN** Aura renames or replaces an exercise in Mes 1 and the seed runs again
 - **THEN** Sofía's history shows the current exercise and no entry references the removed one
 
+#### Scenario: Mes 1 is empty
+- **WHEN** Mes 1 has no workouts and the seed runs
+- **THEN** the demo is seeded, Sofía has no history, and the output says so and names `--history-only`
+
 #### Scenario: Metrics respect the exercise
 - **WHEN** an exercise declares only `reps_done`
 - **THEN** its logged series carry no `weight_kg`
@@ -110,6 +114,32 @@ Of Sofía's loggable days, the seed SHALL leave 2 or 3 unlogged (skipped) and SH
 #### Scenario: Historial shows a mix of outcomes
 - **WHEN** Sofía opens Historial
 - **THEN** the entries include fully completed days, at least one partial day, and gaps where days were skipped
+
+### Requirement: History can be rebuilt without reseeding
+With `--history-only`, the seed SHALL rebuild Sofía's history from the Mes 1 content that exists at that moment and SHALL change nothing else: no user, subscription, message, catalog row or Stripe object. It SHALL replace her logs dated from `current_period_start` up to but excluding today, and SHALL leave today's log and those of earlier periods as they are. No log SHALL be dated on or after `current_period_end`.
+
+#### Scenario: Mes 1 was written after the demo was seeded
+- **WHEN** Aura finishes Mes 1 and the seed runs with `--history-only`
+- **THEN** Sofía has a history that follows those workouts, and every other client, message and subscription is as it was
+
+#### Scenario: Run twice
+- **WHEN** it runs twice on the same day with the same content
+- **THEN** Sofía's history is the same after both runs
+
+#### Scenario: Nothing to build from
+- **WHEN** Mes 1 has no published workouts for the past days of her period
+- **THEN** it says so, exits non-zero, and her existing logs are unchanged
+
+#### Scenario: The period has ended
+- **WHEN** it runs after her `current_period_end`
+- **THEN** the last log is dated before that day
+
+### Requirement: An unknown option never reseeds
+The seed SHALL refuse to run when it receives an argument it does not know or more than one option, before any Stripe or database call.
+
+#### Scenario: Mistyped option
+- **WHEN** the seed runs with `--history_only`
+- **THEN** it exits non-zero naming the argument, and the demo is unchanged
 
 ### Requirement: Seeded periods fall on one date in both calendars
 
