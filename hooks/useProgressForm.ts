@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProgressLog } from "@/lib/content/queries";
 import { lbToKg, kgToLb } from "@/lib/content/weight-units";
+import { confirmSent, newerThanLog, recordSent, sentFormId } from "./sent-forms";
 
 export type WeightUnit = "kg" | "lb";
 
@@ -93,15 +94,22 @@ export function useProgressForm({
   existingLog,
   exercises: exerciseDefs,
 }: Params) {
+  // Lo que dejó al salir, si el servidor todavía no lo tenía al renderizar.
+  const formId = sentFormId({ subscriptionId, dayId, logDate });
+  const [left] = useState(() => newerThanLog(formId, existingLog));
+  const [openedOn] = useState(existingLog?.updated_at ?? null);
   const [exercises, setExercises] = useState<Record<string, ExerciseFormState>>(
-    () => initFromLog(exerciseDefs, existingLog)
+    () => ({ ...initFromLog(exerciseDefs, existingLog), ...left?.exercises })
   );
   const [generalNotes, setGeneralNotes] = useState(
-    existingLog?.general_notes ?? ""
+    left?.generalNotes ?? existingLog?.general_notes ?? ""
   );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  // A1: unidad de entrada por ejercicio (solo sesión; la hidratación siempre es kg)
-  const [weightUnits, setWeightUnits] = useState<Record<string, WeightUnit>>({});
+  // A1: unidad de entrada por ejercicio (solo sesión; la hidratación desde el
+  // registro siempre es kg, y la de `left` trae sus valores con su unidad)
+  const [weightUnits, setWeightUnits] = useState<Record<string, WeightUnit>>(
+    left?.weightUnits ?? {}
+  );
   const router = useRouter();
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -118,6 +126,7 @@ export function useProgressForm({
     setSaveStatus("saving");
     const { exercises: ex, generalNotes: notes, weightUnits: units } = latestRef.current;
     const completed = Object.values(ex).every((s) => s.completed);
+    const sent = recordSent(formId, latestRef.current, openedOn);
 
     try {
       const res = await fetch("/api/portal/progress", {
@@ -133,9 +142,13 @@ export function useProgressForm({
         }),
       });
       if (res.ok) {
-        const { isCurrentDay } = (await res.json()) as { isCurrentDay: boolean };
+        const { isCurrentDay, savedAt } = (await res.json()) as {
+          isCurrentDay: boolean;
+          savedAt: string;
+        };
+        confirmSent(formId, sent, savedAt);
         setSaveStatus("saved");
-        // Invalida la Router Cache de Next: al volver a /portal/today por
+        // Invalida la Router Cache de Next: al volver al entrenamiento por
         // navegación interna, el RSC se re-renderiza con el existingLog recién
         // guardado (si no, se servía el payload cacheado con el form en blanco).
         //
@@ -152,7 +165,7 @@ export function useProgressForm({
     } catch {
       setSaveStatus("error");
     }
-  }, [dayId, logDate, subscriptionId, router]);
+  }, [dayId, logDate, subscriptionId, formId, openedOn, router]);
 
   const scheduleSave = useCallback(() => {
     // Una fecha vencida no vuelve a ser válida: el aviso se queda a la vista.
@@ -164,6 +177,16 @@ export function useProgressForm({
       save();
     }, 1500);
   }, [save]);
+
+  // Si al reabrir aquel guardado sigue sin confirmarse, pudo fallar sin nadie que
+  // lo viera: se manda otra vez. Se mira al vencer el plazo, no al montar.
+  useEffect(() => {
+    if (!left || left.savedAt !== null) return;
+    const timer = setTimeout(() => {
+      if (left.savedAt === null && debounceRef.current === null) save();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [left, save]);
 
   /** Cambia un formulario vencido por el de hoy. */
   const openToday = useCallback(() => router.refresh(), [router]);

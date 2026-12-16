@@ -51,6 +51,7 @@ export async function savePillarBlocks(pillarId: string, blocks: SaveBlockInput[
   };
   const { error } = await client.rpc("save_pillar_blocks", { p_pillar_id: pillarId, p_blocks: rows });
   if (error) return { error: logAndGeneric("savePillarBlocks", error) };
-  revalidatePath("/portal/pilares");
+  revalidatePath("/portal/today");
+  revalidatePath("/portal/today/pilares/[pillarKey]", "page");
   return {};
 }

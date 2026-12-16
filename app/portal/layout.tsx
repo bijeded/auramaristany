@@ -1,5 +1,4 @@
 import { createClient } from "@/lib/supabase/server";
-import { hasPillarsAccess } from "@/lib/content/pillars";
 import { getUnreadCount } from "@/lib/content/messages";
 import { PortalNav } from "@/components/portal/PortalNav";
 import { PaymentPendingBanner } from "@/components/portal/PaymentPendingBanner";
@@ -17,9 +16,7 @@ export default async function PortalLayout({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const [showPilares, unreadMessages] = user
-    ? await Promise.all([hasPillarsAccess(user.id), getUnreadCount(user.id)])
-    : [false, 0];
+  const unreadMessages = user ? await getUnreadCount(user.id) : 0;
   // Una sola lectura para las dos preguntas de la cáscara: si hay un pago
   // pendiente (banner) y en qué nivel está la cliente (qué pestañas ve).
   const { data: subRows, error: subsError } = user
@@ -48,7 +45,7 @@ export default async function PortalLayout({
         {pastDue ? <PaymentPendingBanner /> : null}
         <main className="flex-1 overflow-y-auto">{children}</main>
 
-        <PortalNav showPilares={showPilares} unreadMessages={unreadMessages} graduated={graduated} />
+        <PortalNav unreadMessages={unreadMessages} graduated={graduated} />
       </div>
     </div>
   );

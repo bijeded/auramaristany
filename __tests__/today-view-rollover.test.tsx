@@ -7,7 +7,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/portal/today",
 }));
 
-import { TodayView } from "@/components/portal/TodayView";
+import { WorkoutView } from "@/components/portal/WorkoutView";
+import { sentForms } from "@/hooks/sent-forms";
 import { todayFormKey } from "@/lib/content/log-date";
 import type { TodayContent } from "@/lib/content/queries";
 
@@ -32,14 +33,15 @@ const content = (day: string, date: string, exerciseId: string): TodayContent =>
 const MONDAY = content("lunes", "2026-12-14", "sentadilla");
 const TUESDAY = content("martes", "2026-12-15", "press");
 
-// Igual que app/portal/today/page.tsx.
-const view = (c: TodayContent) => <TodayView key={todayFormKey(c)} content={c} dateLabel="Hoy" />;
+// Igual que app/portal/today/page.tsx y today/actividad/page.tsx.
+const view = (c: TodayContent) => <WorkoutView key={todayFormKey(c)} content={c} dateLabel="Hoy" />;
 
 let bodies: Record<string, unknown>[];
 let status: number;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  sentForms.clear();
   refresh.mockClear();
   bodies = [];
   status = 200;
@@ -57,7 +59,7 @@ afterEach(() => {
 const notes = () => screen.getByPlaceholderText(/Cómo te sentiste/);
 const autosave = () => act(async () => { await vi.advanceTimersByTimeAsync(1500); });
 
-describe("TodayView — cambio de día", () => {
+describe("WorkoutView — cambio de día", () => {
   it("lo escrito el lunes se guarda el lunes y nunca llega al martes", async () => {
     const { rerender } = render(view(MONDAY));
     fireEvent.change(notes(), { target: { value: "nota del lunes" } });
@@ -88,5 +90,19 @@ describe("TodayView — cambio de día", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Ver el de hoy" }));
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("WorkoutView — dónde se enseña", () => {
+  it("en Hoy lleva el banner de progreso y ningún enlace de vuelta", () => {
+    render(view(MONDAY));
+    expect(screen.getByText("Tu progreso")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Volver a Hoy" })).toBeNull();
+  });
+
+  it("en la página de la actividad lleva el enlace a Hoy y no el banner", () => {
+    render(<WorkoutView content={MONDAY} dateLabel="Hoy" backToToday />);
+    expect(screen.getByRole("link", { name: "Volver a Hoy" })).toHaveAttribute("href", "/portal/today");
+    expect(screen.queryByText("Tu progreso")).toBeNull();
   });
 });

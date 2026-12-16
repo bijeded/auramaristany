@@ -214,7 +214,14 @@ describe("getRedirectPath — acceso graduado (status completed)", () => {
     expect(getRedirectPath({ ...graduated, pathname })).toBeNull();
   });
 
-  it.each(["/portal/today", "/portal/semana", "/portal/pilares", "/portal/booking"])(
+  it.each([
+    "/portal/today",
+    "/portal/today/actividad",
+    "/portal/today/pilares/alimentacion",
+    "/portal/semana",
+    "/portal/pilares",
+    "/portal/booking",
+  ])(
     "le niega el contenido de entrenamiento en %s y la lleva a su cuenta",
     (pathname) => {
       expect(getRedirectPath({ ...graduated, pathname })).toBe("/portal/settings");

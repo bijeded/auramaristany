@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getWeekCalendar } from "@/lib/content/queries";
+import { hasPillarsAccess } from "@/lib/content/pillars";
+import { ACTIVITY_PATH, TODAY_PATH } from "@/lib/content/today-screen";
 import { WeekView } from "@/components/portal/WeekView";
 import { weekdayLabel } from "@/lib/admin/date-helpers";
 import { mexicoDay } from "@/lib/calendar-day";
@@ -13,7 +15,16 @@ export default async function PortalSemanaPage() {
 
   if (!user) redirect("/auth/login");
 
-  const rows = await getWeekCalendar(user.id);
+  const [rows, hasPillars] = await Promise.all([
+    getWeekCalendar(user.id),
+    hasPillarsAccess(user.id),
+  ]);
 
-  return <WeekView rows={rows} dateLabel={weekdayLabel(mexicoDay(new Date()))} />;
+  return (
+    <WeekView
+      rows={rows}
+      activityHref={hasPillars ? ACTIVITY_PATH : TODAY_PATH}
+      dateLabel={weekdayLabel(mexicoDay(new Date()))}
+    />
+  );
 }

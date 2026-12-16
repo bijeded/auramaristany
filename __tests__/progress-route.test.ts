@@ -13,6 +13,7 @@ vi.mock("@/lib/content/queries", () => ({ upsertProgressLog, getAccessSubscripti
 
 import { POST } from "@/app/api/portal/progress/route";
 
+const SAVED_AT = "2026-12-15T18:00:00.5+00:00";
 const DAY_ID = "00000000-0000-0000-0002-000000000010";
 const validBody = {
   dayId: DAY_ID,
@@ -36,7 +37,7 @@ beforeEach(() => {
   vi.stubEnv("DEV_DATE", "");
   getUser.mockReset().mockResolvedValue({ data: { user: { id: "u1" } } });
   getAccessSubscriptionId.mockReset().mockResolvedValue("sub-server");
-  upsertProgressLog.mockReset().mockResolvedValue({ id: "log-1" });
+  upsertProgressLog.mockReset().mockResolvedValue({ id: "log-1", updated_at: SAVED_AT });
 });
 
 afterEach(() => {
@@ -49,7 +50,7 @@ describe("POST /api/portal/progress", () => {
     const res = await post(validBody);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: "log-1", isCurrentDay: true });
+    expect(await res.json()).toEqual({ id: "log-1", isCurrentDay: true, savedAt: SAVED_AT });
     expect(upsertProgressLog).toHaveBeenCalledWith(
       expect.objectContaining({ userId: "u1", programDayId: DAY_ID, logDate: "2026-12-15" })
     );
@@ -58,7 +59,7 @@ describe("POST /api/portal/progress", () => {
   it("guarda el día anterior bajo SU fecha, no la de hoy", async () => {
     const res = await post({ ...validBody, logDate: "2026-12-14" });
 
-    expect(await res.json()).toEqual({ id: "log-1", isCurrentDay: false });
+    expect(await res.json()).toEqual({ id: "log-1", isCurrentDay: false, savedAt: SAVED_AT });
     expect(upsertProgressLog).toHaveBeenCalledWith(
       expect.objectContaining({ logDate: "2026-12-14" })
     );
@@ -84,7 +85,7 @@ describe("POST /api/portal/progress", () => {
       const res = await post({ ...validBody, logDate });
 
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ id: "log-1", isCurrentDay });
+      expect(await res.json()).toEqual({ id: "log-1", isCurrentDay, savedAt: SAVED_AT });
     });
 
     it("rechaza la fecha de UTC, que en México aún es mañana", async () => {
@@ -100,7 +101,7 @@ describe("POST /api/portal/progress", () => {
 
     const res = await post(validBody);
 
-    expect(await res.json()).toEqual({ id: "log-1", isCurrentDay: false });
+    expect(await res.json()).toEqual({ id: "log-1", isCurrentDay: false, savedAt: SAVED_AT });
     expect(upsertProgressLog).toHaveBeenCalledWith(
       expect.objectContaining({ logDate: "2026-12-15" })
     );

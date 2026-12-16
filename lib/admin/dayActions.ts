@@ -89,6 +89,7 @@ export async function saveBlocks(dayId: string, blocks: SaveBlockInput[]): Promi
   if (error) return { error: logAndGeneric("saveBlocks", error) };
 
   revalidatePath("/portal/today");
+  revalidatePath("/portal/today/actividad");
   return {};
 }
 
