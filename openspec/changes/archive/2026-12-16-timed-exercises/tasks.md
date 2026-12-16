@@ -23,8 +23,8 @@
 - [x] 4.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`, all passing.
 - [x] 4.2 In the built-in browser against the real content: a client's workout day at 375px, and the admin editor at desktop size, where it is used. Verify the wording, that nothing overflows, and that the editor changes between the two kinds. Do not save any of Aura's days. The maintainer signs in. Future days only show their title, and past days need a log that no client has, so those two wordings are covered by the component tests.
 - [x] 4.3 Run `/code-review` before the PR, because several screens depend on one optional field. Fix or dismiss each finding with a reason.
-- [ ] 4.4 Open the PR, stating that it touches no silent-defect surface, that `/code-review` ran, and when the content was converted. Squash-merge it on green CI.
-- [ ] 4.5 After the merge, query Mes 1 again and verify that the converted exercises are still timed.
+- [x] 4.4 Open the PR, stating that it touches no silent-defect surface, that `/code-review` ran, and when the content was converted. Squash-merge it on green CI.
+- [x] 4.5 After the merge, query Mes 1 again and verify that the converted exercises are still timed.
 
 ## Workflow follow-up
 
