@@ -16,7 +16,7 @@ Visible text in neutral Mexican Spanish, colors from tokens, buttons ≥48px and
 - [x] 2.3 Rewrite `app/portal/today/page.tsx` on top of 1.2: banner plus buttons, workout, or empty. Verify: `npm run build` passes and both layouts render in section 5.
 - [x] 2.4 Add `today/actividad` (redirects to `/portal/today` without an activity or for a program without pillars; keeps `todayFormKey`) and `today/pilares/[pillarKey]` (title, all blocks, back link; redirects when the key is not an active pillar). Identity from `getUser()`, header date as on the other pages. Verify: page tests cover each redirect and one successful render.
 - [x] 2.5 Replace `app/portal/pilares/page.tsx` with a redirect to `/portal/today` and delete `PillarsView.tsx`. Verify: no import of it remains.
-- [x] 2.6 Keep the last sent form in memory and prefer it over an older server log (design → D8): the save returns `updated_at`, `getTodayContent` reads it. Verify: hook tests for reopening with the save in flight, after it was confirmed with an older log, with a newer log from another device, and after a failed save; another day, date or subscription never sees it.
+- [x] 2.6 Keep the last sent form in memory and prefer it over an older server log (design → D8): the save returns `updated_at`, `getTodayContent` reads it. Verify: hook tests for reopening with the save in flight, after it was confirmed with an older log, with a newer log from another device, and after a failed save, with and without a newer log; another day, date or subscription never sees it.
 
 ## 3. Navigation (test-first)
 
@@ -28,7 +28,7 @@ Visible text in neutral Mexican Spanish, colors from tokens, buttons ≥48px and
 ## 4. Review
 
 - [x] 4.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify: all four exit 0.
-- [ ] 4.2 Run `/code-review` (the pillar list mirrors a DB `CHECK`). Verify: each finding is fixed or dismissed with a reason in the PR body.
+- [x] 4.2 Run `/code-review` (the pillar list mirrors a DB `CHECK`). Verify: each finding is fixed or dismissed with a reason in the PR body.
 
 ## 5. Check in the app
 

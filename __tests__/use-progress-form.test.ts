@@ -257,6 +257,66 @@ describe("useProgressForm — reabrir justo después de salir", () => {
     expect(result.current.generalNotes).toBe("del servidor");
   });
 
+  it("si el guardado falló y luego guardó en otro dispositivo, manda el otro y no lo pisa", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    typeAndLeave();
+    await flush();
+
+    const { result } = renderHook(() =>
+      useProgressForm({ ...baseParams, existingLog: log("de la computadora", "2026-12-15T19:00:00+00:00") })
+    );
+    await flush(1500);
+
+    expect(result.current.generalNotes).toBe("de la computadora");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("con un guardado confirmado y el último en camino, el registro del primero no tapa lo último", async () => {
+    let confirmFirst = (_: unknown) => {};
+    global.fetch = vi.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { confirmFirst = resolve; }))
+      .mockImplementation(() => new Promise(() => {})) as unknown as typeof fetch;
+    const form = renderHook(() => useProgressForm(baseParams));
+    act(() => form.result.current.updateGeneralNotes("primero"));
+    await flush(1500);
+    act(() => form.result.current.updateGeneralNotes("primero y lo último"));
+    form.unmount();
+    confirmFirst(saved());
+    await flush();
+
+    const { result } = renderHook(() =>
+      useProgressForm({ ...baseParams, existingLog: log("primero", SAVED_AT) })
+    );
+
+    expect(result.current.generalNotes).toBe("primero y lo último");
+  });
+
+  it("abierto sobre el registro de otro dispositivo, lo último en camino se conserva", async () => {
+    const fromOther = log("de la computadora", "2026-12-15T19:00:00+00:00");
+    global.fetch = vi.fn().mockResolvedValueOnce(saved()).mockImplementation(() => new Promise(() => {})) as unknown as typeof fetch;
+    typeAndLeave();
+    await flush();
+    const form = renderHook(() => useProgressForm({ ...baseParams, existingLog: fromOther }));
+    act(() => form.result.current.updateGeneralNotes("de la computadora y más"));
+    form.unmount();
+
+    const { result } = renderHook(() => useProgressForm({ ...baseParams, existingLog: fromOther }));
+
+    expect(result.current.generalNotes).toBe("de la computadora y más");
+  });
+
+  it("un ejercicio añadido mientras tanto también está en el formulario", () => {
+    global.fetch = vi.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+    typeAndLeave();
+
+    const exercises = [...baseParams.exercises, { id: "ex-2", sets: 1 }];
+    const { result } = renderHook(() => useProgressForm({ ...baseParams, exercises }));
+
+    expect(Object.keys(result.current.exercises)).toEqual(["ex-1", "ex-2"]);
+    expect(result.current.exercises["ex-1"].series[0].weight_kg).toBe("55");
+  });
+
   it("si el guardado de salida falló, conserva lo escrito y lo vuelve a intentar", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 500 }).mockResolvedValue(saved());
     global.fetch = fetchMock as unknown as typeof fetch;

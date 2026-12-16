@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProgressLog } from "@/lib/content/queries";
 import { lbToKg, kgToLb } from "@/lib/content/weight-units";
-import { newerThanLog, sentFormId, sentForms, type SentForm } from "./sent-forms";
+import { confirmSent, newerThanLog, recordSent, sentFormId } from "./sent-forms";
 
 export type WeightUnit = "kg" | "lb";
 
@@ -95,11 +95,11 @@ export function useProgressForm({
   exercises: exerciseDefs,
 }: Params) {
   // Lo que dejó al salir, si el servidor todavía no lo tenía al renderizar.
-  const [left] = useState(() =>
-    newerThanLog(sentFormId({ subscriptionId, dayId, logDate }), existingLog)
-  );
+  const formId = sentFormId({ subscriptionId, dayId, logDate });
+  const [left] = useState(() => newerThanLog(formId, existingLog));
+  const [openedOn] = useState(existingLog?.updated_at ?? null);
   const [exercises, setExercises] = useState<Record<string, ExerciseFormState>>(
-    () => left?.exercises ?? initFromLog(exerciseDefs, existingLog)
+    () => ({ ...initFromLog(exerciseDefs, existingLog), ...left?.exercises })
   );
   const [generalNotes, setGeneralNotes] = useState(
     left?.generalNotes ?? existingLog?.general_notes ?? ""
@@ -126,8 +126,7 @@ export function useProgressForm({
     setSaveStatus("saving");
     const { exercises: ex, generalNotes: notes, weightUnits: units } = latestRef.current;
     const completed = Object.values(ex).every((s) => s.completed);
-    const sent: SentForm = { exercises: ex, generalNotes: notes, weightUnits: units, savedAt: null };
-    sentForms.set(sentFormId({ subscriptionId, dayId, logDate }), sent);
+    const sent = recordSent(formId, latestRef.current, openedOn);
 
     try {
       const res = await fetch("/api/portal/progress", {
@@ -147,7 +146,7 @@ export function useProgressForm({
           isCurrentDay: boolean;
           savedAt: string;
         };
-        sent.savedAt = savedAt;
+        confirmSent(formId, sent, savedAt);
         setSaveStatus("saved");
         // Invalida la Router Cache de Next: al volver al entrenamiento por
         // navegación interna, el RSC se re-renderiza con el existingLog recién
@@ -166,7 +165,7 @@ export function useProgressForm({
     } catch {
       setSaveStatus("error");
     }
-  }, [dayId, logDate, subscriptionId, router]);
+  }, [dayId, logDate, subscriptionId, formId, openedOn, router]);
 
   const scheduleSave = useCallback(() => {
     // Una fecha vencida no vuelve a ser válida: el aviso se queda a la vista.
