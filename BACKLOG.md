@@ -28,7 +28,7 @@ Closed work is not summarized here — the durable record is `openspec/changes/a
 | **L8** | Pre-launch verification | M | At the end |
 | **L9** | Admin UI for plans/prices? | L | Decision pending |
 | **A13** | Automated-message builder (own triggers) | L | Nice-to-have, does NOT block launch |
-| **D1–D44** | Deferred / technical debt | — | See below |
+| **D1–D46** | Deferred / technical debt | — | See below |
 
 ---
 
@@ -36,6 +36,8 @@ Closed work is not summarized here — the durable record is `openspec/changes/a
 
 ### L4 · E2E smoke test with Aura — `S`
 Admin/demo client login + real registration → email confirmation → onboarding → test checkout (`4242 4242 4242 4242`) → webhook creates sub → portal.
+- **Already tested on the live site (2026-12-15):** registration, confirmation email, test payment, subscription and first invoice created, and welcome email. Onboarding through to the portal was tested only on a local server.
+- **Open the confirmation email in the browser used to register** (D46), and pay on the live site, never on `localhost` (see L8 §8).
 
 ### L6 · Demo data cleanup — `S`
 Delete only client data (profiles/subs/invoices/photos), keeping admin and the catalog. Base: `scripts/seed-demo.ts` (already additive and secret-free). **Gates L11.**
@@ -45,6 +47,7 @@ UI tweaks found during browser verification; never itemized. **First step: list 
 
 ### L1 · Stripe LIVE + real prices — `M` · blocked
 Create 10 Products/Prices in live mode (`scripts/seed-stripe.ts` in live mode) → update `stripe_price_id`/`price_mxn` in `program_variants` → flip keys to `sk_live`/`pk_live` in Vercel → register **live webhook** + new `STRIPE_WEBHOOK_SECRET`.
+- **The live webhook needs all five events:** `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`. The test webhook was missing `invoice.payment_failed` until 2026-12-15, so the "payment failed" email could never be sent.
 **Blocked:** Aura's prices are still missing.
 
 ### L3 · Onboarding question set — `S` · blocked
@@ -59,6 +62,7 @@ A4 shipped with both rules `is_active = false`. Enabling them is a deliberate, o
 - **`booking_reminder`** — blocked on Aura placing `agendar` runs in **W1 and W3**. With no runs in the grid it never fires, so this one is safe but pointless until she does.
 - **How:** re-run `GET /api/cron/automated-messages?dryRun=1` with the `CRON_SECRET` bearer token first and read the counts, then
   `update automated_messages set is_active = true where rule = '<rule>';` (or the Activar button in `/admin/automated-messages`).
+- **First confirm the cron runs on Next 16** (live since 2026-12-15, no scheduled run confirmed yet). A successful run logs nothing: look for `/api/cron/…` with status 200 and user agent `vercel-cron` in Vercel's request logs, which last about an hour on Hobby. `automated-messages` runs between 9:00 and 10:00 Mexico time, `purge-messages` between 21:00 and 22:00.
 - **Carries A4's task 9.3**, the one smoke that could not run pre-launch: the send path is unit-tested and dry-run-verified but has never delivered a real message. On the first enabled rule, confirm a client receives the in-app message **and** the email, then re-run the cron the next day and confirm **nothing** is re-sent (the `automated_notices` dedupe).
 
 ### L8 · Pre-launch verification — `M` · at the end
@@ -71,6 +75,8 @@ Classify every finding: **BLOCKER** (must not launch) · **WARNING** (fix before
 - No `.env`/`.env.local` committed; **`npm audit` clean of high/critical** (unfixable transitive advisories documented as NOTES, never silently ignored; production was at zero on 2026-12-15, after the Next.js 16.5.2 upgrade in #99, with two moderate findings left in `@tailwindcss/typography`, a build tool with no fixed release); `package-lock.json` in sync with `package.json`.
 - gitleaks green **and a full-history scan run at least once** — the per-PR scan only sees new commits.
 - **Supabase email template:** the link in Authentication → Email Templates → "Reset password" is `{{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}`. It lives outside the repo; with the default link, nobody can reset a password. Set and tested with a real email on 2026-12-15; at launch, confirm it is still there.
+- **Resend:** Vercel and Supabase each have their own key, both replaced on 2026-12-15 after the old ones showed 0 uses. `RESEND_FROM_EMAIL` is `no-reply@auramaristany.com`. A changed variable only applies after a redeploy.
+- **Admin password:** set a new, strong one that isn't written in any file.
 
 **2 · CI gate actually enforced on `main`**
 ```bash
@@ -93,6 +99,9 @@ Must return the CI check name, not `null`. Confirm the workflow covers every com
 **7 · Domain and routing** — `app.auramaristany.com` resolves · SSL valid and not expiring within 30 days · `www`/non-`www` behave · 404 and 500 render real pages, not blank screens or Next defaults.
 
 **8 · Smoke test in Production** (human step) — the full client flow end-to-end **with a real account, not a seed one**, and confirm the emails in that flow actually send. Overlaps `L4`; this is the post-cleanup repeat on live config.
+- **Pay on the live site, not on `localhost`.** In test mode, Stripe sends each event to the live site and to any local listener, and both use the same database. Only the first to save the subscription sends the welcome email, so a local server, where email is off, can silently cancel it.
+- **Check that emails reach the inbox, not spam,** in both Gmail and Hotmail: account confirmation, welcome and password reset. On 2026-12-15 the welcome email arrived in Hotmail's spam folder. SPF, DKIM and DMARC records exist; the likely cause is a sender with almost no history. If it still happens, read `Authentication-Results` in the message source.
+- **Trigger a failed payment** and confirm the "payment failed" email arrives. The live site never received that event before 2026-12-15, so this email has never been tested there.
 
 **9 · Operational readiness** — the rollback path is understood, uptime alerting exists, and the deploy process is written in `CLAUDE.md` rather than only in your head.
 
@@ -126,6 +135,8 @@ Let Aura **create** automated messages, not just edit the two shipped ones.
 | **D42** | Revenue month cutoff is UTC | S | Left out of `portal-day-mexico-time` (ADR 0007). "Ingresos por mes" groups invoices by UTC month, and the list of months is built from the UTC date (`lib/admin/finance-helpers.ts`). So from 18:00 Mexico time on the last day of a month, the chart already shows the new one. It's a money figure: moving it can shift amounts between months, so do it together with D43. |
 | **D43** | `invoice_date` is written as the UTC date | S | Left out of `portal-day-mexico-time` (ADR 0007). `invoiceRecord` (`lib/webhooks/stripe-handlers.ts`) and `scripts/backfill-first-invoices.ts` store the UTC date of `invoice.created`, so a payment after 18:00 Mexico time is dated the next day in Ajustes and in admin. Decide whether existing rows are corrected. |
 | **D44** | Two Stripe events still ignore database failures | S | Left out of `retry-webhook-on-db-failure`. `handleSubscriptionUpdated` and `handlePaymentFailed` (`lib/webhooks/stripe-handlers.ts`) log a failed read or write and answer 200, so the period, the status or `cancel_at_period_end` can stay out of date until the next event. One case has no next event: if `updated` arrives with status `canceled` after a finished plan was stored as `completed` and its read fails, it overwrites it with `canceled`, and she loses the graduate access for good (`canceled` is final in Stripe, so that case can safely throw). They can't just throw like the other handlers: each event carries a snapshot, and retrying an old one could undo a newer one (a client who already paid going back to `past_due`). Probable fix: fetch the current subscription from Stripe instead of trusting the event, then throw on failure. Same file, also ignoring failures: the automatic `pago_fallido` record when a subscription ends (it can be lost or duplicated) and `getContactBySubscription` (the "subscription ended" and "payment failed" emails can be skipped). |
+| **D45** | Failed emails leave no trace | XS | Resend reports a rejected email by returning an error, not by throwing. `safeSend` (`lib/email/send.ts`) passes that error back, but the Stripe webhook ignores it. `sendNewMessageEmailBatch` doesn't look at it at all. So a wrong key or sender fails silently, which is why the missing welcome email was hard to diagnose. Log the error's name and message, never the recipient's address. `String(error)` would also give `[object Object]`. |
+| **D46** | Confirming the account in another browser gives no explanation | S | Left out of `fix-password-reset`. The confirmation link only signs her in on the browser where she registered. Opened elsewhere (registers on the computer, opens the email on the phone), the account is confirmed, but she lands on `/auth/login?error=callback_failed` and the page shows nothing about it. Show a message saying the account is confirmed and she can sign in, or use a `token_hash` link as the password reset does. |
 | **D4** | 250-photo cap not race-safe | S | Acceptable for single-user. |
 | **D5** | `getSentMessages` loads all `message_recipients` | S | Scaling concern; fine for now. |
 | **D1** | Admin notes on the day's log | M | Deferred from Phase 3. |
