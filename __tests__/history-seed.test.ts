@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planHistory, seedAnchor, type SeedDay } from "../scripts/history-seed";
+import { planHistory, seedAnchor, seedMode, type SeedDay } from "../scripts/history-seed";
 import { getCurrentDayKey, type DayOfWeek } from "../lib/content/access";
 import { mexicoDay, storedDay } from "../lib/calendar-day";
 
@@ -38,6 +38,24 @@ describe("seedAnchor", () => {
     expect(day(anchor)).toBe("2026-06-04");
     expect(mexicoDay(anchor)).toBe("2026-06-04");
   });
+});
+
+describe("seedMode", () => {
+  it.each([
+    [[], "full"],
+    [["--dry-run"], "dry-run"],
+    [["--history-only"], "history-only"],
+  ])("%j → %s", (args, mode) => {
+    expect(seedMode(args)).toBe(mode);
+  });
+
+  // Sin esto, un error de dedo correría el seed completo, que borra la demo.
+  it.each([[["--history_only"]], [["history-only"]], [["--history-only", "--dry-run"]]])(
+    "rechaza %j en vez de correr el seed completo",
+    (args) => {
+      expect(() => seedMode(args)).toThrow(args.join(" "));
+    }
+  );
 });
 
 describe("planHistory", () => {
@@ -118,6 +136,17 @@ describe("planHistory", () => {
     for (const r of rows.filter((r) => !r.completed)) {
       expect(Object.keys(r.exercises_done).length).toBeLessThan(2);
     }
+  });
+
+  it("stops at the end of the period when today is past it", () => {
+    // Arrange — el periodo terminó hace diez días y nadie lo renovó.
+    const start = addDays(today, -40);
+    const periodEnd = addDays(today, -10);
+    // Act
+    const rows = planHistory({ periodStart: start, periodEnd, today, days: fullGrid() });
+    // Assert
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.log_date < day(periodEnd)).toBe(true);
   });
 
   it("is deterministic for the same period", () => {

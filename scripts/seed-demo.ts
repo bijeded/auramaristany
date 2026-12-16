@@ -3,7 +3,13 @@
  *
  * Ejecutar: npx tsx --env-file=.env.local scripts/seed-demo.ts
  *
- * Qué hace:
+ * Opciones:
+ *   --dry-run       Sólo imprime la tabla de clientes; no toca nada.
+ *   --history-only  Sólo rehace el historial de Sofía con el Mes 1 que haya ahora.
+ *                   No borra usuarios ni toca Stripe. Es lo que se corre después de
+ *                   capturar o cambiar ese mes.
+ *
+ * Qué hace sin opciones:
  *   - Borra usuarios de auth y TODOS los datos de usuario (perfiles, subs, invoices,
  *     progreso, mensajes, respuestas de onboarding, bajas, llamadas, avisos) y los
  *     archivos en storage (avatars, progress).
@@ -35,12 +41,14 @@ import { createClient } from '@supabase/supabase-js'
 import type { CancellationReason } from '../lib/supabase/types'
 import Stripe from 'stripe'
 import { STRIPE_BACKED, SEED_METADATA, isSeedCustomer, stripeSeedParams } from './stripe-seed'
-import { planHistory, seedAnchor, type SeedDay } from './history-seed'
+import { seedAnchor, seedMode } from './history-seed'
+import { HISTORY_CLIENT, planMonthOneHistory, refreshHistory } from './history-db'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
-const DRY_RUN = process.argv.includes('--dry-run')
+const MODE = seedMode(process.argv.slice(2))
+const DRY_RUN = MODE === 'dry-run'
 
 if (!DRY_RUN && (!SUPABASE_URL || !SERVICE_ROLE_KEY)) {
   console.error('Faltan variables de entorno. Usa: npx tsx --env-file=.env.local scripts/seed-demo.ts')
@@ -117,61 +125,6 @@ function addDays(date: Date, n: number): Date {
 
 /** El ancla de toda la aritmética de periodos. */
 const TODAY = seedAnchor(new Date())
-
-// ── Historial sembrado ──────────────────────────────────────────────────────
-
-/** Cliente con historial de Mes 1 (sigue el contenido que Aura capturó). */
-const HISTORY_CLIENT = 'sofia.ramirez@test.aura.mx'
-
-/**
- * Lee el Mes 1 (ordinal 1) de la variante — sólo lectura del catálogo — y
- * siembra los `progress_logs` de los días ya pasados del periodo.
- * Con service-role no hay RLS: `published` se filtra a mano (regla 12).
- */
-async function seedMonthOneHistory(userId: string, subscriptionId: string, variantId: string, periodStart: Date): Promise<number> {
-  const { data: map, error: mapErr } = await supabase
-    .from('variant_series_map')
-    .select('series_id, program_series!inner ( published )')
-    .eq('program_variant_id', variantId)
-    .eq('ordinal', 1)
-    .eq('program_series.published', true)
-    .maybeSingle()
-  if (mapErr) throw mapErr
-  if (!map) return 0
-
-  const { data: dayRows, error: dayErr } = await supabase
-    .from('program_days')
-    .select('id, week_number, day_of_week')
-    .eq('series_id', map.series_id)
-    .eq('published', true)
-  if (dayErr) throw dayErr
-  if (!dayRows?.length) return 0
-
-  const { data: blocks, error: blkErr } = await supabase
-    .from('program_day_blocks')
-    .select('day_id, sort_order, content')
-    .in('day_id', dayRows.map((d) => d.id))
-    .eq('block_type', 'exercise_list')
-    .order('sort_order')
-  if (blkErr) throw blkErr
-
-  const days: SeedDay[] = dayRows.map((d) => ({
-    ...d,
-    exercises: (blocks ?? [])
-      .filter((b) => b.day_id === d.id)
-      // keep: `content` es jsonb; la forma de exercise_list la valida content-validation.ts al guardar.
-      .flatMap((b) => ((b.content as { exercises?: SeedDay['exercises'] }).exercises ?? []))
-      .map((e) => ({ id: e.id, sets: e.sets, reps: e.reps, metrics: e.metrics ?? [] })),
-  }))
-
-  const logs = planHistory({ periodStart, today: TODAY, days })
-  if (!logs.length) return 0
-  const { error: logErr } = await supabase.from('progress_logs').insert(
-    logs.map((l) => ({ ...l, profile_id: userId, subscription_id: subscriptionId }))
-  )
-  if (logErr) throw logErr
-  return logs.length
-}
 
 // ── Catálogo ────────────────────────────────────────────────────────────────
 
@@ -652,8 +605,16 @@ async function main() {
     }
 
     if (c.email === HISTORY_CLIENT) {
-      const logged = await seedMonthOneHistory(userId, subRow.id, c.variantId, periodStart)
-      process.stdout.write(` (historial: ${logged} días)`)
+      const logs = await planMonthOneHistory(supabase, { variantId: c.variantId, periodStart, periodEnd, today: TODAY })
+      if (logs.length) {
+        const { error: logErr } = await supabase
+          .from('progress_logs')
+          .insert(logs.map((l) => ({ ...l, profile_id: userId, subscription_id: subRow.id })))
+        if (logErr) throw logErr
+      }
+      process.stdout.write(logs.length
+        ? ` (historial: ${logs.length} días)`
+        : ' (sin historial: el Mes 1 no tiene entrenamientos; captúralo y corre --history-only)')
     }
 
     process.stdout.write(' ✓\n')
@@ -688,7 +649,13 @@ if (DRY_RUN) {
   process.exit(0)
 }
 
-main().catch((err) => {
+async function historyOnly() {
+  const logged = await refreshHistory(supabase, TODAY)
+  console.log(`Historial de ${HISTORY_CLIENT}: ${logged} días. Lo demás de la demo no se tocó.`)
+}
+
+const run = MODE === 'history-only' ? historyOnly : main
+run().catch((err) => {
   console.error('\n❌ Error:', err)
   process.exit(1)
 })
