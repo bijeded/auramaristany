@@ -15,14 +15,15 @@ export function ResetPasswordForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError(null);
     setLoading(true);
     const supabase = createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password/update`,
-    });
+    // Sin `redirectTo`: el destino lo fija la plantilla del correo en Supabase
+    // (ver app/auth/reset-password/update/page.tsx).
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
 
     if (error) {
-      setError(error.message);
+      setError("No pudimos enviar el enlace. Espera un minuto e intenta de nuevo.");
       setLoading(false);
       return;
     }
@@ -46,11 +47,9 @@ export function ResetPasswordForm() {
         <p className="text-sm leading-relaxed mb-6" style={{ color: "var(--gris-texto)" }}>
           Si existe una cuenta con ese correo, recibirás instrucciones en los próximos minutos.
         </p>
-        <Link href="/auth/login">
-          <Button variant="outline" className="w-full">
-            Volver al inicio de sesión
-          </Button>
-        </Link>
+        <Button asChild variant="outline" className="w-full h-12">
+          <Link href="/auth/login">Volver al inicio de sesión</Link>
+        </Button>
       </div>
     );
   }
@@ -67,26 +66,28 @@ export function ResetPasswordForm() {
           <Input
             id="email"
             type="email"
+            className="h-12"
             placeholder="tucorreo@ejemplo.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
+            autoComplete="email"
           />
         </div>
         {error && (
-          <p className="text-sm font-medium" style={{ color: "var(--error)" }}>{error}</p>
+          <p role="alert" className="text-sm font-medium" style={{ color: "var(--error-text)" }}>{error}</p>
         )}
         <Button
           type="submit"
           disabled={loading}
-          className="w-full"
+          className="w-full h-12"
           style={{ background: "var(--lavanda)", color: "#fff" }}
         >
           {loading ? "Enviando..." : "Enviar enlace"}
         </Button>
       </form>
       <p className="text-sm text-center mt-4">
-        <Link href="/auth/login" className="underline" style={{ color: "var(--lavanda-dark)" }}>
+        <Link href="/auth/login" className="inline-flex min-h-11 items-center underline" style={{ color: "var(--lavanda-dark)" }}>
           ← Volver al inicio de sesión
         </Link>
       </p>

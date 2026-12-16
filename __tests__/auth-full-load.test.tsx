@@ -51,6 +51,16 @@ describe("cambio de persona en el mismo navegador", () => {
     await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/checkout/strong-fit"));
   });
 
+  it.each(["//otro.example", "/\\otro.example", "/..//otro.example"])(
+    "entrar nunca manda a otro sitio: %s",
+    async (next) => {
+      params.value = `next=${encodeURIComponent(next)}`;
+      signIn();
+
+      await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/portal/today"));
+    }
+  );
+
   it("con la contraseña equivocada no sale de la página", async () => {
     auth.signInWithPassword.mockResolvedValue({ error: { message: "x" } });
     signIn();
