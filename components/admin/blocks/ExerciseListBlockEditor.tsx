@@ -24,6 +24,7 @@ export function ExerciseListBlockEditor({
 
   const input = "rounded-lg border px-2 py-1.5 font-body text-sm";
   const border = { borderColor: "var(--gris-linea)" };
+  const target = { ...border, minHeight: 44 };
 
   return (
     <div className="space-y-3">
@@ -38,32 +39,32 @@ export function ExerciseListBlockEditor({
           <div className="flex gap-3 flex-wrap items-end">
             <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
               Medida
-              <select className={input} style={{ ...border, minHeight: 44 }} value={targetKind(ex)}
+              <select className={input} style={target} value={targetKind(ex)}
                 onChange={(e) => update(exercises.map((x, idx) => (idx === i ? withTargetKind(x, e.target.value as TargetKind) : x)))}>
                 {TARGET_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
               </select>
             </label>
             <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
               Series
-              <input className={`${input} w-20`} style={border} type="number"
+              <input className={`${input} w-20`} style={target} type="number"
                 value={ex.sets} onChange={(e) => setField(i, { sets: Number(e.target.value) })} />
             </label>
             {targetKind(ex) === "time" ? (
               <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
                 Actividad (seg)
-                <input className={`${input} w-24`} style={border} type="number" min={MIN_WORK_SECONDS} max={MAX_WORK_SECONDS}
+                <input className={`${input} w-24`} style={target} type="number" min={MIN_WORK_SECONDS} max={MAX_WORK_SECONDS}
                   value={ex.work_seconds || ""} onChange={(e) => setField(i, { work_seconds: Number(e.target.value) })} />
               </label>
             ) : (
               <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
                 Repeticiones
-                <input className={`${input} w-24`} style={border}
+                <input className={`${input} w-24`} style={target}
                   value={ex.reps} onChange={(e) => setField(i, { reps: e.target.value })} />
               </label>
             )}
             <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
               Descanso (seg)
-              <input className={`${input} w-28`} style={border} type="number"
+              <input className={`${input} w-28`} style={target} type="number"
                 value={ex.rest_seconds} onChange={(e) => setField(i, { rest_seconds: Number(e.target.value) })} />
             </label>
           </div>
