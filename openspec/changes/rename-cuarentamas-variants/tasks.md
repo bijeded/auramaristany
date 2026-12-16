@@ -29,8 +29,8 @@ Run as executed: on a local production build, because the development server doe
 ## 5. Review and PR
 
 - [x] 5.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify: all four exit 0.
-- [ ] 5.2 Run `/security-review` (migration) and `/code-review` (silent-defect surface: migration). Verify: each finding is fixed or dismissed with a reason in the PR body.
-- [ ] 5.3 Open the PR `feat(admin): rename the five CuarentaMás variants` from `task/rename-cuarentamas-variants`. The body states when 026 was applied and verified, the Stripe result, that any WordPress buttons must be updated to the new addresses (list all five), and the silent-defect flag: **yes — migration**, with whether `/code-review` ran. Verify: CI is green, then squash-merge.
+- [x] 5.2 Run `/security-review` (migration) and `/code-review` (silent-defect surface: migration). Verify: each finding is fixed or dismissed with a reason in the PR body.
+- [x] 5.3 Open the PR `feat(admin): rename the five CuarentaMás variants` from `task/rename-cuarentamas-variants`. The body states when 026 was applied and verified, the Stripe result, that any WordPress buttons must be updated to the new addresses (list all five), and the silent-defect flag: **yes — migration**, with whether `/code-review` ran. Verify: CI is green, then squash-merge.
 
 ## Workflow follow-up
 
