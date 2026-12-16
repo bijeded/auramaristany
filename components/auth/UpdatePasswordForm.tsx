@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { AuthError } from "@supabase/supabase-js";
+import { isAuthSessionMissingError, type AuthError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { createLinkClient } from "@/lib/supabase/link-client";
 import { loadPage } from "@/lib/load-page";
@@ -16,10 +16,23 @@ const TRY_AGAIN = "No pudimos guardar tu contraseña. Revisa tu conexión e inte
 const PASSWORD_REJECTED: Record<string, string> = {
   same_password: "Elige una contraseña distinta a la anterior.",
   weak_password: "Elige una contraseña más segura.",
+  validation_failed: "Esa contraseña no se puede usar. Elige otra.",
 };
 
-/** Supabase dijo que no. Sin red (0), con límite (429) o caído (5xx), reintentar puede servir. */
-function isRejected({ status = 0 }: AuthError): boolean {
+/** La sesión del enlace ya no existe: otra contraseña no lo arregla, hace falta otro enlace. */
+const SESSION_LOST = [
+  "session_not_found",
+  "session_expired",
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+];
+
+function isSessionLost(error: AuthError): boolean {
+  return isAuthSessionMissingError(error) || SESSION_LOST.includes(error.code ?? "");
+}
+
+/** Supabase dijo que no al enlace. Sin red (0), con límite (429) o caído (5xx), reintentar puede servir. */
+function isLinkRejected({ status = 0 }: AuthError): boolean {
   return status >= 400 && status < 500 && status !== 429;
 }
 
@@ -50,7 +63,7 @@ export function UpdatePasswordForm({ tokenHash }: { tokenHash: string | null }) 
         token_hash: tokenHash,
       });
       if (linkError) {
-        if (isRejected(linkError)) setLinkInvalid(true);
+        if (isLinkRejected(linkError)) setLinkInvalid(true);
         else setError(TRY_AGAIN);
         setLoading(false);
         return;
@@ -60,9 +73,8 @@ export function UpdatePasswordForm({ tokenHash }: { tokenHash: string | null }) 
 
     const { error: updateError } = await linkClient.auth.updateUser({ password });
     if (updateError) {
-      const passwordRejected = PASSWORD_REJECTED[updateError.code ?? ""];
-      if (!passwordRejected && isRejected(updateError)) setLinkInvalid(true);
-      else setError(passwordRejected ?? TRY_AGAIN);
+      if (isSessionLost(updateError)) setLinkInvalid(true);
+      else setError(PASSWORD_REJECTED[updateError.code ?? ""] ?? TRY_AGAIN);
       setLoading(false);
       return;
     }

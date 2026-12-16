@@ -17,6 +17,7 @@ vi.mock("@/lib/load-page", () => ({ loadPage }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: browser }) }));
 vi.mock("@/lib/supabase/link-client", () => ({ createLinkClient }));
 
+import { AuthSessionMissingError } from "@supabase/supabase-js";
 import { UpdatePasswordForm } from "@/components/auth/UpdatePasswordForm";
 
 const INVALID = "Este enlace ya no sirve";
@@ -110,8 +111,21 @@ describe("UpdatePasswordForm", () => {
     await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/auth/login"));
   });
 
-  it("si la sesión del enlace se pierde entre intentos, ofrece pedir otro", async () => {
-    auth.updateUser.mockResolvedValue(rejected(400));
+  it("un rechazo desconocido al guardar conserva el formulario", async () => {
+    auth.updateUser.mockResolvedValue(rejected(422, "unexpected_failure"));
+    render(<UpdatePasswordForm tokenHash="abc" />);
+    submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos guardar tu contraseña");
+    expect(screen.queryByText(INVALID)).toBeNull();
+  });
+
+  it.each([
+    ["no hay sesión", new AuthSessionMissingError()],
+    ["la sesión se cerró", rejected(403, "session_not_found").error],
+    ["la sesión venció", rejected(400, "refresh_token_not_found").error],
+  ])("si %s entre intentos, ofrece pedir otro enlace", async (_, error) => {
+    auth.updateUser.mockResolvedValue({ error });
     render(<UpdatePasswordForm tokenHash="abc" />);
     submit();
 
@@ -135,6 +149,7 @@ describe("UpdatePasswordForm", () => {
   it.each([
     ["same_password", "Elige una contraseña distinta a la anterior."],
     ["weak_password", "Elige una contraseña más segura."],
+    ["validation_failed", "Esa contraseña no se puede usar. Elige otra."],
   ])("tras %s se corrige sin volver a gastar el enlace", async (code, message) => {
     auth.updateUser.mockResolvedValueOnce(rejected(422, code));
     render(<UpdatePasswordForm tokenHash="abc" />);

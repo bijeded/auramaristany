@@ -61,9 +61,10 @@ Callers apply the `/portal/today` default; registration uses `null` to leave the
 | `verifyOtp` with `otp_expired` or another rejection of the link | Link no longer valid, button to request another |
 | `same_password` | Asks for a different password |
 | `weak_password` | Asks for a stronger password |
-| `updateUser` with any other rejection, such as a lost session | Link no longer valid, button to request another |
+| `validation_failed`, for example a password that is too long | Says that password can't be used and asks for another |
+| `updateUser` after the link's session was lost | Link no longer valid, button to request another |
 | Password saved, but the browser can't be signed in | The sign-in screen, where the new password works |
-| Network or server failure in either call | Generic "try again"; the form stays, and the link is not called invalid |
+| Any other failure in either call, such as no network | Generic "try again"; the form stays, and the link is not called invalid |
 
 ## Risks / Trade-offs
 
