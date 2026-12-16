@@ -53,3 +53,25 @@ describe("validateBlock", () => {
     expect(validateBlock({ block_type: "text", content: { html: "x".repeat(50001) } }).ok).toBe(false);
   });
 });
+
+describe("validateBlock — segundos de actividad", () => {
+  const list = (...exercises: Record<string, unknown>[]) =>
+    validateBlock({ block_type: "exercise_list", content: { exercises } });
+
+  it("acepta segundos enteros de 1 a 3600, y los ejercicios por repeticiones", () => {
+    expect(list({ name: "A", work_seconds: 1 }, { name: "B", work_seconds: 3600 }, { name: "C", reps: "12" })).toEqual({ ok: true });
+    expect(validateBlock({ block_type: "exercise_list", content: {} }).ok).toBe(true);
+  });
+
+  it.each([[0], [-5], [45.5], [3601], ["45"], [NaN]])("rechaza %j y nombra el ejercicio", (work_seconds) => {
+    const r = list({ name: "Press", work_seconds: 45 }, { name: " Sentadilla ", work_seconds });
+
+    expect(r).toEqual({ ok: false, error: "Escribe los segundos de actividad de «Sentadilla» (de 1 a 3600)." });
+  });
+
+  it("sin nombre, lo ubica por su posición", () => {
+    const r = list({ name: "Press", work_seconds: 45 }, { name: "", work_seconds: 0 });
+
+    expect(r).toEqual({ ok: false, error: "Escribe los segundos de actividad del ejercicio 2 (de 1 a 3600)." });
+  });
+});

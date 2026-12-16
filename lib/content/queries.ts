@@ -23,6 +23,7 @@ export interface Exercise {
   name: string;
   sets: number;
   reps: string;
+  work_seconds?: number; // presente = por tiempo; ausente = por repeticiones (sets-reps-label.ts)
   rest_seconds: number;
   notes?: string;
   video_url?: string;

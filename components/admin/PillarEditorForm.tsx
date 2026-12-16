@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { BlockListEditor, type EditorBlock } from "./BlockListEditor";
 import { savePillar, savePillarBlocks } from "@/lib/admin/pillarActions";
+import { blocksError, SAVE_FAILED } from "@/lib/admin/content-validation";
 
 export function PillarEditorForm({ seriesId, programId, pillarKey, pillarName, pillar }: {
   seriesId: string; programId: string; pillarKey: string; pillarName: string;
@@ -18,13 +19,21 @@ export function PillarEditorForm({ seriesId, programId, pillarKey, pillarName, p
   const [saving, setSaving] = useState(false);
 
   async function handleSave() {
+    const content = blocks.map((b) => ({ block_type: b.block_type, content: b.content }));
+    const invalid = blocksError(content);
+    if (invalid) { alert(invalid); return; }
     setSaving(true);
-    const { pillarId, error } = await savePillar({ seriesId, pillarKey, title, published });
-    if (error) { setSaving(false); alert("Error: " + error); return; }
-    await savePillarBlocks(pillarId, blocks.map((b) => ({ block_type: b.block_type, content: b.content })));
+    const error = await save(content).catch(() => SAVE_FAILED);
     setSaving(false);
+    if (error) { alert(error); return; }
     router.push(`/admin/content/${programId}/series/${seriesId}/pillars`);
     router.refresh();
+  }
+
+  async function save(content: Parameters<typeof savePillarBlocks>[1]): Promise<string | undefined> {
+    const { pillarId, error } = await savePillar({ seriesId, pillarKey, title, published });
+    if (error) return error;
+    return (await savePillarBlocks(pillarId, content)).error;
   }
 
   return (

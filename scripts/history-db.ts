@@ -50,8 +50,9 @@ export async function planMonthOneHistory(
     exercises: (blocks ?? [])
       .filter((b) => b.day_id === d.id)
       // keep: `content` es jsonb; la forma de exercise_list la valida content-validation.ts al guardar.
-      .flatMap((b) => ((b.content as { exercises?: SeedDay['exercises'] }).exercises ?? []))
-      .map((e) => ({ id: e.id, sets: e.sets, reps: e.reps, metrics: e.metrics ?? [] })),
+      .flatMap((b) => ((b.content as { exercises?: (SeedDay['exercises'][number] & { work_seconds?: number })[] }).exercises ?? []))
+      // Por tiempo, `reps` es un resto de antes: sin él, el plan usa sus repeticiones por defecto.
+      .map((e) => ({ id: e.id, sets: e.sets, reps: e.work_seconds != null ? '' : e.reps, metrics: e.metrics ?? [] })),
   }))
 
   return planHistory({ ...period, days })

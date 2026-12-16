@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "./auth";
-import { validateDayInput, validateBlock } from "./content-validation";
+import { validateDayInput, blocksError } from "./content-validation";
 import { sanitizeRichText } from "./sanitize-html";
 import { logAndGeneric } from "./errors";
 import type { Json } from "@/lib/supabase/types";
@@ -62,10 +62,8 @@ export async function saveBlocks(dayId: string, blocks: SaveBlockInput[]): Promi
   if (!auth.ok) return { error: auth.error };
   const supabase = auth.supabase;
 
-  for (const b of blocks) {
-    const v = validateBlock(b);
-    if (!v.ok) return { error: v.error };
-  }
+  const invalid = blocksError(blocks);
+  if (invalid) return { error: invalid };
 
   const rows = blocks.map((b, i) => ({
     block_type: b.block_type,

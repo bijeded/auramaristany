@@ -1,10 +1,9 @@
 "use client";
 import { Trash2, Plus } from "lucide-react";
-
-interface Exercise {
-  id: string; name: string; sets: number; reps: string;
-  rest_seconds: number; notes: string; video_url: string; metrics: string[];
-}
+import {
+  MAX_WORK_SECONDS, MIN_WORK_SECONDS, TARGET_KINDS, newExercise, targetKind, withTargetKind,
+  type EditorExercise as Exercise, type TargetKind,
+} from "@/lib/admin/exercise-target";
 
 export function ExerciseListBlockEditor({
   content, onChange,
@@ -21,13 +20,11 @@ export function ExerciseListBlockEditor({
     const cur = exercises[i].metrics;
     setField(i, { metrics: on ? (cur.includes(metric) ? cur : [...cur, metric]) : cur.filter((m) => m !== metric) });
   };
-  const add = () => update([...exercises, {
-    id: crypto.randomUUID(), name: "", sets: 3, reps: "12",
-    rest_seconds: 60, notes: "", video_url: "", metrics: ["reps_done"],
-  }]);
+  const add = () => update([...exercises, newExercise()]);
 
   const input = "rounded-lg border px-2 py-1.5 font-body text-sm";
   const border = { borderColor: "var(--gris-linea)" };
+  const target = { ...border, minHeight: 44 };
 
   return (
     <div className="space-y-3">
@@ -39,20 +36,35 @@ export function ExerciseListBlockEditor({
             <button type="button" onClick={() => update(exercises.filter((_, idx) => idx !== i))}
               className="ml-2 text-[var(--gris-texto)]"><Trash2 size={15} /></button>
           </div>
-          <div className="flex gap-3 flex-wrap">
+          <div className="flex gap-3 flex-wrap items-end">
+            <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
+              Medida
+              <select className={input} style={target} value={targetKind(ex)}
+                onChange={(e) => update(exercises.map((x, idx) => (idx === i ? withTargetKind(x, e.target.value as TargetKind) : x)))}>
+                {TARGET_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+              </select>
+            </label>
             <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
               Series
-              <input className={`${input} w-20`} style={border} type="number"
+              <input className={`${input} w-20`} style={target} type="number"
                 value={ex.sets} onChange={(e) => setField(i, { sets: Number(e.target.value) })} />
             </label>
-            <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
-              Repeticiones
-              <input className={`${input} w-24`} style={border}
-                value={ex.reps} onChange={(e) => setField(i, { reps: e.target.value })} />
-            </label>
+            {targetKind(ex) === "time" ? (
+              <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
+                Actividad (seg)
+                <input className={`${input} w-24`} style={target} type="number" min={MIN_WORK_SECONDS} max={MAX_WORK_SECONDS}
+                  value={ex.work_seconds || ""} onChange={(e) => setField(i, { work_seconds: Number(e.target.value) })} />
+              </label>
+            ) : (
+              <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
+                Repeticiones
+                <input className={`${input} w-24`} style={target}
+                  value={ex.reps} onChange={(e) => setField(i, { reps: e.target.value })} />
+              </label>
+            )}
             <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
               Descanso (seg)
-              <input className={`${input} w-28`} style={border} type="number"
+              <input className={`${input} w-28`} style={target} type="number"
                 value={ex.rest_seconds} onChange={(e) => setField(i, { rest_seconds: Number(e.target.value) })} />
             </label>
           </div>
