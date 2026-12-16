@@ -122,6 +122,16 @@ describe("getRedirectPath", () => {
     })).toBeNull();
   });
 
+  it.each([true, false])("does NOT redirect on /auth/reset-password/update (session: %s)", (hasSession) => {
+    expect(getRedirectPath({
+      pathname: "/auth/reset-password/update",
+      hasSession,
+      role: hasSession ? "client" : null,
+      onboardingCompleted: hasSession,
+      hasActiveSubscription: hasSession,
+    })).toBeNull();
+  });
+
   it("allows access to checkout routes without session", () => {
     expect(getRedirectPath({
       pathname: "/checkout/cuarenta-mas-principiante-poco",

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { loadPage } from "@/lib/load-page";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,11 +31,9 @@ export function LoginForm() {
       return;
     }
 
-    const next = searchParams.get("next");
-    const redirectTo = next && next.startsWith("/") ? next : "/portal/today";
     // Carga completa: el router puede guardar redirects de quien usó antes este
     // navegador, y mandaría a esta persona a la página de la otra.
-    loadPage(redirectTo);
+    loadPage(safeNextPath(searchParams.get("next")) ?? "/portal/today");
   }
 
   return (

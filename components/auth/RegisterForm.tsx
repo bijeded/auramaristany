@@ -5,12 +5,15 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { validatePhone } from "@/lib/auth/phone";
+import { safeNextPath } from "@/lib/auth/next-path";
+import { newPasswordError } from "@/lib/auth/password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export function RegisterForm() {
-  const searchParams = useSearchParams();
+  const next = safeNextPath(useSearchParams().get("next"));
+  const nextQuery = next ? `?next=${encodeURIComponent(next)}` : "";
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -31,12 +34,9 @@ export function RegisterForm() {
       return;
     }
 
-    if (password !== confirmPassword) {
-      setError("Las contraseñas no coinciden.");
-      return;
-    }
-    if (password.length < 8) {
-      setError("La contraseña debe tener al menos 8 caracteres.");
+    const passwordError = newPasswordError(password, confirmPassword);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
 
@@ -47,11 +47,7 @@ export function RegisterForm() {
       password,
       options: {
         data: { full_name: fullName, phone: phoneCheck.normalized },
-        emailRedirectTo: (() => {
-          const next = searchParams.get("next");
-          const base = `${window.location.origin}/auth/callback`;
-          return next && next.startsWith("/") ? `${base}?next=${encodeURIComponent(next)}` : base;
-        })(),
+        emailRedirectTo: `${window.location.origin}/auth/callback${nextQuery}`,
       },
     });
 
@@ -83,7 +79,7 @@ export function RegisterForm() {
           Te enviamos un enlace de confirmación a <strong>{email}</strong>. Haz clic en él para
           activar tu cuenta.
         </p>
-        <Link href={searchParams.get("next") ? `/auth/login?next=${encodeURIComponent(searchParams.get("next")!)}` : "/auth/login"}>
+        <Link href={`/auth/login${nextQuery}`}>
           <Button variant="outline" className="w-full">
             Volver al inicio de sesión
           </Button>
