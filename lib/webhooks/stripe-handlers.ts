@@ -238,6 +238,31 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
   };
   const sub = rawSub as SubWithVariant;
 
+  // ¿YA ESTÁ REGISTRADA? Una repetida se cuenta abajo como un mes nuevo, y en
+  // el mes 5 de 6 eso programaba en Stripe el fin del plazo: la cliente perdía
+  // el mes 6 y quedaba registrada como baja. Cualquier repetida, no sólo la del
+  // mes 5. Aquí sólo se LEE; quien decide si una factura cuenta sigue siendo
+  // `record_invoice_and_advance`.
+  //
+  // Va DESPUÉS de leer la suscripción, y el orden importa: con dos copias a la
+  // vez, preguntar primero deja un hueco en el que la otra copia registra y
+  // avanza; ésta no habría visto la factura y leería el mes ya avanzado. En
+  // este orden, si se leyó el mes avanzado, la factura ya se ve: se escriben en
+  // la misma transacción.
+  const { data: recorded, error: lookupError } = await supabase
+    .from("invoices")
+    .select("id")
+    .eq("stripe_invoice_id", invoice.id)
+    .maybeSingle();
+
+  if (lookupError) {
+    // Sin saberlo no se sigue: darla por nueva podría terminar un plan antes de
+    // tiempo, y darla por registrada perdería un mes pagado. Stripe reintenta.
+    console.error("[webhook] invoice.paid: no se pudo comprobar la factura", invoice.id, lookupError);
+    throw new Error(`invoice lookup failed: ${lookupError.message}`);
+  }
+  if (recorded) return;
+
   const program = sub.program_variants?.programs;
   const { newMonthsElapsed, shouldComplete } = computeMonthsUpdate(
     sub.months_elapsed,
@@ -251,15 +276,16 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
   // el 6: cobrar por un servicio que no se presta.
   //
   // `cancel_at_period_end` y no una cancelación inmediata: el mes 6 ya está
-  // pagado y se juega entero. Y va ANTES de la guarda de idempotencia a
-  // propósito —es idempotente en Stripe, ponerla dos veces es un no-op—,
+  // pagado y se juega entero. Y va ANTES de registrar la factura a propósito
+  // (regla 16) —es idempotente en Stripe, ponerla dos veces es un no-op—,
   // porque puesta después un fallo aquí sería definitivo: el reintento
   // encontraría la factura ya registrada, volvería sin hacer nada, y la
-  // cancelación no se programaría nunca.
-  // Ya programada: no se vuelve a llamar. Un reenvío manual de la última
-  // factura después de que el periodo acabara pegaría contra una suscripción ya
-  // cancelada, Stripe devolvería 400, el handler relanzaría y ese evento no
-  // podría volver a responder 200 nunca.
+  // cancelación no se programaría nunca. Por lo mismo es seguro salir arriba
+  // con una factura registrada: si le tocaba programar el fin, ya lo hizo.
+  // Ya programada: no se vuelve a llamar. Otra factura después de que el
+  // periodo acabara pegaría contra una suscripción ya cancelada, Stripe
+  // devolvería 400, el handler relanzaría y ese evento no podría volver a
+  // responder 200 nunca.
   const alreadyScheduled = !!(sub as SubWithVariant & { completed_at?: string | null }).completed_at;
   if (shouldComplete && !alreadyScheduled) {
     try {
@@ -271,9 +297,7 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
   }
 
   // El avance se CALCULA aquí, con la lógica probada de `ladder.ts`, y se
-  // APLICA abajo en la misma transacción que registra la factura. Se calcula
-  // también en una redelivery (unas lecturas de más) porque es la función la
-  // que sabe si la factura ya estaba.
+  // APLICA abajo en la misma transacción que registra la factura.
   const position = await nextContentPosition(supabase, sub, {
     billing_model: program?.billing_model ?? "rolling_monthly",
     duration_months: program?.duration_months ?? null,
@@ -285,7 +309,8 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
   // reintento de Stripe se paraba en la guarda — el mes cobrado sin avanzar,
   // para siempre. Ahora, si el avance no se aplica, la factura tampoco queda.
   //
-  // - `false`: la factura ya estaba registrada. Redelivery; nada que contar.
+  // - `false`: otra copia la registró desde que se preguntó arriba. Nada que
+  //   contar.
   // - error: no se escribió NADA (ni la factura). Se relanza, la ruta responde
   //   500 y Stripe reintenta desde el estado actual. Incluye la guarda
   //   optimista: dos `invoice.paid` DISTINTAS de la misma suscripción en

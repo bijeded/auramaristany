@@ -1,7 +1,12 @@
 /**
- * Backfill de invoices pagados faltantes desde Stripe.
+ * Backfill del PRIMER invoice pagado de cada suscripción, si falta.
  * Uso:  npx tsx --env-file=.env.local scripts/backfill-first-invoices.ts [--dry-run]
  * Idempotente: sólo inserta invoices cuyo stripe_invoice_id no exista aún.
+ *
+ * Las renovaciones NO se registran aquí: sólo las registra el webhook, que
+ * además avanza el mes y programa el fin de un plazo fijo. Una renovación
+ * insertada a mano parecería ya procesada: su reintento no haría nada, y si era
+ * la última, la cliente pagaría un mes de más.
  *
  * Nota: los módulos lib/stripe.ts y lib/supabase/service.ts contienen
  * `import "server-only"` que lanza un error en contextos Node puros.
@@ -45,6 +50,7 @@ async function main() {
     if (!sub.stripe_subscription_id) continue;
     const invoices = await stripe.invoices.list({ subscription: sub.stripe_subscription_id, limit: 100 });
     for (const inv of invoices.data) {
+      if (inv.billing_reason !== "subscription_create") continue;
       if (inv.status !== "paid" || !inv.id || known.has(inv.id)) continue;
       const payload = {
         subscription_id: sub.id,

@@ -77,7 +77,24 @@ const ladderRow = vi.fn((): { data: unknown; error: unknown } => ({
   error: null,
 }));
 
+// ¿Está ya registrada la factura? Lo pregunta la renovación antes de hablar con
+// Stripe. Por defecto, no: es una factura nueva.
+const invoiceLookup = vi.fn((_col: string, _val: string): { data: unknown; error: unknown } => ({
+  data: null,
+  error: null,
+}));
+
 const fromMock = vi.fn((table: string) => {
+  if (table === "invoices") {
+    return {
+      insert: insertMock,
+      upsert: upsertMock,
+      update: updateMock,
+      select: () => ({
+        eq: (col: string, val: string) => ({ maybeSingle: async () => invoiceLookup(col, val) }),
+      }),
+    };
+  }
   if (table === "variant_series_map") {
     return {
       insert: insertMock,
@@ -407,6 +424,7 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(subRow() as any);
     rpcResult.mockReturnValue({ data: true, error: null });
+    invoiceLookup.mockReturnValue({ data: null, error: null });
     curriculumRows.mockReturnValue({
       data: [
         { program_variant_id: "variant-1", series_id: "s1", ordinal: 1 },
@@ -469,9 +487,21 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
     expect(args.p_content_loops).toBe(0);
   });
 
-  it("una redelivery (la función devuelve false) no escribe nada más", async () => {
-    // Stripe reentrega invoice.paid en reintentos y replays. La función ve la
-    // factura ya registrada y no toca la suscripción: una redelivery que
+  it("una factura ya registrada no hace nada más", async () => {
+    invoiceLookup.mockReturnValue({ data: { id: "inv-1" }, error: null });
+
+    await expect(handleInvoicePaid(renewalInvoice())).resolves.toBeUndefined();
+
+    expect(invoiceLookup).toHaveBeenCalledWith("stripe_invoice_id", "in_renewal_1");
+    expect(stripeUpdateMock).not.toHaveBeenCalled();
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(upsertMock).not.toHaveBeenCalled();
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("una redelivery simultánea (la función devuelve false) no escribe nada más", async () => {
+    // Dos copias a la vez: ninguna encuentra la factura al preguntar, y la
+    // función de la BD es quien decide cuál cuenta. Una redelivery que
     // avanzara le SALTARÍA un mes de entrenamiento sin dejar rastro.
     rpcResult.mockReturnValue({ data: false, error: null });
 
@@ -774,6 +804,7 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
       select: () => ({ maybeSingle: deletedRowMaybeSingle }),
     }));
     rpcResult.mockReturnValue({ data: true, error: null });
+    invoiceLookup.mockReturnValue({ data: null, error: null });
     curriculumRows.mockReturnValue({
       data: [1, 2, 3, 4, 5, 6].map((n) => ({
         program_variant_id: "variant-1",
@@ -891,6 +922,66 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
     // vuelve a entrar por el camino completo.
     expect(rpcMock).not.toHaveBeenCalled();
     expect(upsertMock).not.toHaveBeenCalled();
+  });
+
+  // En el mes 5 de 6, CUALQUIER factura repetida se contaba como la sexta: se
+  // programaba el fin en Stripe y, acto seguido, la base la reconocía como
+  // repetida y no guardaba nada. La cliente perdía el mes 6 y, sin
+  // `completed_at`, el borrado la registraba como baja.
+  it("una factura ya registrada en el mes 5 de 6 no programa el fin", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
+    invoiceLookup.mockReturnValue({ data: { id: "inv-5" }, error: null });
+    rpcResult.mockReturnValue({ data: false, error: null });
+
+    await expect(handleInvoicePaid(renewalInvoice())).resolves.toBeUndefined();
+
+    expect(stripeUpdateMock).not.toHaveBeenCalled();
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  // Con la factura primero, entre las dos lecturas cabe el registro de la otra
+  // copia: no la encontraría, leería el mes 5 ya avanzado y programaría el fin.
+  it("lee la suscripción antes de preguntar por la factura", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
+
+    await handleInvoicePaid(renewalInvoice());
+
+    expect(invoiceLookup).toHaveBeenCalledTimes(1);
+    expect(selectEqSingleMock.mock.invocationCallOrder[0]).toBeLessThan(
+      invoiceLookup.mock.invocationCallOrder[0]
+    );
+    expect(invoiceLookup.mock.invocationCallOrder[0]).toBeLessThan(
+      stripeUpdateMock.mock.invocationCallOrder[0]
+    );
+  });
+
+  // La consulta de arriba no cubre esto: la factura es nueva. Programar otra vez
+  // el fin de una suscripción que Stripe ya borró daría 400 en cada reintento.
+  it("otra factura nueva con el fin ya programado no vuelve a llamar a Stripe", async () => {
+    const ending = fixedTermSub(6);
+    selectEqSingleMock.mockReturnValue({
+      ...ending,
+      data: { ...ending.data, completed_at: "2026-07-01T00:00:00Z" },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
+
+    await handleInvoicePaid(renewalInvoice());
+
+    expect(stripeUpdateMock).not.toHaveBeenCalled();
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("si no se puede comprobar la factura, falla sin tocar nada para que Stripe reintente", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
+    invoiceLookup.mockReturnValue({ data: null, error: { message: "timeout" } });
+
+    await expect(handleInvoicePaid(renewalInvoice())).rejects.toThrow();
+
+    expect(stripeUpdateMock).not.toHaveBeenCalled();
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 });
 
