@@ -79,13 +79,13 @@ export function WeekView({ rows, dateLabel }: { rows: WeekCalendarRow[] | null; 
           className="font-head font-semibold mb-1"
           style={{ fontSize: 22, color: "var(--gris-texto)" }}
         >
-          Mi semana
+          Actividad Física de la Semana
         </h1>
         <p
           className="font-body mb-5"
           style={{ fontSize: 13, color: "var(--gris-suave)" }}
         >
-          Lo que viene en tus próximos días
+          Recuerda revisar los otros pilares del mes para llevar a cabo el programa completo.
         </p>
 
         {!rows || rows.length === 0 ? (
