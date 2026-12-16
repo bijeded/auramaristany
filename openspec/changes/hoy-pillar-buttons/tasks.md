@@ -37,9 +37,9 @@ Built-in browser at about 375px and at desktop width, local server against the r
 - [x] 5.1 Gabriela Torres (Principiante Poco Tiempo / Esencial Principiante). Verify: banner and two buttons; the activity and the pillar open with all their content; the back link returns to "Hoy"; five tabs, with "Hoy" current on all three pages.
 - [x] 5.2 Regina Ávalos (Esencial Intermedio; same Monday, Wednesday and Friday content as Valentina Castro), on a Wednesday and on a Thursday. Verify: one button on Wednesday; banner and "Sin actividades" on Thursday; opening the activity address on Thursday lands on "Hoy".
 - [x] 5.3 As Gabriela, on a day without a log: mark an exercise, enter reps and a note, return to "Hoy" within a second, and reopen the activity right away. Verify: everything is there, with one log for that day. Repeat with the browser's back button.
-- [ ] 5.4 Patricia Reyes (Strong & Fit), on a Wednesday and on a Thursday. Verify: the workout shows directly on "Hoy" on Wednesday and "Sin actividades" on Thursday; the activity address lands on "Hoy".
-- [ ] 5.5 As Gabriela and as Patricia, tap today's row in "Semana". Verify: it opens the activity page and "Hoy" respectively. Open `/portal/pilares`. Verify: it lands on "Hoy".
-- [ ] 5.6 As Natalia Gutiérrez (completed), open the activity and pillar addresses. Verify: both land on the graduated view.
+- [x] 5.4 Patricia Reyes (Strong & Fit), on a Wednesday and on a Thursday. Verify: the workout shows directly on "Hoy" on Wednesday and "Sin actividades" on Thursday; the activity address lands on "Hoy".
+- [x] 5.5 As Gabriela and as Patricia, tap today's row in "Semana". Verify: it opens the activity page and "Hoy" respectively. Open `/portal/pilares`. Verify: it lands on "Hoy".
+- [x] 5.6 As Natalia Gutiérrez (completed), open the activity and pillar addresses. Verify: both land on the graduated view.
 - [x] 5.7 Check a very long pillar title and five buttons with fixture data in a component rendered locally, without changing the demo's content. Verify: titles wrap, nothing overflows, and text contrast is at least 4.5:1.
 - [ ] 5.8 Delete the logs created in 5.3 by id. Verify: the client's log count matches the count before.
 
