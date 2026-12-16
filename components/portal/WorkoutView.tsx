@@ -7,7 +7,7 @@ import { YoutubeBlock } from "./blocks/YoutubeBlock";
 import { PdfBlock } from "./blocks/PdfBlock";
 import { ImageBlock } from "./blocks/ImageBlock";
 import { ExerciseListBlock } from "./blocks/ExerciseListBlock";
-import { CardioZone2Block } from "./blocks/CardioZone2Block";
+import { CardioZoneBlock } from "./blocks/CardioZoneBlock";
 import { AgendarBlock, type AgendarBookingState } from "./blocks/AgendarBlock";
 import { BackToToday } from "./BackToToday";
 import { PortalHeader } from "./PortalHeader";
@@ -198,7 +198,9 @@ function BlockRenderer({
         />
       );
     case "cardio_zone2":
-      return <CardioZone2Block />;
+      return <CardioZoneBlock zone={2} />;
+    case "cardio_zone3":
+      return <CardioZoneBlock zone={3} />;
     case "agendar":
       return <AgendarBlock booking={booking} />;
     default:

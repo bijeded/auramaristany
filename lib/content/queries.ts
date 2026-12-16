@@ -5,6 +5,7 @@ import {
   getCurrentDayKey,
   getUpcomingDayKeys,
 } from "./access";
+import type { BlockType } from "./block-types";
 import { ACCESS_STATES } from "./subscription-access";
 import { serverToday } from "./server-today";
 import type { DayKey, UpcomingDayKey } from "./access";
@@ -32,7 +33,7 @@ export interface Exercise {
 
 export interface DayBlock {
   id: string;
-  block_type: "text" | "youtube" | "pdf" | "image" | "exercise_list" | "cardio_zone2" | "agendar";
+  block_type: BlockType;
   sort_order: number;
   content: Record<string, unknown>;
 }

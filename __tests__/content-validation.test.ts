@@ -49,6 +49,10 @@ describe("validateBlock", () => {
   it("acepta el bloque agendar (sin contenido a configurar)", () => {
     expect(validateBlock({ block_type: "agendar", content: {} }).ok).toBe(true);
   });
+  it("acepta las calculadoras de cardio de las dos zonas", () => {
+    expect(validateBlock({ block_type: "cardio_zone2", content: {} }).ok).toBe(true);
+    expect(validateBlock({ block_type: "cardio_zone3", content: {} }).ok).toBe(true);
+  });
   it("rechaza html de texto >50000", () => {
     expect(validateBlock({ block_type: "text", content: { html: "x".repeat(50001) } }).ok).toBe(false);
   });

@@ -3,7 +3,7 @@ import { TextBlock } from "./TextBlock";
 import { YoutubeBlock } from "./YoutubeBlock";
 import { PdfBlock } from "./PdfBlock";
 import { ImageBlock } from "./ImageBlock";
-import { CardioZone2Block } from "./CardioZone2Block";
+import { CardioZoneBlock } from "./CardioZoneBlock";
 import { AgendarBlock } from "./AgendarBlock";
 import { ExerciseListReadOnly, type ReadOnlyExercise } from "./ExerciseListReadOnly";
 import { ExerciseListLogged } from "./ExerciseListLogged";
@@ -34,7 +34,9 @@ export function BlockView({
     case "image":
       return <ImageBlock content={block.content as { storage_path: string; alt: string }} />;
     case "cardio_zone2":
-      return <CardioZone2Block />;
+      return <CardioZoneBlock zone={2} />;
+    case "cardio_zone3":
+      return <CardioZoneBlock zone={3} />;
     case "agendar":
       // Solo lectura fuera del entrenamiento del día (historial/pilares): nota inerte.
       return <AgendarBlock />;
