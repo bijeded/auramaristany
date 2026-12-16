@@ -48,9 +48,11 @@ function SortableBlock({ block, children, onRemove }: {
   );
 }
 
-export function BlockListEditor({ blocks, setBlocks }: {
+export function BlockListEditor({ blocks, setBlocks, types = BLOCK_TYPES }: {
   blocks: EditorBlock[];
   setBlocks: (b: EditorBlock[]) => void;
+  /** Los bloques que se pueden agregar aquí. */
+  types?: readonly BlockType[];
 }) {
   const addBlock = (t: BlockType) => {
     setBlocks([...blocks, { key: crypto.randomUUID(), block_type: t, content: {} }]);
@@ -99,7 +101,7 @@ export function BlockListEditor({ blocks, setBlocks }: {
           Agregar bloque
         </div>
         <div className="flex gap-2 flex-wrap">
-          {BLOCK_TYPES.map((t) => {
+          {types.map((t) => {
             const Ico = BLOCK_ICONS[t];
             return (
               <button key={t} type="button" onClick={() => addBlock(t)}
