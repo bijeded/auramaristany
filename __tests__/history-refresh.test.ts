@@ -75,6 +75,20 @@ describe("refreshHistory", () => {
     ]);
   });
 
+  it("no toma como repeticiones lo que un ejercicio por tiempo guardaba en reps", async () => {
+    tables.program_day_blocks = days.map((d) => ({
+      day_id: d.id, sort_order: 0,
+      content: { exercises: [{ id: `e-${d.id}`, sets: 1, reps: "45", work_seconds: 45, metrics: ["reps_done"] }] },
+    }));
+
+    await refreshHistory(fake, today);
+
+    const rows = writes()[0].steps[0][1][0] as { exercises_done: Record<string, { series: { reps_done: number }[] }> }[];
+    const reps = rows.flatMap((r) => Object.values(r.exercises_done).flatMap((e) => e.series.map((s) => s.reps_done)));
+    expect(reps.length).toBeGreaterThan(0);
+    expect(Math.max(...reps)).toBeLessThan(45);
+  });
+
   it.each([
     ["el Mes 1 no tiene días", { program_days: [] }, /Mes 1/],
     ["el Mes 1 no está publicado", { variant_series_map: null }, /Mes 1/],

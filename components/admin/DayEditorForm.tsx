@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { saveDay, saveBlocks } from "@/lib/admin/dayActions";
+import { blocksError, SAVE_FAILED } from "@/lib/admin/content-validation";
 import type { DayWithBlocks } from "@/lib/admin/queries";
 import { BlockListEditor, type EditorBlock, type BlockType } from "./BlockListEditor";
 
@@ -19,19 +20,30 @@ export function DayEditorForm({ day, seriesId, programId, weekNumber, dayOfWeek 
   const [blocks, setBlocks] = useState<EditorBlock[]>(
     (day?.blocks ?? []).map((b) => ({ key: b.id, block_type: b.block_type as BlockType, content: b.content })));
   const [saving, setSaving] = useState(false);
+  // Un día nuevo recuerda su id: si sus bloques fallan, reintentar lo actualiza.
+  const savedId = useRef(day?.id);
 
   async function handleSave() {
+    const content = blocks.map((b) => ({ block_type: b.block_type, content: b.content }));
+    const invalid = blocksError(content);
+    if (invalid) { alert(invalid); return; }
     setSaving(true);
+    const error = await save(content).catch(() => SAVE_FAILED);
+    setSaving(false);
+    if (error) { alert(error); return; }
+    router.push(`/admin/content/${programId}`);
+    router.refresh();
+  }
+
+  async function save(content: Parameters<typeof saveBlocks>[1]): Promise<string | undefined> {
     const { dayId, error } = await saveDay({
-      id: day?.id, seriesId, weekNumber, dayOfWeek, title,
+      id: savedId.current, seriesId, weekNumber, dayOfWeek, title,
       workoutFocus: workoutFocus.trim() === "" ? null : workoutFocus,
       dayType: "workout", durationMinutes: duration === "" ? null : Number(duration), published,
     });
-    if (error) { setSaving(false); alert("Error: " + error); return; }
-    await saveBlocks(dayId, blocks.map((b) => ({ block_type: b.block_type, content: b.content })));
-    setSaving(false);
-    router.push(`/admin/content/${programId}`);
-    router.refresh();
+    if (error) return error;
+    savedId.current = dayId;
+    return (await saveBlocks(dayId, content)).error;
   }
 
   const field = "w-full rounded-lg border px-3 py-2 font-body text-sm";

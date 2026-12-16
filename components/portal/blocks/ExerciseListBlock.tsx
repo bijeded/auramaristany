@@ -5,13 +5,14 @@ import { useState } from "react";
 import type { ExerciseFormState, ExerciseSeriesEntry, WeightUnit } from "@/hooks/useProgressForm";
 import { WeightUnitToggle } from "@/components/portal/WeightUnitToggle";
 import { formatRestLabel } from "@/lib/content/rest-label";
-import { formatSetsReps } from "@/lib/content/sets-reps-label";
+import { describeTarget, logTarget, repsPlaceholder } from "@/lib/content/sets-reps-label";
 
 export interface Exercise {
   id: string;
   name: string;
   sets: number;
   reps: string;
+  work_seconds?: number;
   rest_seconds: number;
   notes?: string;
   video_url?: string;
@@ -131,7 +132,7 @@ function MetricInputs({
             textTransform: "uppercase",
           }}
         >
-          Mi registro · {exercise.sets} series de {exercise.reps} reps
+          Mi registro · {logTarget(exercise)}
         </p>
         {showWeight && <WeightUnitToggle unit={unit} onChange={onSetUnit} />}
       </div>
@@ -163,7 +164,7 @@ function MetricInputs({
               inputMode="numeric"
               value={sv.reps_done}
               onChange={(e) => onUpdateSeries(i, "reps_done", e.target.value)}
-              placeholder={exercise.reps}
+              placeholder={repsPlaceholder(exercise)}
               className="w-full font-body text-center rounded-lg"
               style={{
                 padding: "8px 4px",
@@ -231,6 +232,7 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
             series: Array.from({ length: ex.sets }, () => ({ reps_done: "", weight_kg: "" })),
           };
           const done = state.completed;
+          const target = describeTarget(ex);
 
           return (
             <div
@@ -286,8 +288,21 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
                     minWidth: 0,
                   }}
                 >
-                  {formatSetsReps(ex.sets, ex.reps)}
+                  {target.volume}
                 </span>
+                {target.activity && (
+                  <span
+                    className="font-body rounded-full px-3 py-1"
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: "var(--lavanda-tint)",
+                      color: "var(--lavanda-dark)",
+                    }}
+                  >
+                    Actividad {target.activity}
+                  </span>
+                )}
                 <span
                   className="font-body rounded-full px-3 py-1"
                   style={{

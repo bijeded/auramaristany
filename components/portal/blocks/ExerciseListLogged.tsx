@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import type { ReadOnlyExercise } from "./ExerciseListReadOnly";
 import type { ExercisesDone } from "@/lib/content/history-helpers";
 import { formatRestLabel } from "@/lib/content/rest-label";
-import { formatSetsReps } from "@/lib/content/sets-reps-label";
+import { describeTarget } from "@/lib/content/sets-reps-label";
 
 const METRIC_LABELS: Record<string, { label: string; unit: string }> = {
   reps_done: { label: "Reps", unit: "" },
@@ -30,6 +30,7 @@ export function ExerciseListLogged({
     <div className="mb-6 flex flex-col gap-3">
       {exercises.map((ex) => {
         const entry = done[ex.id];
+        const target = describeTarget(ex);
         const series = entry?.series ?? [];
         const metrics = ex.metrics ?? ["reps_done", "weight_kg"];
         return (
@@ -60,8 +61,9 @@ export function ExerciseListLogged({
               className="font-body mt-1"
               style={{ fontSize: 13, color: "var(--gris-texto)", overflowWrap: "break-word" }}
             >
-              Meta: {formatSetsReps(ex.sets, ex.reps)}
-              {ex.rest_seconds != null && <> · Descanso: {formatRestLabel(ex.rest_seconds)}</>}
+              Meta: {target.volume}
+              {target.activity && <> · Actividad {target.activity}</>}
+              {ex.rest_seconds != null && <> · Descanso {formatRestLabel(ex.rest_seconds)}</>}
             </p>
 
             <div className="mt-3 flex flex-col gap-1.5">

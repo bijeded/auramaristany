@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import type { SaveBlockInput } from "./dayActions";
 import { requireAdmin } from "./auth";
-import { validateBlock, validatePillarInput } from "./content-validation";
+import { blocksError, validatePillarInput } from "./content-validation";
 import { sanitizeRichText } from "./sanitize-html";
 import { logAndGeneric } from "./errors";
 import type { Json } from "@/lib/supabase/types";
@@ -30,10 +30,8 @@ export async function savePillarBlocks(pillarId: string, blocks: SaveBlockInput[
   const auth = await requireAdmin();
   if (!auth.ok) return { error: auth.error };
   const supabase = auth.supabase;
-  for (const b of blocks) {
-    const v = validateBlock(b);
-    if (!v.ok) return { error: v.error };
-  }
+  const invalid = blocksError(blocks);
+  if (invalid) return { error: invalid };
   const rows = blocks.map((b, i) => ({
     block_type: b.block_type,
     sort_order: i,
