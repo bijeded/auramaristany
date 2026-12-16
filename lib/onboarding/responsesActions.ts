@@ -27,11 +27,16 @@ export async function submitOnboarding(
   if (!check.ok) return check;
 
   // profileId SIEMPRE = user.id (se ignora cualquier valor del cliente).
-  const { error: upsertError } = await supabase.from("onboarding_responses").upsert({
-    profile_id: user.id,
-    responses: responses as import("@/lib/supabase/types").Json,
-    completed_at: new Date().toISOString(),
-  });
+  // `onConflict`: sin él, el upsert resuelve por `id` y un segundo guardado falla
+  // (23505). Si el `update` del perfil de abajo falla, reintentar debe funcionar.
+  const { error: upsertError } = await supabase.from("onboarding_responses").upsert(
+    {
+      profile_id: user.id,
+      responses: responses as import("@/lib/supabase/types").Json,
+      completed_at: new Date().toISOString(),
+    },
+    { onConflict: "profile_id" }
+  );
   if (upsertError) {
     console.error("[submitOnboarding.upsert]", upsertError);
     return { ok: false, error: GENERIC_ERROR };
