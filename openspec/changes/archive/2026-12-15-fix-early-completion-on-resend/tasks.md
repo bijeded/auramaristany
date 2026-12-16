@@ -19,7 +19,7 @@
 
 ## 3. PR handoff
 
-- [ ] 3.1 Open the PR `fix(webhooks): keep repeated invoices from ending a plan early` from `task/fix-early-completion-on-resend`. The body gives the evidence from 2.2 and 2.3, the review results and the silent-defect flag (**yes: cancellation state**). Squash-merge on green CI and verify that Production deployed it.
+- [x] 3.1 Open the PR `fix(webhooks): keep repeated invoices from ending a plan early` from `task/fix-early-completion-on-resend`. The body gives the evidence from 2.2 and 2.3, the review results and the silent-defect flag (**yes: cancellation state**). Squash-merge on green CI and verify that Production deployed it.
 
 ## Workflow follow-up
 
