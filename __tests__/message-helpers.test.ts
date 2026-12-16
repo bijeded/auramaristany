@@ -12,9 +12,9 @@ import {
 
 const rows: ActiveSubRow[] = [
   { profile_id: "p1", full_name: "Ana", email: "ana@x.com", phone: "+52 1 55 1234 5678",
-    program_variant_id: "v1", variant_name: "CuarentaMás Principiante Poco Tiempo", program_id: "g1", program_name: "CuarentaMás" },
+    program_variant_id: "v1", variant_name: "CuarentaMás Esencial Principiante", program_id: "g1", program_name: "CuarentaMás" },
   { profile_id: "p2", full_name: "Bea", email: "bea@x.com", phone: null,
-    program_variant_id: "v1", variant_name: "CuarentaMás Principiante Poco Tiempo", program_id: "g1", program_name: "CuarentaMás" },
+    program_variant_id: "v1", variant_name: "CuarentaMás Esencial Principiante", program_id: "g1", program_name: "CuarentaMás" },
   { profile_id: "p2", full_name: "Bea", email: "bea@x.com", phone: null,
     program_variant_id: "v2", variant_name: "Strong & Fit Intermedio", program_id: "g3", program_name: "Strong & Fit" },
 ];
@@ -23,7 +23,7 @@ describe("buildRecipientGroups", () => {
   it("agrupa por variante y cuenta clientes distintos", () => {
     const groups = buildRecipientGroups(rows);
     expect(groups).toEqual([
-      { variantId: "v1", label: "CuarentaMás Principiante Poco Tiempo", programName: "CuarentaMás", count: 2 },
+      { variantId: "v1", label: "CuarentaMás Esencial Principiante", programName: "CuarentaMás", count: 2 },
       { variantId: "v2", label: "Strong & Fit Intermedio", programName: "Strong & Fit", count: 1 },
     ]);
   });

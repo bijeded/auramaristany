@@ -219,7 +219,7 @@ describe("createSeries", () => {
         program_variant_id: V1,
         series_id: "otra-serie",
         ordinal: 2,
-        program_variants: { name: "CuarentaMás Principiante Poco Tiempo" },
+        program_variants: { name: "CuarentaMás Esencial Principiante" },
       },
     ];
 
@@ -232,7 +232,7 @@ describe("createSeries", () => {
     // Nombra la variante concreta: "alguna de las variantes elegidas" no le
     // dice a Aura qué corregir.
     expect(result.error).toBe(
-      "CuarentaMás Principiante Poco Tiempo ya tiene un Mes 2."
+      "CuarentaMás Esencial Principiante ya tiene un Mes 2."
     );
     // Discriminador explícito: el modal lo pinta inline en el campo Mes #, sin
     // buscar texto dentro del mensaje.
