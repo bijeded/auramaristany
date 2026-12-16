@@ -58,5 +58,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Save failed" }, { status: 500 });
   }
 
-  return NextResponse.json({ id: result.id, isCurrentDay: logDate === today });
+  return NextResponse.json({
+    id: result.id,
+    isCurrentDay: logDate === today,
+    // Para que el formulario sepa si un registro que reciba ya incluye este guardado.
+    savedAt: result.updated_at,
+  });
 }

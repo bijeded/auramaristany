@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ChevronRight, Moon } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { PortalHeader } from "./PortalHeader";
+import { NO_ACTIVITIES_LABEL, TODAY_PATH } from "@/lib/content/today-screen";
 import type { WeekCalendarRow } from "@/lib/content/queries";
 
 // "YYYY-MM-DD" → "Lun 22 jul" (T12:00:00 evita el corrimiento de día en UTC)
@@ -15,7 +16,6 @@ function formatRowDate(isoDate: string): string {
 }
 
 function RowContent({ row }: { row: WeekCalendarRow }) {
-  const isRest = row.title === null;
   return (
     <>
       <div style={{ minWidth: 86 }}>
@@ -31,13 +31,12 @@ function RowContent({ row }: { row: WeekCalendarRow }) {
         </span>
       </div>
       <div className="flex-1 min-w-0">
-        {isRest ? (
+        {row.title === null ? (
           <span
-            className="font-body flex items-center gap-1.5"
+            className="font-body"
             style={{ fontSize: 14, color: "var(--gris-suave)" }}
           >
-            <Moon size={14} strokeWidth={1.8} />
-            Descanso
+            {NO_ACTIVITIES_LABEL}
           </span>
         ) : (
           <>
@@ -69,7 +68,16 @@ function RowContent({ row }: { row: WeekCalendarRow }) {
   );
 }
 
-export function WeekView({ rows, dateLabel }: { rows: WeekCalendarRow[] | null; dateLabel: string }) {
+export function WeekView({
+  rows,
+  activityHref,
+  dateLabel,
+}: {
+  rows: WeekCalendarRow[] | null;
+  /** Dónde está el entrenamiento del día: depende de si el programa tiene pilares. */
+  activityHref: string;
+  dateLabel: string;
+}) {
   return (
     <div style={{ background: "var(--blanco)" }}>
       <PortalHeader dateLabel={dateLabel} />
@@ -114,7 +122,7 @@ export function WeekView({ rows, dateLabel }: { rows: WeekCalendarRow[] | null; 
               return row.isToday ? (
                 <Link
                   key={row.date}
-                  href="/portal/today"
+                  href={row.title === null ? TODAY_PATH : activityHref}
                   className="flex items-center gap-3 px-4 py-3"
                   style={{ ...rowStyle, textDecoration: "none" }}
                 >

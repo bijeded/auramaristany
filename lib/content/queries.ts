@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import {
   getCurrentDayKey,
@@ -14,6 +15,7 @@ import {
   repeatMarker,
   type ContentProgress,
 } from "@/lib/portal/progress-display";
+import type { CalendarDay } from "@/lib/calendar-day";
 import type { Json } from "@/lib/supabase/types";
 
 export interface Exercise {
@@ -39,9 +41,27 @@ export interface ProgressLog {
   completed: boolean;
   exercises_done: Record<string, unknown> | null;
   general_notes: string | null;
+  updated_at: string;
 }
 
-export interface TodayContent {
+/** El mes de contenido de la cliente y en qué celda cae hoy, haya día o no. */
+export interface ContentMonth {
+  seriesId: string;
+  today: CalendarDay; // puede no ser la fecha real en desarrollo
+  currentDayKey: DayKey;
+  /** Cómo se le cuenta dónde va: "Avanzado · Mes 2" o "Mes 3 de 6". */
+  progress: ContentProgress;
+  /** "Repitiendo Mes N" mientras dé vueltas, `null` si no. */
+  repeatLabel: string | null;
+  programSlug: string;
+  subscriptionId: string;
+}
+
+export interface TodayContent
+  extends Pick<
+    ContentMonth,
+    "currentDayKey" | "progress" | "repeatLabel" | "programSlug" | "subscriptionId"
+  > {
   day: {
     id: string;
     week_number: number;
@@ -53,22 +73,10 @@ export interface TodayContent {
     duration_minutes: number | null;
   };
   blocks: DayBlock[];
-  currentDayKey: DayKey;
-  /** Cómo se le cuenta dónde va: "Avanzado · Mes 2" o "Mes 3 de 6". */
-  progress: ContentProgress;
-  /** "Repitiendo Mes N" mientras dé vueltas, `null` si no. */
-  repeatLabel: string | null;
-  programSlug: string;
-  subscriptionId: string;
   existingLog: ProgressLog | null;
   effectiveDate: string; // "YYYY-MM-DD" — may differ from real date in dev
 }
 
-/**
- * Fetches everything needed to render /portal/today for the given user.
- * Returns null when the user has no active subscription, the series is not
- * mapped to their variant, or today is a rest day (no program_day row).
- */
 // Raw types for complex Supabase selects (Relationships not defined in Database type)
 interface SubRow {
   id: string;
@@ -114,11 +122,19 @@ interface LogRow {
   completed: boolean;
   exercises_done: Record<string, unknown> | null;
   general_notes: string | null;
+  updated_at: string;
 }
 
-export async function getTodayContent(
+/**
+ * Resolves the client's content month. Null when they have no access-granting
+ * subscription or no published series at their position.
+ *
+ * `cache()`: "Hoy" lo pide para el banner y `getTodayContent` otra vez para el
+ * día; dentro de una misma petición es una sola lectura.
+ */
+export const getContentMonth = cache(async function getContentMonth(
   userId: string
-): Promise<TodayContent | null> {
+): Promise<ContentMonth | null> {
   const supabase = await createClient();
   const today = serverToday();
 
@@ -196,23 +212,46 @@ export async function getTodayContent(
     contentLoops: sub.content_loops,
   });
 
-  // 3. Fetch today's program_day
+  return {
+    seriesId,
+    today,
+    currentDayKey: dayKey,
+    progress,
+    repeatLabel: repeatMarker(sub.content_loops, position.ordinal),
+    programSlug,
+    subscriptionId: sub.id,
+  };
+});
+
+/**
+ * Fetches today's workout and its log. Null when there is no content month (see
+ * `getContentMonth`) or no published program_day for today.
+ */
+export async function getTodayContent(
+  userId: string
+): Promise<TodayContent | null> {
+  const month = await getContentMonth(userId);
+  if (!month) return null;
+  const { seriesId, today, currentDayKey, progress, repeatLabel, programSlug, subscriptionId } = month;
+  const supabase = await createClient();
+
+  // 1. Fetch today's program_day
   const { data: rawDay } = await supabase
     .from("program_days")
     .select(
       "id, week_number, day_of_week, workout_focus, title, description, day_type, duration_minutes"
     )
     .eq("series_id", seriesId)
-    .eq("week_number", dayKey.week_number)
-    .eq("day_of_week", dayKey.day_of_week)
+    .eq("week_number", currentDayKey.week_number)
+    .eq("day_of_week", currentDayKey.day_of_week)
     .eq("published", true)
     .single();
 
   // SDK types the simple select; cast to DayRow to align with the local interface.
   const day = rawDay as DayRow | null;
-  if (!day) return null; // rest day or content not yet published
+  if (!day) return null; // no day, or not yet published
 
-  // 4. Fetch blocks ordered by sort_order
+  // 2. Fetch blocks ordered by sort_order
   const { data: rawBlocks } = await supabase
     .from("program_day_blocks")
     .select("id, block_type, sort_order, content")
@@ -222,10 +261,10 @@ export async function getTodayContent(
   // SDK types the simple select; cast to BlockRow[] to align with the local interface.
   const blocks = rawBlocks as BlockRow[] | null;
 
-  // 5. Load any existing progress log for today
+  // 3. Load any existing progress log for today
   const { data: rawLog } = await supabase
     .from("progress_logs")
-    .select("id, completed, exercises_done, general_notes:notes")
+    .select("id, completed, exercises_done, general_notes:notes, updated_at")
     .eq("profile_id", userId)
     .eq("program_day_id", day.id)
     .eq("log_date", today)
@@ -237,11 +276,11 @@ export async function getTodayContent(
   return {
     day,
     blocks: (blocks ?? []) as DayBlock[],
-    currentDayKey: dayKey,
+    currentDayKey,
     progress,
-    repeatLabel: repeatMarker(sub.content_loops, position.ordinal),
+    repeatLabel,
     programSlug,
-    subscriptionId: sub.id,
+    subscriptionId,
     existingLog,
     effectiveDate: today,
   };
@@ -253,7 +292,7 @@ export interface WeekCalendarRow {
   date: string; // "YYYY-MM-DD"
   day_of_week: string;
   isToday: boolean;
-  /** null = día de descanso (sin program_day para esa clave) */
+  /** null = sin program_day visible para esa clave */
   title: string | null;
   day_type: string | null;
   workout_focus: string | null;
@@ -272,7 +311,7 @@ interface WeekDayRow {
  * recortado al periodo actual. Solo títulos/metadata — nunca bloques ni ids
  * (los días futuros no son navegables). A diferencia de getTodayContent,
  * NO filtra por `published` (decisión A12: el calendario muestra días sin
- * publicar; /portal/today conserva su filtro).
+ * publicar; el entrenamiento del día conserva su filtro).
  */
 export async function getWeekCalendar(
   userId: string
@@ -383,7 +422,7 @@ export async function upsertProgressLog(params: {
   exercisesDone: Record<string, unknown>;
   generalNotes: string;
   completed: boolean;
-}): Promise<{ id: string } | null> {
+}): Promise<{ id: string; updated_at: string } | null> {
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -400,7 +439,7 @@ export async function upsertProgressLog(params: {
       },
       { onConflict: "profile_id,program_day_id,log_date" }
     )
-    .select("id")
+    .select("id, updated_at")
     .single();
 
   if (error) return null;

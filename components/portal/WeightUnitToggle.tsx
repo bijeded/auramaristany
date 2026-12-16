@@ -2,7 +2,7 @@
 
 import type { WeightUnit } from "@/hooks/useProgressForm";
 
-// Selector kg/lb compartido por /portal/today y Desempeño (D29). Una sola copia:
+// Selector kg/lb compartido por el entrenamiento del día y Desempeño (D29). Una sola copia:
 // `className` es sólo para colocarlo en el layout, nunca para sus dimensiones.
 export function WeightUnitToggle({
   unit,

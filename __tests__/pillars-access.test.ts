@@ -38,10 +38,10 @@ function mockSub(slug: string, contentOrdinal = 1, ordinals: number[] = [1]) {
         } }) }) };
       }
       if (table === "program_series_pillars") {
-        return { select: () => ({ eq: (_c: string, seriesId: string) => ({ eq: () => ({ order: () =>
+        return { select: () => ({ eq: (_c: string, seriesId: string) => ({ eq: () =>
           Promise.resolve({ data: seriesId === SERIES_WITH_PILLARS
             ? [{ id: "p1", pillar_key: "alimentacion", title: "Alimentación" }]
-            : [] }) }) }) }) };
+            : [] }) }) }) };
       }
       // program_pillar_blocks
       return { select: () => ({ in: () => ({ order: () =>

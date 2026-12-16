@@ -1,17 +1,7 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getCurrentMonthPillars } from "@/lib/content/pillars";
-import { PillarsView } from "@/components/portal/PillarsView";
-import { weekdayLabel } from "@/lib/admin/date-helpers";
-import { mexicoDay } from "@/lib/calendar-day";
+import { TODAY_PATH } from "@/lib/content/today-screen";
 
-export default async function PilaresPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login");
-  const pillars = await getCurrentMonthPillars(user.id);
-  // D12 — el encabezado muestra la fecha real, igual en las siete páginas.
-  return <PillarsView pillars={pillars} dateLabel={weekdayLabel(mexicoDay(new Date()))} />;
+// Los pilares se abren desde Hoy. Esta dirección pudo quedar guardada.
+export default function PilaresPage() {
+  redirect(TODAY_PATH);
 }

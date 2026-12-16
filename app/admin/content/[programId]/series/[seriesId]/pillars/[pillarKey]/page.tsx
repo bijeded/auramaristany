@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getPillarWithBlocks, PILLARS } from "@/lib/admin/queries";
+import { getPillarWithBlocks } from "@/lib/admin/queries";
+import { PILLARS } from "@/lib/content/pillar-list";
 import { PillarEditorForm } from "@/components/admin/PillarEditorForm";
 import { requireAdminPage } from "@/lib/admin/auth";
 

@@ -2,18 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Clock, MessageCircle, Sun, User, Layers } from "lucide-react";
+import { CalendarDays, Clock, MessageCircle, Sun, User } from "lucide-react";
 import { graduatedNavItems } from "@/lib/middleware-utils";
+import { TODAY_PATH } from "@/lib/content/today-screen";
 
 const BASE_ITEMS = [
-  { href: "/portal/today", label: "Hoy", icon: Sun },
+  { href: TODAY_PATH, label: "Hoy", icon: Sun },
   { href: "/portal/semana", label: "Semana", icon: CalendarDays },
   { href: "/portal/history", label: "Historial", icon: Clock },
   { href: "/portal/messages", label: "Mensajes", icon: MessageCircle },
   { href: "/portal/settings", label: "Perfil", icon: User },
 ] as const;
-
-const PILARES_ITEM = { href: "/portal/pilares", label: "Pilares", icon: Layers } as const;
 
 // L2c — a una cliente graduada las pestañas de entrenamiento le desaparecen:
 // la ruta ya no es suya y dejarlas sería ofrecerle puertas que el middleware le
@@ -21,21 +20,15 @@ const PILARES_ITEM = { href: "/portal/pilares", label: "Pilares", icon: Layers }
 // lista de permitidos que aplica el propio middleware.
 
 export function PortalNav({
-  showPilares,
   unreadMessages = 0,
   graduated = false,
 }: {
-  showPilares: boolean;
   unreadMessages?: number;
   graduated?: boolean;
 }) {
   const pathname = usePathname();
 
-  const items = graduated
-    ? graduatedNavItems(BASE_ITEMS)
-    : showPilares
-      ? [BASE_ITEMS[0], BASE_ITEMS[1], PILARES_ITEM, ...BASE_ITEMS.slice(2)]
-      : [...BASE_ITEMS];
+  const items = graduated ? graduatedNavItems(BASE_ITEMS) : BASE_ITEMS;
 
   return (
     <nav
@@ -46,11 +39,14 @@ export function PortalNav({
       }}
     >
       {items.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href;
+        // La actividad y los pilares se abren desde Hoy y siguen siendo Hoy.
+        const active =
+          pathname === href || (href === TODAY_PATH && pathname.startsWith(`${TODAY_PATH}/`));
         return (
           <Link
             key={href}
             href={href}
+            aria-current={active ? "page" : undefined}
             className="flex flex-col items-center gap-1 py-3 px-1 min-w-0 flex-1"
             style={{
               color: active ? "var(--lavanda)" : "var(--gris-suave)",

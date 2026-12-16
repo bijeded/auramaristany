@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { PILLARS } from "@/lib/content/pillar-list";
 import {
   type ActiveSubRow,
   formatDestination,
@@ -223,13 +224,6 @@ export async function getDayWithBlocks(dayId: string): Promise<DayWithBlocks | n
   // SDK types the simple select; cast to BlockData[] (content: Json→Record difference).
   return { ...day, blocks: (rawBlocks as BlockData[]) ?? [] };
 }
-
-export const PILLARS = [
-  { key: "alimentacion", name: "Alimentación con intención" },
-  { key: "autoconocimiento", name: "Autoconocimiento" },
-  { key: "estres_sueno", name: "Manejo de estrés, descanso y sueño" },
-  { key: "respiraciones", name: "Respiraciones y suelo pélvico" },
-] as const;
 
 export interface PillarRow {
   pillar_key: string;

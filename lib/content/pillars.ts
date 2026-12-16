@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ACCESS_STATES } from "./subscription-access";
 import { seriesAtOrdinal, type CurriculumEntry } from "./curriculum";
 import { resolveContentPosition } from "./ladder";
+import { programHasPillars } from "./pillar-list";
 
 export interface PillarWithBlocks {
   id: string;
@@ -11,12 +12,10 @@ export interface PillarWithBlocks {
   blocks: { id: string; block_type: string; sort_order: number; content: Record<string, unknown> }[];
 }
 
-const ALLOWED = new Set(["cuarenta-mas", "cuarenta-mas-extra"]);
-
 /**
  * True when the user has a CuarentaMás/Extra subscription in an access-granting
- * state (ACCESS_STATES: active/trialing/past_due) — the only programs that
- * expose the monthly pillars section in the portal.
+ * state (ACCESS_STATES: active/trialing/past_due) — the only programs with
+ * monthly pillars, and therefore with the workout on its own page.
  */
 export async function hasPillarsAccess(userId: string): Promise<boolean> {
   const supabase = await createClient();
@@ -30,7 +29,7 @@ export async function hasPillarsAccess(userId: string): Promise<boolean> {
 
   // keep: subscriptions JOIN program_variants!inner JOIN programs!inner — nested join not inferred.
   const sub = rawSub as { program_variants: { programs: { slug: string } } } | null;
-  return !!sub && ALLOWED.has(sub.program_variants.programs.slug);
+  return !!sub && programHasPillars(sub.program_variants.programs.slug);
 }
 
 export async function getCurrentMonthPillars(userId: string): Promise<PillarWithBlocks[]> {
@@ -52,7 +51,7 @@ export async function getCurrentMonthPillars(userId: string): Promise<PillarWith
     program_variants: { program_id: string; programs: { slug: string } };
   } | null;
   if (!sub) return [];
-  if (!ALLOWED.has(sub.program_variants.programs.slug)) return [];
+  if (!programHasPillars(sub.program_variants.programs.slug)) return [];
 
   // Mismo puntero que /portal/today: los pilares son del mes que ENTRENA.
   const position = resolveContentPosition(sub);
@@ -75,8 +74,8 @@ export async function getCurrentMonthPillars(userId: string): Promise<PillarWith
     .from("program_series_pillars")
     .select("id, pillar_key, title")
     .eq("series_id", seriesId)
-    .eq("published", true)
-    .order("sort_order");
+    .eq("published", true);
+  // Sin orden: lo pone la lista compartida (`activePillars`).
   // SDK types the simple select; cast to local interface (no "blocks" field yet).
   const pillars = (rawPillars as { id: string; pillar_key: string; title: string }[]) ?? [];
   if (pillars.length === 0) return [];
