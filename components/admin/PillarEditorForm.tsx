@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
+import { PILLAR_BLOCK_TYPES } from "@/lib/content/block-types";
 import { BlockListEditor, type EditorBlock } from "./BlockListEditor";
 import { savePillar, savePillarBlocks } from "@/lib/admin/pillarActions";
 import { blocksError, SAVE_FAILED } from "@/lib/admin/content-validation";
@@ -61,7 +62,7 @@ export function PillarEditorForm({ seriesId, programId, pillarKey, pillarName, p
       <input className="w-full rounded-lg border px-3 py-2 font-body text-sm mb-6"
         style={{ borderColor: "var(--gris-linea)" }} placeholder="Título"
         value={title} onChange={(e) => setTitle(e.target.value)} />
-      <BlockListEditor blocks={blocks} setBlocks={setBlocks} />
+      <BlockListEditor blocks={blocks} setBlocks={setBlocks} types={PILLAR_BLOCK_TYPES} />
     </div>
   );
 }
