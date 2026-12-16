@@ -37,7 +37,7 @@ Part A is groups 1 and 2. Part B is groups 3 and 4, and can be dropped without a
 
 ## 7. PR handoff
 
-- [ ] 7.1 Open the PR `fix(webhooks): retry when the database fails` from `task/retry-webhook-on-db-failure`. The body gives the evidence from 6.2, the review results and the silent-defect flag (**yes: cancellation state**). Squash-merge on green CI and verify that Production deployed it.
+- [x] 7.1 Open the PR `fix(webhooks): retry when the database fails` from `task/retry-webhook-on-db-failure`. The body gives the evidence from 6.2, the review results and the silent-defect flag (**yes: cancellation state**). Squash-merge on green CI and verify that Production deployed it.
 
 ## Workflow follow-up
 

@@ -123,6 +123,19 @@ This does not change what an advance is; it guarantees that one either happens i
 - **WHEN** the renewal that brings a fixed-term subscription to its final paid month fails to apply
 - **THEN** the subscription carries neither `completed_at` nor `cancel_at_period_end` from that event, and both are recorded together with the advance when the retry succeeds
 
+### Requirement: Content never falls behind because a read failed
+
+When the content plan or the next level cannot be read while a renewal is processed, the system SHALL record neither the invoice nor the month, and SHALL fail the event so that Stripe retries it. A content plan that could not be read SHALL NOT be treated as an empty one.
+
+#### Scenario: Read fails and the retry succeeds
+- **WHEN** a client at position 2 pays for her next month, the content plan cannot be read, and Stripe retries once the database works
+- **THEN** the first attempt records nothing
+- **AND** the retry records the invoice and moves her to position 3
+
+#### Scenario: Next level exists but has no content yet
+- **WHEN** every read succeeds and the next level has no content
+- **THEN** the month is counted and her position stays where it is, as before
+
 ### Requirement: A client may enter at any rung
 
 The system SHALL support a client subscribing directly to any level, because eligibility is decided by Aura's evaluation outside the platform. On subscription creation the content position SHALL be initialised to the purchased variant at ordinal 1. No offset or back-fill from earlier rungs SHALL be applied.
