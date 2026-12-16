@@ -189,11 +189,11 @@ const VARIANT = {
 } as const
 
 const VARIANT_LABEL: Record<string, string> = {
-  [VARIANT.CM_PRINC_POCO]: 'CuarentaMás Principiante · Poco tiempo',
-  [VARIANT.CM_PRINC_SUF]: 'CuarentaMás Principiante · Tiempo suficiente',
-  [VARIANT.CM_INT_POCO]: 'CuarentaMás Intermedio · Poco tiempo',
-  [VARIANT.CM_INT_SUF]: 'CuarentaMás Intermedio · Tiempo suficiente',
-  [VARIANT.CM_AVZ_SUF]: 'CuarentaMás Avanzado · Tiempo suficiente',
+  [VARIANT.CM_PRINC_POCO]: 'CuarentaMás Esencial Principiante',
+  [VARIANT.CM_PRINC_SUF]: 'CuarentaMás Integral Principiante',
+  [VARIANT.CM_INT_POCO]: 'CuarentaMás Esencial Intermedio',
+  [VARIANT.CM_INT_SUF]: 'CuarentaMás Integral Intermedio',
+  [VARIANT.CM_AVZ_SUF]: 'CuarentaMás Integral Avanzado',
   [VARIANT.CME_INT]: 'CuarentaMás Extra Intermedio',
   [VARIANT.CME_AVZ]: 'CuarentaMás Extra Avanzado',
   [VARIANT.SF_PRINC]: 'Strong & Fit Principiante',
@@ -286,27 +286,27 @@ type ClientDef = {
  *   - La mayoría activas; el resto reparte los estados menos comunes.
  */
 const clients: ClientDef[] = [
-  // ── CuarentaMás Principiante · Poco tiempo ────────────────────────────────
+  // ── CuarentaMás Esencial Principiante ────────────────────────────────
   { name: 'Gabriela Torres Mendoza', email: 'gaby.torres@test.aura.mx', phone: '5215512340001', variantId: VARIANT.CM_PRINC_POCO, scenario: 'active', monthsElapsed: 2, dayOffset: 12, profession: 'Maestra de primaria' },
   { name: 'Sofía Ramírez Luna', email: 'sofia.ramirez@test.aura.mx', phone: '5215512340002', variantId: VARIANT.CM_PRINC_POCO, scenario: 'active', monthsElapsed: 1, dayOffset: 25, profession: 'Contadora' },
   { name: 'Verónica Salas Beltrán', email: 'vero.salas@test.aura.mx', phone: '5215512340003', variantId: VARIANT.CM_PRINC_POCO, scenario: 'trialing', monthsElapsed: 1, dayOffset: 3, profession: 'Estilista' },
 
-  // ── CuarentaMás Principiante · Tiempo suficiente ──────────────────────────
+  // ── CuarentaMás Integral Principiante ──────────────────────────
   { name: 'Valentina Castro Herrera', email: 'valen.castro@test.aura.mx', phone: '5215512340004', variantId: VARIANT.CM_PRINC_SUF, scenario: 'active', monthsElapsed: 3, dayOffset: 18, profession: 'Diseñadora gráfica' },
   { name: 'Daniela Morales Vega', email: 'dani.morales@test.aura.mx', phone: '5215512340005', variantId: VARIANT.CM_PRINC_SUF, scenario: 'past_due', monthsElapsed: 4, dayOffset: 22, profession: 'Médica general' },
   { name: 'Ana Lucía Bautista Ponce', email: 'analu.bautista@test.aura.mx', phone: '5215512340006', variantId: VARIANT.CM_PRINC_SUF, scenario: 'canceled', monthsElapsed: 2, dayOffset: 26, profession: 'Recepcionista', cancellation: { reason: 'no_tengo_tiempo', source: 'voluntary' } },
 
-  // ── CuarentaMás Intermedio · Poco tiempo ──────────────────────────────────
+  // ── CuarentaMás Esencial Intermedio ──────────────────────────────────
   { name: 'Lucía Jiménez Soto', email: 'lucia.jimenez@test.aura.mx', phone: '5215512340007', variantId: VARIANT.CM_INT_POCO, scenario: 'active', monthsElapsed: 5, dayOffset: 9, profession: 'Abogada' },
   { name: 'Regina Ávalos Trejo', email: 'regina.avalos@test.aura.mx', phone: '5215512340008', variantId: VARIANT.CM_INT_POCO, scenario: 'active', monthsElapsed: 2, dayOffset: 15, profession: 'Agente de viajes' },
   { name: 'Silvia Ochoa Barrera', email: 'silvia.ochoa@test.aura.mx', phone: '5215512340009', variantId: VARIANT.CM_INT_POCO, scenario: 'paused', monthsElapsed: 3, dayOffset: 20, profession: 'Enfermera quirúrgica' },
 
-  // ── CuarentaMás Intermedio · Tiempo suficiente ────────────────────────────
+  // ── CuarentaMás Integral Intermedio ────────────────────────────
   { name: 'Mariana López Cervantes', email: 'mariana.lopez@test.aura.mx', phone: '5215512340010', variantId: VARIANT.CM_INT_SUF, scenario: 'active', monthsElapsed: 4, dayOffset: 7, profession: 'Nutrióloga' },
   { name: 'Beatriz Cordero Lomelí', email: 'bea.cordero@test.aura.mx', phone: '5215512340011', variantId: VARIANT.CM_INT_SUF, scenario: 'completing', monthsElapsed: 6, dayOffset: 11, profession: 'Bibliotecaria' },
   { name: 'Norma Ledesma Quiroz', email: 'norma.ledesma@test.aura.mx', phone: '5215512340012', variantId: VARIANT.CM_INT_SUF, scenario: 'canceled', monthsElapsed: 3, dayOffset: 40, profession: 'Comerciante', cancellation: { reason: 'no_veo_resultados', source: 'voluntary' } },
 
-  // ── CuarentaMás Avanzado · Tiempo suficiente ──────────────────────────────
+  // ── CuarentaMás Integral Avanzado ──────────────────────────────
   { name: 'Natalia Gutiérrez Ríos', email: 'natalia.gutierrez@test.aura.mx', phone: '5215512340013', variantId: VARIANT.CM_AVZ_SUF, scenario: 'completed', monthsElapsed: 6, dayOffset: 14, profession: 'Arquitecta' },
   { name: 'Paulina Escobar Nájera', email: 'pau.escobar@test.aura.mx', phone: '5215512340014', variantId: VARIANT.CM_AVZ_SUF, scenario: 'active', monthsElapsed: 2, dayOffset: 24, profession: 'Instructora de yoga' },
   { name: 'Leticia Zamora Aparicio', email: 'lety.zamora@test.aura.mx', phone: '5215512340015', variantId: VARIANT.CM_AVZ_SUF, scenario: 'active', monthsElapsed: 5, dayOffset: 6, profession: 'Notaria' },

@@ -9,11 +9,11 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 });
 
 const variants = [
-  { id: "00000000-0000-0000-0002-000000000001", slug: "cuarenta-mas-principiante-poco", name: "CuarentaMás Principiante Poco Tiempo" },
-  { id: "00000000-0000-0000-0002-000000000002", slug: "cuarenta-mas-principiante-suf",  name: "CuarentaMás Principiante Tiempo Suficiente" },
-  { id: "00000000-0000-0000-0002-000000000003", slug: "cuarenta-mas-intermedio-poco",   name: "CuarentaMás Intermedio Poco Tiempo" },
-  { id: "00000000-0000-0000-0002-000000000004", slug: "cuarenta-mas-intermedio-suf",    name: "CuarentaMás Intermedio Tiempo Suficiente" },
-  { id: "00000000-0000-0000-0002-000000000005", slug: "cuarenta-mas-avanzado-suf",      name: "CuarentaMás Avanzado Tiempo Suficiente" },
+  { id: "00000000-0000-0000-0002-000000000001", slug: "cuarenta-mas-esencial-principiante", name: "CuarentaMás Esencial Principiante" },
+  { id: "00000000-0000-0000-0002-000000000002", slug: "cuarenta-mas-integral-principiante", name: "CuarentaMás Integral Principiante" },
+  { id: "00000000-0000-0000-0002-000000000003", slug: "cuarenta-mas-esencial-intermedio", name: "CuarentaMás Esencial Intermedio" },
+  { id: "00000000-0000-0000-0002-000000000004", slug: "cuarenta-mas-integral-intermedio", name: "CuarentaMás Integral Intermedio" },
+  { id: "00000000-0000-0000-0002-000000000005", slug: "cuarenta-mas-integral-avanzado", name: "CuarentaMás Integral Avanzado" },
   { id: "00000000-0000-0000-0002-000000000006", slug: "cuarenta-mas-extra-intermedio",  name: "CuarentaMás Extra Intermedio" },
   { id: "00000000-0000-0000-0002-000000000007", slug: "cuarenta-mas-extra-avanzado",    name: "CuarentaMás Extra Avanzado" },
   { id: "00000000-0000-0000-0002-000000000008", slug: "strong-fit-principiante",        name: "Strong & Fit Principiante" },

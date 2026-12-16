@@ -134,7 +134,7 @@ describe("getRedirectPath", () => {
 
   it("allows access to checkout routes without session", () => {
     expect(getRedirectPath({
-      pathname: "/checkout/cuarenta-mas-principiante-poco",
+      pathname: "/checkout/cuarenta-mas-esencial-principiante",
       hasSession: false,
       role: null,
       onboardingCompleted: false,

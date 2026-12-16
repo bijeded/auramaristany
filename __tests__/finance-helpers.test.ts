@@ -80,12 +80,12 @@ describe("groupRevenueByMonth", () => {
 describe("groupClientsByVariant", () => {
   it("cuenta suscripciones por variante, orden descendente", () => {
     const subs = [
-      { variant_name: "CuarentaMás Principiante Poco Tiempo" },
-      { variant_name: "CuarentaMás Principiante Poco Tiempo" },
+      { variant_name: "CuarentaMás Esencial Principiante" },
+      { variant_name: "CuarentaMás Esencial Principiante" },
       { variant_name: "Strong & Fit Intermedio" },
     ];
     expect(groupClientsByVariant(subs)).toEqual([
-      { variant: "CuarentaMás Principiante Poco Tiempo", count: 2 },
+      { variant: "CuarentaMás Esencial Principiante", count: 2 },
       { variant: "Strong & Fit Intermedio", count: 1 },
     ]);
   });
@@ -101,13 +101,13 @@ describe("groupClientsByVariant", () => {
 describe("groupRevenueByVariant", () => {
   it("suma amount_paid por variante, orden descendente", () => {
     const invoices = [
-      { amount_paid: 990, variant_name: "CuarentaMás Principiante Poco Tiempo" },
-      { amount_paid: 990, variant_name: "CuarentaMás Principiante Poco Tiempo" },
+      { amount_paid: 990, variant_name: "CuarentaMás Esencial Principiante" },
+      { amount_paid: 990, variant_name: "CuarentaMás Esencial Principiante" },
       { amount_paid: 1490, variant_name: "Strong & Fit Intermedio" },
     ];
 
     expect(groupRevenueByVariant(invoices)).toEqual([
-      { variant: "CuarentaMás Principiante Poco Tiempo", total: 1980 },
+      { variant: "CuarentaMás Esencial Principiante", total: 1980 },
       { variant: "Strong & Fit Intermedio", total: 1490 },
     ]);
   });
