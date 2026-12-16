@@ -39,7 +39,8 @@ export function ExerciseListBlockEditor({
           <div className="flex gap-3 flex-wrap items-end">
             <label className="flex flex-col gap-1 font-body" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
               Medida
-              <select className={input} style={target} value={targetKind(ex)}
+              {/* height, not minHeight: Safari ignores min-height on a native select. */}
+              <select className={input} style={{ ...border, height: 44 }} value={targetKind(ex)}
                 onChange={(e) => update(exercises.map((x, idx) => (idx === i ? withTargetKind(x, e.target.value as TargetKind) : x)))}>
                 {TARGET_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
               </select>
