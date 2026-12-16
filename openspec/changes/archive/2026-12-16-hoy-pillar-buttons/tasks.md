@@ -41,11 +41,11 @@ Built-in browser at about 375px and at desktop width, local server against the r
 - [x] 5.5 As Gabriela and as Patricia, tap today's row in "Semana". Verify: it opens the activity page and "Hoy" respectively. Open `/portal/pilares`. Verify: it lands on "Hoy".
 - [x] 5.6 As Natalia Gutiérrez (completed), open the activity and pillar addresses. Verify: both land on the graduated view.
 - [x] 5.7 Check a very long pillar title and five buttons with fixture data in a component rendered locally, without changing the demo's content. Verify: titles wrap, nothing overflows, and text contrast is at least 4.5:1.
-- [ ] 5.8 Delete the logs created in 5.3 by id. Verify: the client's log count matches the count before.
+- [x] 5.8 Delete the logs created in 5.3 by id. Verify: the client's log count matches the count before.
 
 ## 6. PR
 
-- [ ] 6.1 Open the PR `feat(portal): show the day's activity and pillars as buttons on Hoy` from `task/hoy-pillar-buttons`. The body includes the results of section 5, the note about days without content in the demo, and the silent-defect flag: **yes — the pillar list mirrors a DB `CHECK`**, with whether `/code-review` ran. Verify: CI is green, then squash-merge.
+- [x] 6.1 Open the PR `feat(portal): show the day's activity and pillars as buttons on Hoy` from `task/hoy-pillar-buttons`. The body includes the results of section 5, the note about days without content in the demo, and the silent-defect flag: **yes — the pillar list mirrors a DB `CHECK`**, with whether `/code-review` ran. Verify: CI is green, then squash-merge.
 
 ## Workflow follow-up
 

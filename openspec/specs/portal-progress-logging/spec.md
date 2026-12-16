@@ -25,11 +25,19 @@ The system SHALL keep one progress log per client, program day and date. Saving 
 - **THEN** it lists two entries, each with its own date, and each opens its own contents
 
 ### Requirement: The Hoy form opens with the log of its own date
-The Hoy form SHALL open with the contents of the log for the shown program day on the current date, and SHALL open empty when that date has no log, even if the program day was logged on an earlier date.
+The Hoy form SHALL open with the contents of the log for the shown program day on the current date, and SHALL open empty when that date has no log, even if the program day was logged on an earlier date. When the client reopens it before their last save has finished, it SHALL open with what they left, not with an earlier version of the log.
 
 #### Scenario: Reopening on the same date
 - **WHEN** a client saves, leaves, and reopens Hoy on the same date
 - **THEN** the form shows what they saved
+
+#### Scenario: Reopening before the save finishes
+- **WHEN** a client types a note, returns to Hoy and reopens the workout while the save is still on its way
+- **THEN** the form shows the note, and the log ends up with it
+
+#### Scenario: A newer log from another device
+- **WHEN** a client saves on their phone, then saves the same workout on their computer, and later reopens it on the phone
+- **THEN** the phone shows what was saved on the computer
 
 #### Scenario: Opening a repeated program day
 - **WHEN** a client opens a program day they logged a week earlier and have not logged today
@@ -50,8 +58,8 @@ When the portal's day rolls over while a client is logging, the form SHALL stay 
 - **THEN** the page keeps showing the workout the client opened and the entries they made
 
 #### Scenario: Coming back after the rollover
-- **WHEN** that client goes to another portal page and returns to Hoy
-- **THEN** Hoy shows the current day's workout, without the earlier workout's entries
+- **WHEN** that client goes to another portal page and then opens the day's workout again
+- **THEN** it shows the current day's workout, without the earlier workout's entries
 
 ### Requirement: Saves are accepted only for today or the day before
 The system SHALL refuse a save whose date is not the portal's current date or the calendar day before it, and SHALL leave every existing log unchanged when it refuses one.
@@ -81,7 +89,11 @@ When a save is refused because its date is no longer accepted, the form SHALL te
 
 #### Scenario: Opening today's workout from the notice
 - **WHEN** the client uses that button
-- **THEN** Hoy shows the current day's workout with that day's log, or an empty form if there is none
+- **THEN** the page shows the current day's workout with that day's log, or an empty form if there is none
+
+#### Scenario: Today has no workout
+- **WHEN** the client uses that button on a day without an activity
+- **THEN** they land on Hoy, which shows what there is for the day
 
 ### Requirement: Entries never move between program days
 The Hoy form SHALL NOT save the entries of one program day or date into the log of another.
