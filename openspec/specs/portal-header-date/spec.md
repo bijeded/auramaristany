@@ -8,11 +8,15 @@ Makes the date in the client portal's page header always today's real date, in o
 
 ### Requirement: Portal headers show the current real date
 
-Every portal page whose header shows today's date SHALL show the current real date. That is Hoy, Semana, Pilares, Mi progreso, Mensajes, a single message, and Ajustes. The date SHALL be formatted as the weekday, day and month in Mexican Spanish with the first letter capitalized and no year, e.g. "Lunes, 8 de junio". The header SHALL NOT follow a development date override: in local development with a simulated date set, the header still shows the real date. A page whose header labels a different day, such as a past day in the history detail, keeps that day's date.
+Every portal page whose header shows today's date SHALL show the current real date in Mexico City. That is Hoy, Semana, Pilares, Mi progreso, Mensajes, a single message, and Ajustes. The date SHALL be formatted as the weekday, day and month in Mexican Spanish with the first letter capitalized and no year, e.g. "Lunes, 8 de junio". The header SHALL NOT follow a development date override: in local development with a simulated date set, the header still shows the real date. A page whose header labels a different day, such as a past day in the history detail, keeps that day's date.
 
 #### Scenario: Header shows today
 - **WHEN** a client opens any of the seven portal pages on 8 June
 - **THEN** the header reads "Lunes, 8 de junio"
+
+#### Scenario: Header in the evening
+- **WHEN** a client opens any of the seven portal pages on 8 June at 20:00 Mexico City time
+- **THEN** the header still reads "Lunes, 8 de junio"
 
 #### Scenario: Development date override is ignored by the header
 - **WHEN** the app runs locally with a simulated date different from the real date
