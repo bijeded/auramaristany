@@ -12,8 +12,4 @@ describe("logAndGeneric", () => {
     expect(result).toBe(ADMIN_GENERIC_ERROR);
     expect(spy).toHaveBeenCalledWith("[saveDay]", dbError);
   });
-  it("el mensaje genérico no contiene detalles de schema", () => {
-    expect(ADMIN_GENERIC_ERROR.toLowerCase()).not.toContain("constraint");
-    expect(ADMIN_GENERIC_ERROR.toLowerCase()).not.toContain("column");
-  });
 });

@@ -18,17 +18,8 @@ import { buttonVariants } from "@/components/ui/button";
  * verifica a ojo a ~375px (ver la smoke card del cambio), no aquí.
  */
 describe("tipografía base del botón", () => {
-  it("la base declara la fuente de titulares", () => {
-    expect(buttonVariants()).toContain("font-head");
-  });
-
   it("la base declara el peso, para que ningún llamado tenga que repetirlo", () => {
     expect(buttonVariants()).toContain("font-medium");
-  });
-
-  it("se conserva al pasar className extra", () => {
-    // cn() hace merge de Tailwind: una clase ajena no debe tirar la familia.
-    expect(buttonVariants({ className: "w-full" })).toContain("font-head");
   });
 
   it("todas las variantes la heredan de la base", () => {

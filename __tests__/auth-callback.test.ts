@@ -25,12 +25,10 @@ describe("callback de confirmación", () => {
     expect(await visit("/checkout/strong-fit")).toBe(`${ORIGIN}/checkout/strong-fit`);
   });
 
-  it.each(["//otro.example", "/\\otro.example", "/..//otro.example", "https://otro.example"])(
-    "nunca manda a otro sitio: %s",
-    async (next) => {
-      expect(await visit(next)).toBe(`${ORIGIN}/portal/today`);
-    }
-  );
+  // Las demás formas se prueban en next-path.test.ts; ésta pasa los filtros ingenuos.
+  it("nunca manda a otro sitio", async () => {
+    expect(await visit("/..//otro.example")).toBe(`${ORIGIN}/portal/today`);
+  });
 
   it("sin destino va a Hoy", async () => {
     expect(await visit()).toBe(`${ORIGIN}/portal/today`);
