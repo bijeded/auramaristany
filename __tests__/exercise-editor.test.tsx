@@ -45,6 +45,14 @@ describe("ExerciseListBlockEditor", () => {
     expect(screen.getByLabelText("Repeticiones")).toBeTruthy();
     expect(screen.queryByLabelText("Actividad (seg)")).toBeNull();
   });
+
+  it("«Medida» lleva una altura fija: Safari ignora min-height en un select", () => {
+    render(<Editor />);
+    fireEvent.click(screen.getByText("Agregar ejercicio"));
+
+    expect(screen.getByLabelText("Medida").style.height).toBe("44px");
+    expect(screen.getByLabelText("Series").style.minHeight).toBe("44px");
+  });
 });
 
 const block = (work_seconds: number) => ({
