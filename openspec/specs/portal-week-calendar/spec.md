@@ -4,7 +4,7 @@
 TBD - created by archiving change a12-portal-week-calendar. Update Purpose after archive.
 ## Requirements
 ### Requirement: Week calendar window
-The system SHALL compute the calendar window as up to 8 consecutive days starting at today (today plus the next 7 days), using the same UTC date arithmetic and `DEV_DATE` override as `/portal/today`. Days whose real date is on or after the subscription's `current_period_end` MUST be excluded. Days beyond week 4 of the period but before `current_period_end` MUST be clamped to week 4.
+The system SHALL compute the calendar window as up to 8 consecutive days starting at today (today plus the next 7 days), using the same Mexico City calendar day and `DEV_DATE` override as `/portal/today`. Today SHALL always be included. Later days whose date is on or after the Mexico City date of the subscription's `current_period_end` MUST be excluded. Days beyond week 4 of the period but before `current_period_end` MUST be clamped to week 4.
 
 #### Scenario: Full window mid-period
 - **WHEN** a client with an active subscription opens the calendar 10 days into their billing period
@@ -17,6 +17,14 @@ The system SHALL compute the calendar window as up to 8 consecutive days startin
 #### Scenario: Days 29–31 repeat week 4
 - **WHEN** a window day falls after day 28 of the period but before `current_period_end`
 - **THEN** that day's content is resolved with `week_number = 4` (same clamp as `/portal/today`)
+
+#### Scenario: Renewal day before the renewal goes through
+- **WHEN** a client with portal access opens the calendar on the date of `current_period_end`, before the subscription has renewed
+- **THEN** exactly one row is shown, today's, with the same workout `/portal/today` shows
+
+#### Scenario: Evening view
+- **WHEN** a client opens the calendar on a Monday at 19:30 Mexico City time
+- **THEN** the first row is Monday, marked as today
 
 ### Requirement: Read-only titles with no future navigation
 The calendar SHALL display, per row, a capitalized Spanish date label and the day's title only. Future rows MUST NOT link anywhere nor expose day ids. Today's row MUST be visually highlighted and link to `/portal/today`. Day blocks/exercise content MUST NOT be fetched.

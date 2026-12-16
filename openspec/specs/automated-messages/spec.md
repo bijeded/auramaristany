@@ -5,7 +5,7 @@ Rules that send a message to a client without Aura acting: what triggers each on
 ## Requirements
 ### Requirement: Daily evaluation of automated rules
 
-The system SHALL evaluate all automated message rules once per day via a scheduled cron route. The route MUST authenticate with `Authorization: Bearer <CRON_SECRET>` and MUST reject any request without the correct secret. The middleware `matcher` MUST continue to exclude `api/cron` so the route is reachable without a session. All date arithmetic SHALL use whole-day UTC comparisons and SHALL derive "today" from the shared `serverToday()` helper so `DEV_DATE` is honored in development.
+The system SHALL evaluate all automated message rules once per day via a scheduled cron route. The route MUST authenticate with `Authorization: Bearer <CRON_SECRET>` and MUST reject any request without the correct secret. The middleware `matcher` MUST continue to exclude `api/cron` so the route is reachable without a session. All day comparisons SHALL use whole Mexico City calendar days, for today and for `current_period_start` alike, and SHALL derive "today" from the shared `serverToday()` helper so `DEV_DATE` is honored in development. Whether a booked call is still in the future SHALL be decided by the exact moment, not by the day.
 
 #### Scenario: Request without the cron secret
 - **WHEN** a request reaches the automated-messages cron route without a matching `Authorization: Bearer <CRON_SECRET>` header
@@ -23,6 +23,14 @@ The system SHALL evaluate all automated message rules once per day via a schedul
 #### Scenario: Implausible fan-out
 - **WHEN** a single run would send to more than the configured per-run cap of clients
 - **THEN** the run aborts without sending, and reports the attempted count as an error
+
+#### Scenario: Evening subscriber's booking window
+- **WHEN** a client subscribed on a Monday at 19:00 Mexico City time and Aura's `agendar` run starts on the week 2 Monday cell
+- **THEN** the booking reminder is sent on the following Monday, the first day that client sees the window in her portal
+
+#### Scenario: Run in the Mexico City evening
+- **WHEN** the route is invoked at 20:00 Mexico City time
+- **THEN** it evaluates that same day, not the next one
 
 ### Requirement: Booking reminder fires on the first day of a booking window
 
