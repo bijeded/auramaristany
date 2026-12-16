@@ -28,7 +28,7 @@ Closed work is not summarized here — the durable record is `openspec/changes/a
 | **L8** | Pre-launch verification | M | At the end |
 | **L9** | Admin UI for plans/prices? | L | Decision pending |
 | **A13** | Automated-message builder (own triggers) | L | Nice-to-have, does NOT block launch |
-| **D1–D43** | Deferred / technical debt | — | See below |
+| **D1–D44** | Deferred / technical debt | — | See below |
 
 ---
 
@@ -125,6 +125,7 @@ Let Aura **create** automated messages, not just edit the two shipped ones.
 | **D40** | React 19 logs a CSP error in `next dev` | XS | React's development build uses `eval()` for call stacks, and the CSP in `next.config.mjs` blocks it, so every page shows one error in dev. Production never uses `eval()`. Fix: add `'unsafe-eval'` to `script-src` only when `NODE_ENV` is `development`, or settle it with the nonce-based CSP. |
 | **D42** | Revenue month cutoff is UTC | S | Left out of `portal-day-mexico-time` (ADR 0007). "Ingresos por mes" groups invoices by UTC month, and the list of months is built from the UTC date (`lib/admin/finance-helpers.ts`). So from 18:00 Mexico time on the last day of a month, the chart already shows the new one. It's a money figure: moving it can shift amounts between months, so do it together with D43. |
 | **D43** | `invoice_date` is written as the UTC date | S | Left out of `portal-day-mexico-time` (ADR 0007). `invoiceRecord` (`lib/webhooks/stripe-handlers.ts`) and `scripts/backfill-first-invoices.ts` store the UTC date of `invoice.created`, so a payment after 18:00 Mexico time is dated the next day in Ajustes and in admin. Decide whether existing rows are corrected. |
+| **D44** | Two Stripe events still ignore database failures | S | Left out of `retry-webhook-on-db-failure`. `handleSubscriptionUpdated` and `handlePaymentFailed` (`lib/webhooks/stripe-handlers.ts`) log a failed read or write and answer 200, so the period, the status or `cancel_at_period_end` can stay out of date until the next event. They can't just throw like the other handlers: each event carries a snapshot, and retrying an old one could undo a newer one (a client who already paid going back to `past_due`). Probable fix: fetch the current subscription from Stripe instead of trusting the event, then throw on failure. |
 | **D4** | 250-photo cap not race-safe | S | Acceptable for single-user. |
 | **D5** | `getSentMessages` loads all `message_recipients` | S | Scaling concern; fine for now. |
 | **D1** | Admin notes on the day's log | M | Deferred from Phase 3. |
