@@ -21,7 +21,7 @@
 - [x] 4.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`, all passing.
 - [x] 4.2 In the built-in browser with the local version: add the calculator to one draft cardio day of Mes 2, save, reopen it and verify that it is stored in its position. The maintainer signs in. Skip the save if Mes 2 is already published by then, and use an empty draft day instead.
 - [x] 4.3 Check both calculators at 375px on a temporary local page that is deleted before the commit, because no published day has the new block yet. Verify the ranges, the bar, the field height and that nothing overflows.
-- [ ] 4.4 Run `/security-review` (migration) and `/code-review` (silent-defect surface) before the PR. Fix or dismiss each finding with a reason.
+- [x] 4.4 Run `/security-review` (migration) and `/code-review` (silent-defect surface) before the PR. Fix or dismiss each finding with a reason.
 - [ ] 4.5 Open the PR, stating that it touches a silent-defect surface (migration, `CHECK`, block type union), that both reviews ran, and when the migration was applied. Squash-merge it on green CI.
 
 ## 5. Content of Mes 2
