@@ -26,20 +26,22 @@ Alternative rejected: keep `.single()` and compare the error code with `PGRST116
 
 `readCurriculum` and `nextContentPosition` throw on a read error instead of returning an empty map or `null`. Their valid empty results keep their meaning.
 
-In a renewal they run after the Stripe call and before anything is recorded. If they throw on a final month, the retry sets the same flag in Stripe again, which has no effect, and then records everything.
+In a renewal they now run before the Stripe call. They only read, so rule 16's order still holds. After the call, a failure would leave the end scheduled in Stripe without `completed_at` until the retry, and the portal would show a finishing client as cancelling.
 
 ### D3 · Make checkout safe to run again
 
 Throwing on a failed insert is not enough: if the insert works and recording the first invoice fails, the retry finds the subscription already there. The order becomes:
 
-1. Read the content plan. Throw if it fails.
-2. Insert the subscription.
-   - **Inserted:** send the welcome email.
+1. Read the content plan and the client's contact details. Throw if either fails.
+2. Insert the subscription with the status, scheduled cancellation and start date that Stripe reports now.
+   - **Inserted:** send the welcome email, unless the subscription is already cancelled.
    - **Unique violation (`23505`):** it already exists. Read its id and send nothing.
    - **Any other error:** throw.
 3. Record the first invoice. Throw if it fails.
 
-The email goes before the invoice on purpose. `sendWelcomeEmail` never throws, and after it, a failure in step 3 retries through the "already exists" path, which sends nothing. In the other order, that failure would lose the email.
+The email goes before the invoice on purpose. `sendWelcomeEmail` never throws, and after it, a failure in step 3 retries through the "already exists" path, which sends nothing. In the other order, that failure would lose the email. The contact is read before the insert for the same reason. One gap remains: if the insert is saved but its response is lost, the retry sees a duplicate and no email goes out. Accepted, since the alternative is sending it twice.
+
+The status can't be a fixed `active`, as it was. A retry can run hours later, and any event Stripe sent in between, including a cancellation, found no row to update. The retry would then save a cancelled client as active, and nothing would ever correct it. Both reviews found this.
 
 `stripe_subscription_id` is the only unique column besides the generated id, so `23505` has one meaning.
 
@@ -47,7 +49,7 @@ Alternatives rejected: checking for the row before inserting, which still needs 
 
 ### D4 · Checkout records only `subscription_create`
 
-Before recording `latest_invoice`, check its `billing_reason`. D3 makes repeated checkouts do work they used to skip, so without this check, resending one after a renewal could record the renewal without advancing the month. It also keeps true that renewals are recorded only by the function that advances the month, which the fix in PR #105 relies on.
+Before recording `latest_invoice`, check its `billing_reason`. D3 makes repeated checkouts do work they used to skip, so without this check, resending one after a renewal could record the renewal without advancing the month. The cost is one narrow case: if checkout is first completed after a renewal, the first payment has to be recovered by resending its own event or running the backfill script. It also keeps true that renewals are recorded only by the function that advances the month, which the fix in PR #105 relies on.
 
 ### D5 · Reading the ending
 
@@ -57,7 +59,7 @@ The ending itself is still decided only by `isCompletionScheduled` and the store
 
 ### D6 · Leave the snapshot handlers alone
 
-`handleSubscriptionUpdated` and `handlePaymentFailed` write the state carried by the event. If one fails, a newer event succeeds, and Stripe then retries the old one, the old state wins: a client who has since paid could go back to `past_due`. The fix is probably to fetch the current subscription from Stripe instead of trusting the event, which is a separate decision. Recorded as D44.
+`handleSubscriptionUpdated` and `handlePaymentFailed` write the state carried by the event. If one fails, a newer event succeeds, and Stripe then retries the old one, the old state wins: a client who has since paid could go back to `past_due`. The fix is probably to fetch the current subscription from Stripe instead of trusting the event, which is a separate decision. Recorded as D44, together with the cancellation-reason record and the emails sent when a subscription ends or a payment fails, which also ignore failed reads.
 
 ### D7 · Extend rule 16
 

@@ -89,8 +89,16 @@ async function readSubscriptionId(
   return data?.id ?? null;
 }
 
+/**
+ * A quién se le da la bienvenida. Lanza si no se pudo leer: por "sin contacto",
+ * la bienvenida se perdería sin dejar rastro.
+ */
 async function getProfileContact(supabase: ServiceClient, profileId: string): Promise<{ email: string; name: string } | null> {
-  const { data } = await supabase.from("profiles").select("email, full_name").eq("id", profileId).single();
+  const { data, error } = await supabase.from("profiles").select("email, full_name").eq("id", profileId).maybeSingle();
+  if (error) {
+    console.error("[webhook] profile read error:", profileId, error);
+    throw new Error(`profile read failed: ${error.message}`);
+  }
   if (!data?.email) return null;
   return { email: data.email, name: data.full_name ?? "" };
 }
@@ -160,6 +168,10 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
     );
   }
 
+  // Antes de insertar, por si falla: después, el reintento entra por "ya existe"
+  // y no manda nada.
+  const contact = await getProfileContact(supabase, supabase_user_id);
+
   const { data: inserted, error } = await supabase
     .from("subscriptions")
     .insert({
@@ -170,9 +182,16 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
       content_loops: 0,
       stripe_subscription_id: stripeSubscriptionId,
       stripe_customer_id: stripeCustomerId,
-      status: "active",
+      // Los de Stripe AHORA, no los de una compra recién hecha: en un reintento
+      // pueden haber pasado horas, y los eventos de ese rato no encontraron fila
+      // que actualizar. Un `active` fijo le dejaría el acceso para siempre a
+      // quien ya se canceló.
+      // keep: mismo mapeo que en handleSubscriptionUpdated.
+      status: subscription.status as import("@/lib/supabase/types").SubscriptionStatus,
+      cancel_at_period_end: subscription.cancel_at_period_end,
       months_elapsed: 1,
-      enrollment_date: mexicoDay(new Date()),
+      // El día en que empezó, no el día en que se procesa el evento.
+      enrollment_date: mexicoDay(new Date(subscription.start_date * 1000)),
       current_period_start,
       current_period_end,
     })
@@ -191,11 +210,10 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
       throw new Error(`subscription insert failed: ${error.message}`);
     }
     subscriptionDbId = (await readSubscriptionId(supabase, stripeSubscriptionId)) ?? undefined;
-  } else {
+  } else if (contact && subscription.status !== "canceled") {
     // ANTES de registrar el pago a propósito: si el registro falla, el reintento
     // entra por "ya existe" y no manda nada. Después, ese fallo la perdería.
-    const contact = await getProfileContact(supabase, supabase_user_id);
-    if (contact) await sendWelcomeEmail({ to: contact.email, name: contact.name });
+    await sendWelcomeEmail({ to: contact.email, name: contact.name });
   }
 
   // G4: registrar el primer invoice AQUÍ (el evento que tiene la metadata y crea
@@ -318,6 +336,15 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
     program?.duration_months ?? null
   );
 
+  // El avance se CALCULA aquí, con la lógica probada de `ladder.ts`, y se
+  // APLICA abajo en la misma transacción que registra la factura.
+  // Va antes de hablar con Stripe porque puede fallar: así un fallo de lectura
+  // no deja el fin programado sin `completed_at`, que se ve como una baja.
+  const position = await nextContentPosition(supabase, sub, {
+    billing_model: program?.billing_model ?? "rolling_monthly",
+    duration_months: program?.duration_months ?? null,
+  });
+
   // L2c — el final de un plazo fijo. Los diez precios son mensuales
   // recurrentes, así que sin esta llamada a una cliente de CuarentaMás se le
   // cobraba el mes 7, el 8 y los siguientes contra un contenido que se acabó en
@@ -343,13 +370,6 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
       throw err;
     }
   }
-
-  // El avance se CALCULA aquí, con la lógica probada de `ladder.ts`, y se
-  // APLICA abajo en la misma transacción que registra la factura.
-  const position = await nextContentPosition(supabase, sub, {
-    billing_model: program?.billing_model ?? "rolling_monthly",
-    duration_months: program?.duration_months ?? null,
-  });
 
   // GUARDA DE IDEMPOTENCIA Y AVANCE, EN UNA SOLA TRANSACCIÓN (023, D16).
   // Antes eran dos escrituras con su propio commit, y la guarda es "la factura

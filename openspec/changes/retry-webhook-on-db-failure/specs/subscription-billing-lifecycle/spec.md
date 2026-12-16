@@ -31,9 +31,26 @@ When a completed checkout cannot be saved, the system SHALL fail the event so th
 - **WHEN** a client pays and the content plan of her program cannot be read
 - **THEN** no subscription is created with a guessed starting point, and the event fails so Stripe retries
 
+#### Scenario: The client's contact details cannot be read
+- **WHEN** a client pays and her contact details cannot be read
+- **THEN** the event fails before anything is saved, so the retry still sends the welcome email
+
+### Requirement: A late checkout saves the subscription as it is now
+
+A subscription created from a completed checkout SHALL carry the status, the scheduled cancellation and the start date that Stripe reports when it is saved, because the event may be processed long after the purchase.
+
+#### Scenario: Cancelled before the retry
+- **WHEN** saving a purchase fails, the subscription is cancelled in Stripe, and the checkout is then retried
+- **THEN** the subscription is saved as `canceled`, she has no access and receives no welcome email
+- **AND** her first payment is recorded
+
+#### Scenario: Retried on a later day
+- **WHEN** a checkout from 4 June in Mexico City is saved by a retry on 7 June
+- **THEN** her start date is 4 June
+
 ### Requirement: A repeated checkout completes the purchase without duplicating it
 
-When a completed checkout is received for a subscription that already exists, the system SHALL make sure its first payment is recorded and change nothing else. It SHALL NOT create a second subscription or send a second welcome email.
+When a completed checkout is received for a subscription that already exists, the system SHALL record its first payment if it is missing and still the latest invoice, and change nothing else. It SHALL NOT create a second subscription or send a second welcome email.
 
 #### Scenario: First payment failed to save
 - **WHEN** a subscription was created but recording its first payment failed, and Stripe retries the checkout

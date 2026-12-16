@@ -24,6 +24,7 @@ A1 and A2 are the two bugs reported after PR #105. B1 and B2 were found while tr
 
 - If a new subscription cannot be saved, the event fails and Stripe retries.
 - If checkout is delivered again for a subscription that already exists, the webhook makes sure the first payment is recorded, then stops. It creates no second subscription and sends no second welcome email.
+- A subscription saved by a late retry gets its real status and start date from Stripe, so one cancelled in the meantime is not saved as active (added after the reviews, see design D3).
 - Checkout records only the first invoice. Today it records the latest one, which on a late delivery could be a renewal that then never counts.
 - If the subscription cannot be read when it ends, the event fails and Stripe retries, instead of recording a cancellation.
 

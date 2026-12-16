@@ -17,6 +17,8 @@ Part A is groups 1 and 2. Part B is groups 3 and 4, and can be dropped without a
 - [x] 3.1 Add tests: a failed insert rejects; a failed content read rejects before inserting; a unique violation records the first invoice and sends no welcome email; a failed invoice record rejects after the email was sent once; a `latest_invoice` that is a renewal is not recorded. Verify that each fails on today's code for its stated reason.
 - [x] 3.2 Rewrite the steps after `subscriptions.retrieve` in `handleCheckoutCompleted` per D3 and D4, with a comment on why the email goes before the invoice. Verify that 3.1 and the existing checkout tests pass.
 
+- [x] 3.3 Fix the review findings, test-first: save Stripe's current status, scheduled cancellation and start date; send no welcome email for a cancelled subscription; read the contact before inserting; in renewals, read the content before calling Stripe; make the mock's `single()` return an error when there is no row. Verify that the new tests fail first, and that changing any `maybeSingle()` in the handlers back to `single()` breaks a test.
+
 ## 4. Endings (B2)
 
 - [x] 4.1 Add tests: a failed read in `handleSubscriptionDeleted` rejects with no status written and no email; `handleSubscriptionUpdated` behaves as before when its read fails. Verify that the first fails on today's code because it writes `canceled`.
@@ -29,9 +31,9 @@ Part A is groups 1 and 2. Part B is groups 3 and 4, and can be dropped without a
 ## 6. Verification
 
 - [x] 6.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all four pass.
-- [x] 6.2 Runtime check with a disposable client (`@test.aura.mx`) and a Stripe test-mode subscription paid with a test card. The local server reaches the real database through a local proxy that fails chosen requests until told to stop. Confirm first that email is off locally, and wait until the live demo has handled Stripe's own events for that subscription. For each of A1, A2, B1 and B2, send a signed event with the failure on and then again with it off. Verify a 500 that changes nothing, then a 200 with the right result, and for B1 a third delivery that changes nothing. For B2, send a signed event and do not cancel in Stripe, so the live demo does not process an ending.
+- [x] 6.2 Runtime check with a disposable client (`@test.aura.mx`) and a Stripe test-mode subscription paid with a test card. The local server reaches the real database through a local proxy that fails chosen requests until told to stop. Confirm first that email is off locally, and wait until the live demo has handled Stripe's own events for that subscription. For each of A1, A2, B1 and B2, send a signed event with the failure on and then again with it off. Verify a 500 that changes nothing, then a 200 with the right result, and for B1 a third delivery that changes nothing, plus a subscription cancelled in Stripe before its checkout is processed. For B2, send a signed event and do not cancel in Stripe, so the live demo does not process an ending.
 - [x] 6.3 Clean up: delete the disposable account first and then its Stripe customer. Verify that account, profile, subscription and invoice counts match those taken before 6.2.
-- [ ] 6.4 Run `/security-review` (webhooks, money, service-role) and `/code-review` (cancellation state). Verify that each finding is fixed, or dismissed with a reason in the PR body.
+- [x] 6.4 Run `/security-review` (webhooks, money, service-role) and `/code-review` (cancellation state). Verify that each finding is fixed, or dismissed with a reason in the PR body.
 
 ## 7. PR handoff
 
