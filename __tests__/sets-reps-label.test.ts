@@ -44,6 +44,16 @@ describe("the log box", () => {
     expect(repsPlaceholder(counted(4, "12"))).toBe("12");
   });
 
+  it("does not call repetitions what is not a repetition count", () => {
+    expect(logTarget(counted(3, "al fallo"))).toBe("3 series × al fallo");
+    expect(logTarget(counted(4, "30 seg"))).toBe("4 series × 30 seg");
+    expect(logTarget(counted(3, " "))).toBe("3 series");
+  });
+
+  it("keeps the noun for a range", () => {
+    expect(logTarget(counted(4, "10 a 12"))).toBe("4 series de 10 a 12 reps");
+  });
+
   it("heads a timed exercise with its seconds and does not suggest them as repetitions", () => {
     expect(logTarget(timed(45, "45"))).toBe("3 series de 45 seg");
     expect(repsPlaceholder(timed(45, "45"))).toBe("0");

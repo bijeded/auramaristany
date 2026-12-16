@@ -34,11 +34,14 @@ export function describeTarget(ex: ExerciseTarget): { volume: string; activity: 
   return { volume: formatSetsReps(ex.sets, ex.reps), activity: null };
 }
 
-/** Heading of the log box: "4 series de 12 reps" · "3 series de 45 seg". */
+/**
+ * Heading of the log box: "4 series de 12 reps" · "3 series de 45 seg". A value
+ * that is not a repetition count gets no noun here either: "3 series × al fallo".
+ */
 export function logTarget(ex: ExerciseTarget): string {
-  return ex.work_seconds != null
-    ? `${ex.sets} series de ${formatRestLabel(ex.work_seconds)}`
-    : `${ex.sets} series de ${ex.reps} reps`;
+  if (ex.work_seconds != null) return `${ex.sets} series de ${formatRestLabel(ex.work_seconds)}`;
+  const reps = ex.reps.trim();
+  return REP_COUNT.test(reps) ? `${ex.sets} series de ${reps} reps` : formatSetsReps(ex.sets, reps);
 }
 
 /** Seconds are never suggested as a number of repetitions. */
