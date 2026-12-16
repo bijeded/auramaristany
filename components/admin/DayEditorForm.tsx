@@ -6,7 +6,8 @@ import { ChevronLeft } from "lucide-react";
 import { saveDay, saveBlocks } from "@/lib/admin/dayActions";
 import { blocksError, SAVE_FAILED } from "@/lib/admin/content-validation";
 import type { DayWithBlocks } from "@/lib/admin/queries";
-import { BlockListEditor, type EditorBlock, type BlockType } from "./BlockListEditor";
+import type { BlockType } from "@/lib/content/block-types";
+import { BlockListEditor, type EditorBlock } from "./BlockListEditor";
 
 export function DayEditorForm({ day, seriesId, programId, weekNumber, dayOfWeek }: {
   day: DayWithBlocks | null;

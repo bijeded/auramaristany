@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { BLOCK_TYPES } from "@/lib/content/block-types";
 import { MAX_WORK_SECONDS, MIN_WORK_SECONDS } from "./exercise-target";
 
 export type ValidationResult = { ok: true } | { ok: false; error: string };
 
 const DAY_TYPES = ["workout", "rest", "cardio"] as const;
-const BLOCK_TYPES = ["text", "youtube", "pdf", "image", "cardio_zone2", "exercise_list", "agendar"] as const;
 
 const daySchema = z.object({
   title: z.string().trim().min(1).max(200),

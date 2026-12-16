@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import type { BlockType } from "@/lib/content/block-types";
 import { PILLARS } from "@/lib/content/pillar-list";
 import {
   type ActiveSubRow,
@@ -181,7 +182,7 @@ interface MappingRow {
 
 export interface BlockData {
   id: string;
-  block_type: "text" | "youtube" | "pdf" | "image" | "exercise_list" | "cardio_zone2";
+  block_type: BlockType;
   sort_order: number;
   content: Record<string, unknown>;
 }
