@@ -1,17 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { loadPage, auth } = vi.hoisted(() => ({
-  loadPage: vi.fn(),
-  auth: { verifyOtp: vi.fn(), updateUser: vi.fn() },
-}));
+// Dos clientes: el del enlace vive en memoria; el de cookies es la sesión del
+// navegador, que otra pestaña puede cambiar en cualquier momento.
+const { loadPage, auth, browser, createLinkClient } = vi.hoisted(() => {
+  const auth = { verifyOtp: vi.fn(), updateUser: vi.fn(), getSession: vi.fn() };
+  return {
+    loadPage: vi.fn(),
+    auth,
+    browser: { verifyOtp: vi.fn(), updateUser: vi.fn(), setSession: vi.fn() },
+    createLinkClient: vi.fn(() => ({ auth })),
+  };
+});
 
 vi.mock("@/lib/load-page", () => ({ loadPage }));
-vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth }) }));
+vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: browser }) }));
+vi.mock("@/lib/supabase/link-client", () => ({ createLinkClient }));
 
 import { UpdatePasswordForm } from "@/components/auth/UpdatePasswordForm";
 
 const INVALID = "Este enlace ya no sirve";
+const LINK_SESSION = { access_token: "acceso", refresh_token: "refresco" };
 const PROVIDER_TEXT = "provider text in English";
 const rejected = (status: number, code?: string) => ({
   error: { message: PROVIDER_TEXT, status, code },
@@ -21,6 +30,10 @@ beforeEach(() => {
   loadPage.mockReset();
   auth.verifyOtp.mockReset().mockResolvedValue({ error: null });
   auth.updateUser.mockReset().mockResolvedValue({ error: null });
+  auth.getSession.mockReset().mockResolvedValue({ data: { session: LINK_SESSION }, error: null });
+  browser.updateUser.mockReset();
+  browser.setSession.mockReset().mockResolvedValue({ error: null });
+  createLinkClient.mockClear();
 });
 
 const submit = (password = "secreta-1", confirm = password) => {
@@ -68,6 +81,42 @@ describe("UpdatePasswordForm", () => {
     expect(auth.verifyOtp.mock.invocationCallOrder[0]).toBeLessThan(
       auth.updateUser.mock.invocationCallOrder[0]
     );
+  });
+
+  // Entre un intento y otro, otra persona puede entrar en otra pestaña. Si la
+  // contraseña se guardara con la sesión del navegador, se le cambiaría a ella.
+  it("guarda con la sesión del enlace, nunca con la del navegador", async () => {
+    auth.updateUser.mockResolvedValueOnce(rejected(422, "same_password"));
+    render(<UpdatePasswordForm tokenHash="abc" />);
+    submit();
+    await screen.findByRole("alert");
+    expect(browser.setSession).not.toHaveBeenCalled();
+
+    submit("secreta-2");
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/portal/today"));
+    expect(browser.updateUser).not.toHaveBeenCalled();
+    expect(createLinkClient).toHaveBeenCalledTimes(1);
+    expect(browser.setSession).toHaveBeenCalledWith(LINK_SESSION);
+    expect(auth.updateUser.mock.invocationCallOrder[1]).toBeLessThan(
+      browser.setSession.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("si la contraseña cambió pero no se pudo entrar, lleva a iniciar sesión", async () => {
+    browser.setSession.mockResolvedValue(rejected(0));
+    render(<UpdatePasswordForm tokenHash="abc" />);
+    submit();
+
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/auth/login"));
+  });
+
+  it("si la sesión del enlace se pierde entre intentos, ofrece pedir otro", async () => {
+    auth.updateUser.mockResolvedValue(rejected(400));
+    render(<UpdatePasswordForm tokenHash="abc" />);
+    submit();
+
+    await screen.findByText(INVALID);
+    expect(loadPage).not.toHaveBeenCalled();
   });
 
   // Con un enlace vencido en un navegador donde otra persona tiene sesión,

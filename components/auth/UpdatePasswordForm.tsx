@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { AuthError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { createLinkClient } from "@/lib/supabase/link-client";
 import { loadPage } from "@/lib/load-page";
 import { newPasswordError } from "@/lib/auth/password";
 import { Button } from "@/components/ui/button";
@@ -17,8 +18,8 @@ const PASSWORD_REJECTED: Record<string, string> = {
   weak_password: "Elige una contraseña más segura.",
 };
 
-/** Supabase dijo que no al enlace. Sin red (0), con límite (429) o caído (5xx), el enlace puede seguir bien. */
-function isLinkRejected({ status = 0 }: AuthError): boolean {
+/** Supabase dijo que no. Sin red (0), con límite (429) o caído (5xx), reintentar puede servir. */
+function isRejected({ status = 0 }: AuthError): boolean {
   return status >= 400 && status < 500 && status !== 429;
 }
 
@@ -28,8 +29,9 @@ export function UpdatePasswordForm({ tokenHash }: { tokenHash: string | null }) 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [linkInvalid, setLinkInvalid] = useState(!tokenHash);
-  // El enlace se gasta al comprobarlo; un segundo intento de contraseña se lo salta.
-  const [verified, setVerified] = useState(false);
+  // La sesión del enlace, una vez comprobado. Comprobarlo lo gasta, así que un
+  // segundo intento de contraseña reutiliza ésta en vez de volver a pedirla.
+  const [verifiedClient, setVerifiedClient] = useState<ReturnType<typeof createLinkClient> | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,34 +42,41 @@ export function UpdatePasswordForm({ tokenHash }: { tokenHash: string | null }) 
     if (passwordError) return;
 
     setLoading(true);
-    const supabase = createClient();
+    const linkClient = verifiedClient ?? createLinkClient();
 
-    if (!verified) {
-      const { error: linkError } = await supabase.auth.verifyOtp({
+    if (!verifiedClient) {
+      const { error: linkError } = await linkClient.auth.verifyOtp({
         type: "recovery",
         token_hash: tokenHash,
       });
       if (linkError) {
-        // Aquí se termina, aunque haya una sesión abierta: puede ser de otra
-        // persona, y seguir le cambiaría a ella la contraseña.
-        if (isLinkRejected(linkError)) setLinkInvalid(true);
+        if (isRejected(linkError)) setLinkInvalid(true);
         else setError(TRY_AGAIN);
         setLoading(false);
         return;
       }
-      setVerified(true);
+      setVerifiedClient(linkClient);
     }
 
-    const { error: updateError } = await supabase.auth.updateUser({ password });
+    const { error: updateError } = await linkClient.auth.updateUser({ password });
     if (updateError) {
-      setError(PASSWORD_REJECTED[updateError.code ?? ""] ?? TRY_AGAIN);
+      const passwordRejected = PASSWORD_REJECTED[updateError.code ?? ""];
+      if (!passwordRejected && isRejected(updateError)) setLinkInvalid(true);
+      else setError(passwordRejected ?? TRY_AGAIN);
       setLoading(false);
       return;
     }
 
-    // Carga completa: comprobar el enlace pudo cambiar de persona en este
-    // navegador. El proxy lleva a cada quien a su inicio.
-    loadPage("/portal/today");
+    // Ya con la contraseña guardada, el navegador entra como la persona del
+    // enlace. Si eso falla, la contraseña nueva sirve para iniciar sesión.
+    const { data } = await linkClient.auth.getSession();
+    const signedIn = data.session
+      ? !(await createClient().auth.setSession(data.session)).error
+      : false;
+
+    // Carga completa: pudo cambiar de persona en este navegador. El proxy lleva
+    // a cada quien a su inicio.
+    loadPage(signedIn ? "/portal/today" : "/auth/login");
   }
 
   if (linkInvalid) {

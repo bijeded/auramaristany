@@ -15,5 +15,7 @@ export default async function UpdatePasswordPage({
   searchParams: Promise<{ token_hash?: string | string[] }>;
 }) {
   const { token_hash } = await searchParams;
-  return <UpdatePasswordForm tokenHash={typeof token_hash === "string" && token_hash ? token_hash : null} />;
+  const tokenHash = typeof token_hash === "string" && token_hash ? token_hash : null;
+  // `key`: otro enlace empieza de cero, sin la sesión del anterior.
+  return <UpdatePasswordForm key={tokenHash} tokenHash={tokenHash} />;
 }

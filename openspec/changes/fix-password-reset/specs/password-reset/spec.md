@@ -60,6 +60,10 @@ When the account service accepts the link but rejects the password, the person S
 - **THEN** the screen asks for a different one
 - **AND** submitting a different password succeeds
 
+#### Scenario: Someone else signs in between attempts
+- **WHEN** the first password is rejected, another account signs in from another tab, and the person submits again
+- **THEN** only the password of the link's account changes
+
 ### Requirement: An unusable link is explained
 When a link is expired, already used or incomplete, the screen SHALL say so in Spanish and offer to request a new one. It SHALL NOT change any password, including that of an account already signed in on that browser.
 

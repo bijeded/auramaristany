@@ -32,15 +32,18 @@ Supabase verifies a token hash without the verifier cookie, so the link works in
 
 ### D2. The link is verified on submit, not on open
 
-The page only reads `token_hash` and shows the form. On submit, `UpdatePasswordForm` checks the password rule, then calls `verifyOtp({ type: "recovery", token_hash })`, then `updateUser({ password })`.
+The page only reads `token_hash` and shows the form. On submit, `UpdatePasswordForm` checks the password rule, then calls `verifyOtp({ type: "recovery", token_hash })`, then `updateUser({ password })`, and only then signs the browser in.
 
 - *Supabase's documented `/auth/confirm` route* verifies on GET: a scanner uses up the link, and opening it signs the person in before they choose a password.
 
-### D3. `updateUser` runs only after this form verified this link
+### D3. The link's session stays in memory until the password is saved
 
-`verifyOtp` uses up the token, so a retry after a rejected password must skip it. The form keeps a `verified` flag, set only when its own `verifyOtp` succeeds.
+`verifyOtp` and `updateUser` run on a client whose session lives only in memory (`lib/supabase/link-client.ts`), not in the cookies. `verifyOtp` uses up the token, so the form keeps that client for a retry after a rejected password. Once the password is saved, the session is copied to the cookies and the app loads.
 
-It never falls back to "there is a session, so continue". In a shared browser, that would change the signed-in person's password using someone else's expired link.
+`updateUser` takes no account: it changes whoever owns the client's current session.
+
+- *The cookie client plus a "link verified" flag* (the first version, replaced after the security review): between a rejected password and the retry, someone else can sign in from another tab, and the retry would change their password.
+- *Comparing user ids before `updateUser`:* leaves a gap between the check and the call.
 
 ### D4. One helper decides what a safe destination is
 
@@ -58,6 +61,8 @@ Callers apply the `/portal/today` default; registration uses `null` to leave the
 | `verifyOtp` with `otp_expired` or another rejection of the link | Link no longer valid, button to request another |
 | `same_password` | Asks for a different password |
 | `weak_password` | Asks for a stronger password |
+| `updateUser` with any other rejection, such as a lost session | Link no longer valid, button to request another |
+| Password saved, but the browser can't be signed in | The sign-in screen, where the new password works |
 | Network or server failure in either call | Generic "try again"; the form stays, and the link is not called invalid |
 
 ## Risks / Trade-offs

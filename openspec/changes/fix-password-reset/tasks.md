@@ -24,7 +24,7 @@
 
 - [x] 4.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`; verify all pass.
 - [x] 4.2 Check both reset screens in the built-in browser at desktop width and ~375px: form, each error, and the invalid-link state. Verify no overflow and no console errors.
-- [ ] 4.3 Runtime check against the real Supabase project without sending email: generate a recovery link for a seeded client with the admin API and open it on the local server. The maintainer types the passwords. Verify that reloading doesn't use up the link, a new password signs in and lands on Hoy, the old one fails, and reusing the link shows the invalid message. Repeat with another seeded client signed in and verify only the link's account changes. Then restore the seed password the same way.
+- [ ] 4.3 Runtime check against the real Supabase project without sending email. Sign in on the local server as one seeded client, then open a recovery link generated with the admin API for another. The maintainer types the passwords. Verify that reloading doesn't use up the link, the new password lands on Hoy as the link's account, the old one fails for that account, the first client's password still works, and reusing the link shows the invalid message. Then restore the seed password with the admin API.
 - [ ] 4.4 Run `/security-review` (auth surface). Verify each finding is fixed or dismissed with a reason in the PR body.
 - [ ] 4.5 Open the PR with the silent-defect flag (none touched; state whether `/code-review` ran) and the pending template step. Verify CI is green, then squash-merge.
 

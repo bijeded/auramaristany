@@ -38,6 +38,6 @@ None. No existing spec covers sign-in, registration or password reset.
 - **Sensitive surface: auth.** `/security-review` runs before the PR. No RLS, service-role, webhook, money or migration changes, and no fan-out.
 - **Review rules touched:** 2 (the account comes from the link Supabase verifies, never from an id in the page), 4 (`next` is untrusted input, checked on the server in the callback), 6 (raw provider errors never reach the person).
 - **Silent-defect surface:** none.
-- **New:** `app/auth/reset-password/update/page.tsx`, `components/auth/UpdatePasswordForm.tsx`, `lib/auth/next-path.ts`, `lib/auth/password.ts`, and their tests.
+- **New:** `app/auth/reset-password/update/page.tsx`, `components/auth/UpdatePasswordForm.tsx`, `lib/auth/next-path.ts`, `lib/auth/password.ts`, `lib/supabase/link-client.ts`, and tests.
 - **Changed:** `components/auth/ResetPasswordForm.tsx`, `LoginForm.tsx`, `RegisterForm.tsx`, `app/auth/callback/route.ts`, and `BACKLOG.md` (L8 gets a check on the email template).
 - **Supabase dashboard:** the "Reset password" email template. No new dependencies or environment variables.
