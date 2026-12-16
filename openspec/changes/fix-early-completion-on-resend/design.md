@@ -25,6 +25,8 @@ Between steps 1 and 2, read `invoices` by `stripe_invoice_id`. If a row exists, 
 
 This does not break rule 16. In this branch, a recorded renewal invoice proves that its Stripe call, if it needed one, already succeeded, because the record is only written afterwards. If the Stripe call fails, nothing is recorded and the retry goes through the full path again.
 
+That proof needs the webhook to be the only writer of renewal invoices, and it was not: `scripts/backfill-first-invoices.ts` inserted any missing paid invoice, renewals included, without calling Stripe or advancing the month. Run while a final invoice was still being retried, it would have made that retry return early, and month 7 would be charged. The script now inserts only first invoices (`subscription_create`), which is what its name and its original design say. `/security-review` found this.
+
 Alternatives rejected:
 
 - **Move the Stripe call after `record_invoice_and_advance`.** This is the failure rule 16 exists to prevent: month 7 would be charged.

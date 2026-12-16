@@ -13,6 +13,7 @@ This must be fixed before live payments. No current subscription is affected: on
 - Before scheduling the end of a fixed-term plan, the webhook checks whether the invoice is already recorded. If it is, it responds successfully and does nothing else, in Stripe or in the database.
 - If that check fails, the webhook responds with an error so Stripe retries. It never guesses.
 - Scheduling the end for a genuinely new final invoice is unchanged: Stripe first, then the record.
+- The backfill script records only first invoices, as its name says. Otherwise a renewal it recorded would look already processed (added during implementation, see design D1).
 - Review rule 16 in `CLAUDE.md` gains one sentence saying when a read-only check may come before the outward call.
 
 **Non-goals**
@@ -34,7 +35,7 @@ None.
 
 ## Impact
 
-- **Code:** the renewal branch of `handleInvoicePaid` in `lib/webhooks/stripe-handlers.ts`, and `__tests__/webhooks.test.ts`.
+- **Code:** the renewal branch of `handleInvoicePaid` in `lib/webhooks/stripe-handlers.ts`, `scripts/backfill-first-invoices.ts`, and `__tests__/webhooks.test.ts`.
 - **Docs:** `CLAUDE.md`, rule 16.
 - **Sensitive surface:** yes, webhooks and money. `/security-review` is required. No fan-out.
 - **Silent-defect surface:** yes, cancellation state. `/code-review` is required.
