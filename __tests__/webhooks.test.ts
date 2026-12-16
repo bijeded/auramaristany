@@ -957,6 +957,22 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
     );
   });
 
+  // La consulta de arriba no cubre esto: la factura es nueva. Programar otra vez
+  // el fin de una suscripción que Stripe ya borró daría 400 en cada reintento.
+  it("otra factura nueva con el fin ya programado no vuelve a llamar a Stripe", async () => {
+    const ending = fixedTermSub(6);
+    selectEqSingleMock.mockReturnValue({
+      ...ending,
+      data: { ...ending.data, completed_at: "2026-07-01T00:00:00Z" },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
+
+    await handleInvoicePaid(renewalInvoice());
+
+    expect(stripeUpdateMock).not.toHaveBeenCalled();
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+  });
+
   it("si no se puede comprobar la factura, falla sin tocar nada para que Stripe reintente", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
