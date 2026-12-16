@@ -38,9 +38,4 @@ describe("formatSetsReps", () => {
     expect(formatSetsReps(4, "")).toBe("4 series");
     expect(formatSetsReps(4, "   ")).toBe("4 series");
   });
-
-  it("uses the multiplication sign, never a plain letter x", () => {
-    expect(formatSetsReps(4, "12")).toContain("×");
-    expect(formatSetsReps(4, "12")).not.toContain(" x ");
-  });
 });

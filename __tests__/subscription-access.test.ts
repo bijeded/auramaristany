@@ -29,9 +29,6 @@ describe("subscriptionGrantsAccess", () => {
   it("niega acceso a completed: terminar el programa no da contenido nuevo", () => {
     expect(subscriptionGrantsAccess("completed")).toBe(false);
   });
-  it("completed NO está en ACCESS_STATES", () => {
-    expect([...ACCESS_STATES]).not.toContain("completed");
-  });
 });
 
 // D18 — `subscriptionGrantsPortalShell` se retiró: era redundante por

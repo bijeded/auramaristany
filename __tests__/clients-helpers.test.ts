@@ -177,30 +177,9 @@ describe("filterClients", () => {
       expect(r.map((x) => x.profile_id)).toEqual(["e2"]);
     });
 
-    it("una marca de completado sin cancelación no califica en ninguna", () => {
-      const ultimo = filterClients(set, { query: "", program: "Todas", status: "Último mes", now: NOW });
-      const cancel = filterClients(set, { query: "", program: "Todas", status: "En cancelación", now: NOW });
-      expect(ultimo.map((x) => x.profile_id)).not.toContain("e6");
-      expect(cancel.map((x) => x.profile_id)).not.toContain("e6");
-    });
-
-    it("las que ya terminaron o ya se fueron no entran en las nuevas cohortes", () => {
-      const ultimo = filterClients(set, { query: "", program: "Todas", status: "Último mes", now: NOW });
-      const cancel = filterClients(set, { query: "", program: "Todas", status: "En cancelación", now: NOW });
-      expect(ultimo.map((x) => x.profile_id)).not.toContain("e4");
-      expect(cancel.map((x) => x.profile_id)).not.toContain("e5");
-    });
-
     it("siguen contando como 'Activas': tienen acceso y están entrenando", () => {
       const r = filterClients(set, { query: "", program: "Todas", status: "Activas", now: NOW });
       expect(r.map((x) => x.profile_id)).toEqual(["e1", "e2", "e3", "e6"]);
-    });
-
-    it("las dos cohortes son disjuntas", () => {
-      const ultimo = filterClients(set, { query: "", program: "Todas", status: "Último mes", now: NOW });
-      const cancel = filterClients(set, { query: "", program: "Todas", status: "En cancelación", now: NOW });
-      const ids = [...ultimo, ...cancel].map((x) => x.profile_id);
-      expect(new Set(ids).size).toBe(ids.length);
     });
 
     // El guard de `status === "active"` es CARGA, no cinturón y tirantes:

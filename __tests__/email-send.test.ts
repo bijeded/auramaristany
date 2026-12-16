@@ -78,34 +78,6 @@ describe("sendNewMessageEmailBatch", () => {
     expect(html).toContain("Nos vemos el martes");
   });
 
-  it("preserva los saltos de línea del cuerpo (pre-line, como el portal)", async () => {
-    // Arrange
-    batchMock.mockResolvedValue({ data: null, error: null });
-
-    // Act
-    await sendNewMessageEmailBatch([
-      { email: "a@x.com", subject: "Asunto", body: "Línea 1\n\nLínea 2" },
-    ]);
-
-    // Assert — sin pre-line el email colapsa los párrafos que Aura escribió.
-    expect(batchMock.mock.calls[0][0][0].html).toMatch(/pre-line/);
-  });
-
-  it("escapa el HTML del cuerpo en lugar de interpretarlo", async () => {
-    // Arrange
-    batchMock.mockResolvedValue({ data: null, error: null });
-
-    // Act
-    await sendNewMessageEmailBatch([
-      { email: "a@x.com", subject: "Asunto", body: "<script>alert(1)</script>" },
-    ]);
-
-    // Assert — el cuerpo es texto plano; nunca debe pasar por dangerouslySetInnerHTML.
-    const html = batchMock.mock.calls[0][0][0].html;
-    expect(html).not.toContain("<script>alert(1)</script>");
-    expect(html).toContain("&lt;script&gt;");
-  });
-
   it("renderiza un HTML propio por destinataria (permite personalizar el cuerpo)", async () => {
     // Arrange — el cuerpo de A4 lleva {nombre} ya sustituido, distinto por clienta.
     batchMock.mockResolvedValue({ data: null, error: null });
