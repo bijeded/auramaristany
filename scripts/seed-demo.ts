@@ -140,6 +140,7 @@ const VARIANT = {
   SF_PRINC: '00000000-0000-0000-0002-000000000008',
   SF_INT: '00000000-0000-0000-0002-000000000009',
   SF_AVZ: '00000000-0000-0000-0002-000000000010',
+  CM_AVZ_POCO: '00000000-0000-0000-0002-000000000011',
 } as const
 
 const VARIANT_LABEL: Record<string, string> = {
@@ -153,6 +154,7 @@ const VARIANT_LABEL: Record<string, string> = {
   [VARIANT.SF_PRINC]: 'Strong & Fit Principiante',
   [VARIANT.SF_INT]: 'Strong & Fit Intermedio',
   [VARIANT.SF_AVZ]: 'Strong & Fit Avanzado',
+  [VARIANT.CM_AVZ_POCO]: 'CuarentaMás Esencial Avanzado',
 }
 
 // ── Escenarios ──────────────────────────────────────────────────────────────
@@ -224,6 +226,9 @@ type ClientDef = {
   scenario: Scenario
   /** Meses ya cobrados/consumidos. Para CuarentaMás el máximo es 6. */
   monthsElapsed: number
+  /** Mes de contenido que abre en su variante. Sin él abre el Mes 1, diga lo que
+   *  diga `monthsElapsed`. */
+  contentOrdinal?: number
   /** Día del periodo vigente en que estamos hoy (escenarios vivos) o días que
    *  lleva cerrado el periodo (escenarios muertos). Nunca 0: la aritmética de
    *  rejilla no tiene celda para una fecha anterior al inicio del periodo. */
@@ -234,8 +239,9 @@ type ClientDef = {
 
 /**
  * 32 clientes. Reglas de reparto:
- *   - 3 por variante + 2 casos sueltos. CuarentaMás Esencial Avanzado no tiene
- *     clientes demo.
+ *   - 2 o 3 por variante + 1 sin suscripción.
+ *   - CuarentaMás Esencial Avanzado: cada una abre el mes que dice su avance
+ *     (2, 3 y 4), para enseñar cómo cambian los pilares.
  *   - CuarentaMás y CuarentaMás Extra: sólo nombres de mujer (es su público).
  *   - Strong & Fit: mujeres y hombres, todos con nombres en español.
  *   - La mayoría activas; el resto reparte los estados menos comunes.
@@ -249,7 +255,6 @@ const clients: ClientDef[] = [
   // ── CuarentaMás Integral Principiante ──────────────────────────
   { name: 'Valentina Castro Herrera', email: 'valen.castro@test.aura.mx', phone: '5215512340004', variantId: VARIANT.CM_PRINC_SUF, scenario: 'active', monthsElapsed: 3, dayOffset: 18, profession: 'Diseñadora gráfica' },
   { name: 'Daniela Morales Vega', email: 'dani.morales@test.aura.mx', phone: '5215512340005', variantId: VARIANT.CM_PRINC_SUF, scenario: 'past_due', monthsElapsed: 4, dayOffset: 22, profession: 'Médica general' },
-  { name: 'Ana Lucía Bautista Ponce', email: 'analu.bautista@test.aura.mx', phone: '5215512340006', variantId: VARIANT.CM_PRINC_SUF, scenario: 'canceled', monthsElapsed: 2, dayOffset: 26, profession: 'Recepcionista', cancellation: { reason: 'no_tengo_tiempo', source: 'voluntary' } },
 
   // ── CuarentaMás Esencial Intermedio ──────────────────────────────────
   { name: 'Lucía Jiménez Soto', email: 'lucia.jimenez@test.aura.mx', phone: '5215512340007', variantId: VARIANT.CM_INT_POCO, scenario: 'active', monthsElapsed: 5, dayOffset: 9, profession: 'Abogada' },
@@ -259,18 +264,21 @@ const clients: ClientDef[] = [
   // ── CuarentaMás Integral Intermedio ────────────────────────────
   { name: 'Mariana López Cervantes', email: 'mariana.lopez@test.aura.mx', phone: '5215512340010', variantId: VARIANT.CM_INT_SUF, scenario: 'active', monthsElapsed: 4, dayOffset: 7, profession: 'Nutrióloga' },
   { name: 'Beatriz Cordero Lomelí', email: 'bea.cordero@test.aura.mx', phone: '5215512340011', variantId: VARIANT.CM_INT_SUF, scenario: 'completing', monthsElapsed: 6, dayOffset: 11, profession: 'Bibliotecaria' },
-  { name: 'Norma Ledesma Quiroz', email: 'norma.ledesma@test.aura.mx', phone: '5215512340012', variantId: VARIANT.CM_INT_SUF, scenario: 'canceled', monthsElapsed: 3, dayOffset: 40, profession: 'Comerciante', cancellation: { reason: 'no_veo_resultados', source: 'voluntary' } },
 
   // ── CuarentaMás Integral Avanzado ──────────────────────────────
   { name: 'Natalia Gutiérrez Ríos', email: 'natalia.gutierrez@test.aura.mx', phone: '5215512340013', variantId: VARIANT.CM_AVZ_SUF, scenario: 'completed', monthsElapsed: 6, dayOffset: 14, profession: 'Arquitecta' },
   { name: 'Paulina Escobar Nájera', email: 'pau.escobar@test.aura.mx', phone: '5215512340014', variantId: VARIANT.CM_AVZ_SUF, scenario: 'active', monthsElapsed: 2, dayOffset: 24, profession: 'Instructora de yoga' },
   { name: 'Leticia Zamora Aparicio', email: 'lety.zamora@test.aura.mx', phone: '5215512340015', variantId: VARIANT.CM_AVZ_SUF, scenario: 'active', monthsElapsed: 5, dayOffset: 6, profession: 'Notaria' },
 
+  // ── CuarentaMás Esencial Avanzado ─────────────────────────────
+  { name: 'Ana Lucía Bautista Ponce', email: 'analu.bautista@test.aura.mx', phone: '5215512340006', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 2, contentOrdinal: 2, dayOffset: 10, profession: 'Recepcionista' },
+  { name: 'Norma Ledesma Quiroz', email: 'norma.ledesma@test.aura.mx', phone: '5215512340012', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 3, contentOrdinal: 3, dayOffset: 19, profession: 'Comerciante' },
+  { name: 'Guadalupe Serrano Mata', email: 'lupita.serrano@test.aura.mx', phone: '5215512340019', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 4, contentOrdinal: 4, dayOffset: 5, profession: 'Trabajadora social' },
+
   // ── CuarentaMás Extra Intermedio (mensual abierta) ────────────────────────
   { name: 'Carmen Flores Pacheco', email: 'carmen.flores@test.aura.mx', phone: '5215512340016', variantId: VARIANT.CME_INT, scenario: 'active', monthsElapsed: 3, dayOffset: 13, profession: 'Enfermera' },
   { name: 'Isabel Vargas Espinoza', email: 'isabel.vargas@test.aura.mx', phone: '5215512340017', variantId: VARIANT.CME_INT, scenario: 'active', monthsElapsed: 8, dayOffset: 21, profession: 'Psicóloga' },
   { name: 'Claudia Núñez Aguilar', email: 'claudia.nunez@test.aura.mx', phone: '5215512340018', variantId: VARIANT.CME_INT, scenario: 'incomplete', monthsElapsed: 1, dayOffset: 2, profession: 'Chef' },
-  { name: 'Guadalupe Serrano Mata', email: 'lupita.serrano@test.aura.mx', phone: '5215512340019', variantId: VARIANT.CME_INT, scenario: 'canceled', monthsElapsed: 4, dayOffset: 55, profession: 'Trabajadora social', cancellation: { reason: 'otro', detail: 'Me mudé de ciudad y estoy reacomodando mis horarios.', source: 'voluntary' } },
 
   // ── CuarentaMás Extra Avanzado (mensual abierta) ──────────────────────────
   { name: 'Rosa Hernández Medina', email: 'rosa.hernandez@test.aura.mx', phone: '5215512340020', variantId: VARIANT.CME_AVZ, scenario: 'active', monthsElapsed: 12, dayOffset: 16, profession: 'Profesora universitaria' },
@@ -555,6 +563,7 @@ async function main() {
         current_period_end: periodEnd.toISOString(),
         cancel_at_period_end: cancelAtPeriodEnd,
         months_elapsed: c.monthsElapsed,
+        ...(c.contentOrdinal ? { content_variant_id: c.variantId, content_ordinal: c.contentOrdinal } : {}),
         enrollment_date: enrollment.toISOString().split('T')[0],
         completed_at: completionScheduled ? periodStart.toISOString() : null,
       })
