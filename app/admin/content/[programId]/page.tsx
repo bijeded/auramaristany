@@ -21,7 +21,6 @@ export default async function AdminProgramPage({
 
   return (
     <div className="p-8 max-w-4xl">
-      {/* Breadcrumb */}
       <nav
         className="flex items-center gap-2 mb-6 font-body"
         style={{ fontSize: 13, color: "var(--gris-suave)" }}
@@ -33,7 +32,6 @@ export default async function AdminProgramPage({
         <span style={{ color: "var(--negro)", fontWeight: 600 }}>{program.name}</span>
       </nav>
 
-      {/* Header */}
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="font-head" style={{ fontSize: 26, fontWeight: 700 }}>

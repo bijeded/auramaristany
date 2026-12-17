@@ -6,14 +6,8 @@ export interface FinanceSubRow {
   price_mxn: number;
   variant_name: string;
   /**
-   * D17 — las tres señales del ciclo de vida. Sin ellas el dashboard no podía
-   * distinguir una suscripción que renueva de una que se está acabando, y le
-   * sumaba a Aura dinero que no va a llegar.
-   *
-   * `status` viaja aunque hoy la consulta filtre por `active`: la derivación se
-   * llama con el valor real y no con una suposición sobre el filtro. Si algún día
-   * se ensancha la consulta, las filas nuevas caen en el balde que les toque
-   * —incluido `excluded`— en vez de desaparecer sin que nadie lo note.
+   * Las señales del ciclo de vida. `status` viaja aunque la consulta filtre `active`, para que una
+   * consulta más ancha reparta bien en vez de perder filas.
    */
   status: SubscriptionStatus;
   cancel_at_period_end: boolean;
@@ -29,31 +23,15 @@ export interface OutcomePartition {
   /** Baja voluntaria agotando su periodo. */
   cancelling: FinanceSubRow[];
   /**
-   * Ni cobra ni está terminando: ya terminó. Hoy siempre vacío —la consulta
-   * filtra por `active`—, y existe justo para que eso no haga falta creerlo: sin
-   * este balde, ensanchar la consulta dejaría caer filas de las tres cohortes en
-   * silencio mientras el headcount seguía contándolas, que es exactamente la
-   * divergencia callada que este cambio viene a quitar. La suma de los cuatro es
-   * el total de entrada SIEMPRE, no sólo mientras el filtro coopere.
+   * Ni cobra ni está terminando. Hoy siempre vacío (la consulta filtra `active`); existe para que
+   * los cuatro baldes sumen siempre el total.
    */
   excluded: FinanceSubRow[];
 }
 
 /**
- * Reparte las suscripciones activas en las tres cohortes, en UNA pasada.
- *
- * No decide nada por su cuenta: le pregunta a `deriveCancellationState`, la
- * misma función que usa el portal y el listado de clientes. Ésa es la razón de
- * que exista — "¿esta suscripción se está acabando?" vive repartida entre
- * `status`, `completed_at` y `cancel_at_period_end`, y cada lector que se lo
- * deduzca por su cuenta se equivoca en un subconjunto distinto (L2c lo cazó
- * tres veces, y una cuarta llegó a producción). El orden también importa: la
- * bandera hay que mirarla DESPUÉS de la completion, porque quien se gradúa la
- * trae puesta igual; eso ya está resuelto dentro de la derivación.
- *
- * Una pasada y un solo balde por fila hacen que el invariante del dashboard
- * —las tres tarjetas reparten la ventana sin solaparse— sea cierto por
- * construcción, no por que quien las escriba se acuerde.
+ * Reparte en las tres cohortes en una pasada, preguntando a `deriveCancellationState` (regla 13):
+ * un balde por fila, así las tarjetas nunca se solapan.
  */
 export function partitionByOutcome(rows: FinanceSubRow[]): OutcomePartition {
   const out: OutcomePartition = { billing: [], completing: [], cancelling: [], excluded: [] };
@@ -86,13 +64,8 @@ export interface RecentPaymentRow {
 }
 
 /**
- * Fila de invoice para la tarjeta "Ingresos por variante".
- *
- * Deliberadamente SIN `invoice_date`: esa cifra es histórica completa, sin
- * ventana, así que la fecha no participa. `FinanceInvoiceRow` (que sí la lleva)
- * es de la ventana de 12 meses de "Ingresos por mes" y no debe reutilizarse
- * aquí — compartir el tipo invitaría a compartir la consulta, y ésa es
- * justamente la que no puede cambiar de significado.
+ * Fila para "Ingresos por variante": histórico completo, sin `invoice_date`. No reutilizar
+ * `FinanceInvoiceRow`, que es de la ventana de 12 meses.
  */
 export interface FinanceVariantInvoiceRow {
   amount_paid: number;       // en pesos
@@ -102,10 +75,6 @@ export interface FinanceVariantInvoiceRow {
 export interface MonthRevenue { key: string; label: string; total: number }
 export interface VariantCount { variant: string; count: number }
 export interface VariantRevenue { variant: string; total: number }
-
-// ---------------------------------------------------------------------------
-// Task 1: formatMXN
-// ---------------------------------------------------------------------------
 
 const MXN = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -118,17 +87,9 @@ export function formatMXN(n: number): string {
   return MXN.format(Math.round(n));
 }
 
-// ---------------------------------------------------------------------------
-// Task 2: computeMRR
-// ---------------------------------------------------------------------------
-
 export function computeMRR(subs: { price_mxn: number }[]): number {
   return subs.reduce((sum, s) => sum + s.price_mxn, 0);
 }
-
-// ---------------------------------------------------------------------------
-// Task 3: groupRevenueByMonth
-// ---------------------------------------------------------------------------
 
 function monthKey(d: Date): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -156,10 +117,6 @@ export function groupRevenueByMonth(
   return buckets;
 }
 
-// ---------------------------------------------------------------------------
-// Task 4: groupClientsByVariant
-// ---------------------------------------------------------------------------
-
 export function groupClientsByVariant(subs: { variant_name: string }[]): VariantCount[] {
   const counts = new Map<string, number>();
   for (const s of subs) counts.set(s.variant_name, (counts.get(s.variant_name) ?? 0) + 1);
@@ -168,15 +125,9 @@ export function groupClientsByVariant(subs: { variant_name: string }[]): Variant
     .sort((a, b) => b.count - a.count);
 }
 
-// ---------------------------------------------------------------------------
-// dashboard-revenue-by-variant: groupRevenueByVariant + orderRevenueByClientsOrder
-// ---------------------------------------------------------------------------
-
 /**
- * Ingreso histórico por variante. Cifra de DINERO (ADR 0004): cuenta lo que se
- * cobró, sin importar si la suscripción que lo produjo sigue viva. Su tarjeta
- * vecina, "Clientes por variante", es cifra de PERSONAS y cuenta acceso actual;
- * que las dos discrepen es intencional, no un desajuste que haya que cuadrar.
+ * Ingreso histórico por variante. Cifra de DINERO (ADR 0004): no coincide con "Clientes por
+ * variante", que cuenta personas, y no tiene por qué.
  */
 export function groupRevenueByVariant(invoices: FinanceVariantInvoiceRow[]): VariantRevenue[] {
   const totals = new Map<string, number>();
@@ -190,15 +141,8 @@ export function groupRevenueByVariant(invoices: FinanceVariantInvoiceRow[]): Var
 }
 
 /**
- * Ordena el ingreso siguiendo el orden de la tarjeta de clientes, y agrega al
- * final las variantes que sólo existen del lado del dinero (clientes ya
- * terminados, ingreso histórico vivo) por total descendente.
- *
- * El orden compartido es lo que hace legible la comparación entre las dos
- * tarjetas: ordenarlas por separado, cada una por su propia medida, produce dos
- * listas que comparten etiquetas y sugieren una correspondencia fila-a-fila que
- * no existe. La alineación vale arriba, donde está el traslape, y se pierde
- * abajo — a propósito.
+ * Sigue el orden de la tarjeta de clientes, para que las dos se lean lado a lado; las variantes que
+ * sólo tienen ingreso van al final, por total.
  */
 export function orderRevenueByClientsOrder(
   revenue: VariantRevenue[],
@@ -217,10 +161,6 @@ export function orderRevenueByClientsOrder(
   const revenueOnly = Array.from(byVariant.values()).sort((a, b) => b.total - a.total);
   return [...shared, ...revenueOnly];
 }
-
-// ---------------------------------------------------------------------------
-// Task 6 / D17: computeRenewalsWithinDays
-// ---------------------------------------------------------------------------
 
 export function computeRenewalsWithinDays(
   subs: { current_period_end: string | null; price_mxn: number }[],
@@ -241,10 +181,6 @@ export function computeRenewalsWithinDays(
   return { count, amount };
 }
 
-// ---------------------------------------------------------------------------
-// Task 3 (payments): PaymentRow + filterPaymentsByStatus
-// ---------------------------------------------------------------------------
-
 export interface PaymentRow {
   invoice_date: string;          // ISO (timestamptz)
   profile_id: string | null;
@@ -257,12 +193,7 @@ export interface PaymentRow {
 
 export type PaymentStatusFilter = "todos" | "paid" | "open" | "void" | "uncollectible";
 
-// ---------------------------------------------------------------------------
-// dashboard-cancellation-charts: groupChurnByVariant + groupCancellationReasons
-// ---------------------------------------------------------------------------
-
-/** Fila de suscripción para "Cancelaciones por variante". Sin importe: la carta
- *  cuenta personas que se fueron, no pesos. */
+/** Fila para "Cancelaciones por variante": cuenta personas, sin importe. */
 export interface ChurnSubRow {
   status: SubscriptionStatus;
   variant_name: string;
@@ -277,8 +208,7 @@ export interface VariantChurn {
   rate: number;
 }
 
-/** Fila de encuesta para "Razones de cancelación". Sólo el motivo: `detail` es
- *  texto libre y un agregado no tiene dónde ponerlo (regla 18). */
+/** Fila para "Razones de cancelación": sólo el motivo, sin el `detail` libre. */
 export interface ReasonSurveyRow {
   reason: CancellationReason;
 }
@@ -292,28 +222,11 @@ export interface ReasonCount {
 }
 
 /**
- * Los estados que cuentan como "alguna vez fue cliente" — el denominador de la
- * tasa de fuga.
- *
- * `Record<string, true>` y consulta con default `false`, no una unión: es la
- * regla 8 al pie. El CHECK de `subscriptions.status` trae NUEVE valores
- * (migración 017) y un estado que exista en la base y no aquí tiene que caerse
- * de los dos lados dejando la carta en pie, nunca tumbarla ni blanquearla.
- *
- * `incomplete` e `incomplete_expired` quedan FUERA, y esto es la parte que
- * carga el peso: son checkouts abandonados. Nadie fue cliente, nadie recibió
- * contenido y no hay de dónde irse. Contarlos infla cada denominador con gente
- * que nunca llegó y arrastra toda tasa hacia cero — la carta leería "aquí no se
- * va nadie" justo cuando la fuga es peor. Están nombrados y comentados en vez
- * de simplemente ausentes para que nadie lea la omisión como un descuido.
- *
- * `completed` sí cuenta: quien se gradúa fue cliente de verdad, sólo que no se
- * fue. Del numerador la excluye `isChurned`.
- *
- * `unpaid` cuenta AQUÍ y no en el numerador: el listado de clientes ya archiva
- * `past_due` y `unpaid` juntas bajo "Vencidas" y pinta `unpaid` como "Impaga"
- * en ámbar. Tratarla como baja contradiría un filtro que Aura ya usa, y
- * duplicaría a las que acaben cancelando de verdad con su fila `pago_fallido`.
+ * Los estados que cuentan como "alguna vez fue cliente", el denominador de la fuga. `Record` con
+ * default `false`: un estado desconocido no cuenta (regla 8).
+ * Fuera `incomplete` e `incomplete_expired`: checkouts abandonados, que llevarían la tasa a cero.
+ * Dentro `completed` (fue cliente; `isChurned` la saca del numerador) y `unpaid` (el listado la
+ * trata como vencida, no como baja).
  */
 const EVER_SUBSCRIBED: Record<string, true> = {
   active: true,
@@ -329,15 +242,8 @@ const EVER_SUBSCRIBED: Record<string, true> = {
 } satisfies Partial<Record<SubscriptionStatus, true>>;
 
 /**
- * Bajas y tasa de fuga por variante, histórico completo.
- *
- * Cifra de PERSONAS de los dos lados, pero de dos poblaciones distintas: el
- * numerador cuenta quién se fue y el denominador quién llegó (graduadas
- * incluidas). No es una cifra de dinero — una baja no devuelve lo cobrado
- * (ADR 0004).
- *
- * La consulta no filtra nada: reparte aquí, donde está probado. El numerador
- * sale SIEMPRE de `isChurned`, nunca de un `status === "canceled"` en línea.
+ * Bajas y tasa de fuga por variante, histórico completo. Personas, no dinero (ADR 0004): el
+ * numerador sale de `isChurned` y el denominador de `EVER_SUBSCRIBED`.
  */
 export function groupChurnByVariant(rows: ChurnSubRow[]): VariantChurn[] {
   const tally = new Map<string, { churned: number; everSubscribed: number }>();
@@ -366,16 +272,7 @@ export function groupChurnByVariant(rows: ChurnSubRow[]): VariantChurn[] {
     .sort((a, b) => b.churned - a.churned || a.variant.localeCompare(b.variant, "es"));
 }
 
-/**
- * Reparto de motivos de baja, histórico completo.
- *
- * Incluye `pago_fallido` —baja involuntaria que escribe el webhook cuando el
- * dunning agota reintentos— porque es el único motivo con remedio operativo: se
- * persigue una tarjeta nueva, no un cambio de opinión.
- *
- * Las etiquetas vienen de `cancellationReasonLabel`, no de una segunda tabla
- * escrita para esta carta (regla 8).
- */
+/** Motivos de baja, histórico completo. Incluye `pago_fallido`, el único con remedio operativo. */
 export function groupCancellationReasons(rows: ReasonSurveyRow[]): ReasonCount[] {
   if (rows.length === 0) return [];
 
@@ -392,18 +289,7 @@ export function groupCancellationReasons(rows: ReasonSurveyRow[]): ReasonCount[]
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "es"));
 }
 
-/**
- * El texto de la fila: `"3 (25%)"`.
- *
- * Vive aquí y no en `VariantBarList` para que el componente siga sin saber qué
- * carta está pintando — recibe `value` (la barra) y `display` (ya formateado), y
- * no necesita ni un `formatMXN` opcional ni una bandera de "¿soy la del
- * dinero?".
- *
- * Enteros a propósito: una tasa es la forma del problema, no una cifra
- * contable, y `24.7%` promete una precisión que el tamaño de la muestra no
- * sostiene.
- */
+/** El texto de la fila, `"3 (25%)"`. Enteros: la muestra no sostiene decimales. */
 export function countWithShare(count: number, pct: number): string {
   return `${count} (${pct}%)`;
 }

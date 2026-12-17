@@ -16,8 +16,7 @@ export function ProgressView({
   performance: PerfExercise[];
   history: HistoryListItem[];
   photos: PhotoItem[];
-  /** D12 — viene del servidor: leer el reloj aquí daba un texto en el render
-   *  del servidor (UTC) y otro al hidratar en la zona del navegador. */
+  /** Viene del servidor: calculada aquí, el render del servidor y la hidratación no coincidirían. */
   dateLabel: string;
 }) {
   const [tab, setTab] = useState<"desempeno" | "fotos">("desempeno");

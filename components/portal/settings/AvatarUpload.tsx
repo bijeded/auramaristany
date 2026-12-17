@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { compressImage } from "@/lib/portal/photo-compress";
 
-// Lado mayor máximo del avatar (px). Garantiza ancho ≤ 800 y comprime a JPEG.
+// Lado mayor máximo del avatar, en px.
 const AVATAR_MAX_DIMENSION = 800;
 
 function initials(name: string): string {

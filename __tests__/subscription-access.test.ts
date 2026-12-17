@@ -22,20 +22,13 @@ describe("subscriptionGrantsAccess", () => {
     expect([...ACCESS_STATES]).toEqual(["active", "trialing", "past_due"]);
   });
 
-  // L2c — la comprobación estricta NO se ensancha. Todo camino que sirve
-  // contenido de entrenamiento pasa por aquí, así que meter `completed` en
-  // ACCESS_STATES le daría contenido nuevo a quien ya no paga, por nueve
-  // llamadores a la vez.
+  // Todo camino que sirve contenido pasa por aquí: `completed` en ACCESS_STATES daría contenido a quien ya no paga.
   it("niega acceso a completed: terminar el programa no da contenido nuevo", () => {
     expect(subscriptionGrantsAccess("completed")).toBe(false);
   });
 });
 
-// D18 — `subscriptionGrantsPortalShell` se retiró: era redundante por
-// construcción. Los tres lectores de la cáscara empujan PORTAL_SHELL_STATES a
-// SQL con `.in(...)`, así que toda fila que llega a memoria YA es de la
-// cáscara y el predicado habría contestado `true` siempre. Lo que de verdad
-// guarda la frontera es el conjunto —y eso sí se comprueba aquí.
+// La frontera es el conjunto: sus lectores lo usan en SQL con `.in(...)`.
 describe("PORTAL_SHELL_STATES", () => {
   it("es ACCESS_STATES + los graduados", () => {
     expect([...PORTAL_SHELL_STATES]).toEqual([...ACCESS_STATES, ...GRADUATED_STATES]);
@@ -71,9 +64,7 @@ describe("derivePortalTier", () => {
     expect(derivePortalTier(["canceled", "unpaid"])).toBe("none");
   });
 
-  // El caso que este helper existe para resolver: terminó CuarentaMás y compró
-  // Extra. Las DOS filas viven a la vez, y quedarse con la graduada la dejaría
-  // sin el contenido que acaba de pagar.
+  // Terminó CuarentaMás y compró Extra: conviven dos filas y pagar gana.
   it("pagar gana a haber terminado, en cualquier orden", () => {
     expect(derivePortalTier(["completed", "active"])).toBe("paying");
     expect(derivePortalTier(["active", "completed"])).toBe("paying");

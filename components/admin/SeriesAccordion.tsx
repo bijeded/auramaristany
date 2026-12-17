@@ -61,7 +61,6 @@ export function SeriesAccordion({
         className="rounded-xl bg-white overflow-hidden"
         style={{ border: "1.5px solid var(--gris-linea)", boxShadow: "var(--shadow-card)" }}
       >
-        {/* Header — div flex para poder anidar ambos botones */}
         <div className="flex items-center justify-between px-5 py-4">
           <button
             type="button"
@@ -120,7 +119,6 @@ export function SeriesAccordion({
                 borrador
               </span>
             )}
-            {/* Menú ⋯ */}
             <div ref={menuRef} className="relative">
               <button
                 type="button"
@@ -129,7 +127,7 @@ export function SeriesAccordion({
                 style={{
                   background: "none", border: "none", cursor: "pointer",
                   color: "var(--gris-texto)", padding: "4px",
-                  // Área táctil ≥44px sin agrandar el icono (CLAUDE.md → Design)
+                  // Área táctil ≥44px sin agrandar el icono.
                   minWidth: 44, minHeight: 44,
                   display: "flex", alignItems: "center", justifyContent: "center",
                 }}
@@ -167,7 +165,6 @@ export function SeriesAccordion({
           </div>
         </div>
 
-        {/* Contenido expandido */}
         {open && (
           <div style={{ padding: "0 20px 20px" }}>
             <div style={{ borderTop: "1px solid var(--gris-linea)", paddingTop: 16 }}>

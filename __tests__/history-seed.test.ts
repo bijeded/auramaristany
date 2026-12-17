@@ -34,8 +34,7 @@ describe("seedAnchor", () => {
     ["20:00, cuando en UTC ya es día 5", "2026-06-05T02:00:00Z"],
   ])("a las %s en México ancla en el 4 de junio", (_label, now) => {
     const anchor = seedAnchor(new Date(now));
-    // La misma fecha en los dos calendarios: es lo que el script imprime y lo
-    // que el portal muestra.
+    // La misma fecha en los dos calendarios.
     expect(day(anchor)).toBe("2026-06-04");
     expect(mexicoDay(anchor)).toBe("2026-06-04");
   });

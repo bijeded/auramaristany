@@ -17,7 +17,6 @@ export default async function PillarsPage({
   const pillars = await getSeriesPillars(seriesId);
   return (
     <div className="p-6 max-w-2xl">
-      {/* Breadcrumb */}
       <nav className="flex items-center gap-2 mb-6 font-body" style={{ fontSize: 13, color: "var(--gris-suave)" }}>
         <Link href="/admin/content" style={{ color: "var(--gris-suave)", textDecoration: "none" }}>
           Contenido
@@ -30,7 +29,6 @@ export default async function PillarsPage({
         <span style={{ color: "var(--negro)", fontWeight: 600 }}>Pilares</span>
       </nav>
 
-      {/* Back link */}
       <Link href={`/admin/content/${programId}`}
         className="flex items-center gap-1 font-body mb-4" style={{ fontSize: 14, color: "var(--lavanda-dark)" }}>
         <ChevronLeft size={16} /> Volver a la serie

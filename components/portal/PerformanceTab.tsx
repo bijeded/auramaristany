@@ -25,8 +25,7 @@ function shortDate(iso: string): string {
 
 /** Un control de mes. Sin mes al cual ir (`month` null) queda deshabilitado. */
 function MonthButton({ month, label, children }: { month: string | null; label: string; children: React.ReactNode }) {
-  // `replaceState`: el mes queda en la dirección para volver a él desde un
-  // entrenamiento, sin pedir nada al servidor ni apilar historial del navegador.
+  // `replaceState`: el mes queda en la URL sin pedir nada al servidor ni apilar historial.
   const go = () => window.history.replaceState(null, "", `?${HISTORY_MONTH_PARAM}=${month}`);
   return (
     <button
@@ -59,12 +58,10 @@ export function PerformanceTab({
   const [exIdx, setExIdx] = useState(0);
   const selected = performance[exIdx];
   const [metric, setMetric] = useState<string>(selected?.metrics[0] ?? "weight_kg");
-  // A1 — unidad de visualización del Peso (solo presentación; los datos son kg)
   const [weightUnit, setWeightUnit] = useState<WeightUnit>("kg");
   const page = historyMonth(history, useSearchParams().get(HISTORY_MONTH_PARAM));
   const severalMonths = !!page && !!(page.previous || page.next);
 
-  // Asegura que la métrica seleccionada exista para el ejercicio actual.
   const activeMetric = selected?.metrics.includes(metric)
     ? metric
     : selected?.metrics[0] ?? "weight_kg";
@@ -84,7 +81,6 @@ export function PerformanceTab({
             Tu progreso este mes, ejercicio por ejercicio.
           </p>
 
-          {/* Selector de ejercicio (pills) */}
           <div className="flex gap-2 overflow-x-auto pb-1" style={{ marginBottom: 12 }}>
             {performance.map((p, i) => (
               <button
@@ -103,7 +99,6 @@ export function PerformanceTab({
             ))}
           </div>
 
-          {/* Toggle de métrica + unidad kg/lb */}
           {selected && (selected.metrics.length > 1 || activeMetric === "weight_kg") && (
             <div className="flex gap-2" style={{ marginBottom: 12 }}>
               {selected.metrics.length > 1 && selected.metrics.map((m) => (
@@ -122,7 +117,6 @@ export function PerformanceTab({
                 </button>
               ))}
 
-              {/* Toggle kg/lb — solo para la métrica Peso */}
               {activeMetric === "weight_kg" && (
                 <WeightUnitToggle unit={weightUnit} onChange={setWeightUnit} className="ml-auto" />
               )}

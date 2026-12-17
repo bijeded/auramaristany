@@ -10,7 +10,7 @@ export async function markMessageRead(messageId: string): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) return;
 
-  // Idempotente: solo escribe si está sin leer. La policy de UPDATE de la dueña (006) lo permite.
+  // Idempotente: sólo marca si está sin leer.
   const { error } = await supabase
     .from("message_recipients")
     .update({ read_at: new Date().toISOString() })
@@ -18,6 +18,6 @@ export async function markMessageRead(messageId: string): Promise<void> {
     .eq("recipient_id", user.id)
     .is("read_at", null);
 
-  // Refresca el layout del portal para que el badge de no-leídos se recalcule.
+  // Recalcula el badge de no leídos.
   if (!error) revalidatePath("/portal", "layout");
 }

@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   }
 
   const { data: pub } = admin.storage.from("avatars").getPublicUrl(path);
-  // Cache-bust: la ruta es fija (upsert), así el navegador no sirve la versión vieja.
+  // Cache-bust: la ruta del archivo es fija.
   const url = `${pub.publicUrl}?v=${Date.now()}`;
 
   const { error: dbError } = await admin

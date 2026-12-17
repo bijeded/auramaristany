@@ -56,7 +56,6 @@ export async function getClientsList(): Promise<ClientListRow[]> {
   for (const subs of Array.from(byProfile.values())) {
     const primary = pickPrimarySubscription(subs) as RawSubRow | null;
     if (!primary) continue;
-    // Última actividad = mayor log_date entre todos los progress_logs del cliente.
     const logs = primary.profiles!.progress_logs ?? [];
     const lastActivity = logs.reduce<string | null>(
       (max, l) => (max === null || l.log_date > max ? l.log_date : max),
@@ -91,10 +90,8 @@ export interface ClientSubscription {
   duration_months: number | null;
   months_elapsed: number;
   /**
-   * §6.4 — dos preguntas distintas, dos columnas distintas:
-   * `variant_name` es lo que PAGA (`program_variant_id`, inmutable, ligado a su
-   * precio de Stripe) y `rung_name` es lo que ESTÁ HACIENDO (`content_variant_id`).
-   * La ficha muestra las dos sólo cuando difieren.
+   * Lo que paga (`program_variant_id`) frente a lo que hace (`content_variant_id`); la ficha muestra
+   * las dos sólo cuando difieren.
    */
   rung_name: string | null;
   content_ordinal: number;
@@ -106,8 +103,7 @@ export interface ClientSubscription {
   enrollment_date: string;
   current_period_end: string | null;
   price_mxn: number;
-  /** La encuesta de salida de ESTA suscripción, si dejó una. `null` tanto si la
-   *  baja nunca se encuestó como si la suscripción sigue viva. */
+  /** La encuesta de esta suscripción, o `null` (sin encuesta o aún viva). */
   cancellation_survey: CancellationSurveyLike | null;
 }
 
@@ -138,7 +134,6 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
     .select("id, full_name, email, phone, avatar_url")
     .eq("id", clientId)
     .maybeSingle();
-  // SDK types the simple select; cast to ClientDetail["profile"] for the local interface.
   const profile = rawProfile as ClientDetail["profile"] | null;
   if (!profile) return null;
 
@@ -158,8 +153,7 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
     program_variants: { name: string; price_mxn: number; programs: { name: string; billing_model: string; duration_months: number | null } | null } | null;
   };
 
-  // Los nombres de los peldaños se piden aparte: el join de arriba cuelga de
-  // `program_variant_id` y el puntero puede apuntar a otra variante.
+  // El join de arriba cuelga de lo comprado; el puntero puede apuntar a otra variante.
   const rungIds = Array.from(
     new Set(((rawSubs ?? []) as RawSub[]).map((s) => s.content_variant_id).filter((id): id is string => !!id))
   );
@@ -174,14 +168,8 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
     }
   }
 
-  // Motivos de baja, uno por suscripción.
-  //
-  // Se busca por `subscription_id` y no por `profile_id` a propósito. El de
-  // perfil es el que SOBREVIVE al borrado de la suscripción (`on delete set
-  // null`), y por eso mismo es ambiguo: con dos suscripciones embarraría un
-  // motivo sobre las dos. Buscando por suscripción, las filas huérfanas quedan
-  // fuera por construcción —su `subscription_id` es null y no empata con
-  // nada—, no por un filtro que un cambio posterior pueda quitar.
+  // Motivos de baja, por `subscription_id` y no por perfil: con dos suscripciones, el perfil
+  // mezclaría motivos, y las encuestas huérfanas quedan fuera solas.
   const subIds = ((rawSubs ?? []) as RawSub[]).map((s) => s.id);
   const surveys = new Map<string, CancellationSurveyLike>();
   if (subIds.length > 0) {
@@ -195,17 +183,11 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
       // `default now()`, sin `not null`) y Postgres pone los NULL primero en
       // orden descendente — una fila sin fecha le ganaría a la más reciente.
       .order("created_at", { ascending: false, nullsFirst: false });
-    // Aquí SÍ importa mirar el error, y no es simetría con el bloque de arriba:
-    // cuando los peldaños fallan la ficha enseña un guion, pero cuando esto
-    // falla enseña "Sin motivo registrado", que es una AFIRMACIÓN —"esta baja
-    // no dejó encuesta"— indistinguible de la verdadera. Una lectura rota se
-    // le estaría contando a Aura como un hecho sobre su cliente.
+    // Aquí sí se mira el error: sin él, la ficha afirmaría "Sin motivo registrado".
     if (surveyError) {
       console.error("[getClientDetail] cancellation_surveys read failed", surveyError);
     }
-    // keep: ensanchamiento deliberado. `types.ts` tipa `reason` como
-    // `CancellationReason`, pero el CHECK de la base puede ir por delante de la
-    // unión y esta pantalla tiene que poder pintar el valor crudo (regla 8).
+    // keep: `types.ts` tipa `reason` como la unión, pero la base puede ir por delante (regla 8).
     for (const r of (surveyRows ?? []) as { subscription_id: string | null; reason: string; detail: string | null }[]) {
       if (r.subscription_id && !surveys.has(r.subscription_id)) {
         surveys.set(r.subscription_id, { reason: r.reason, detail: r.detail });
@@ -248,9 +230,7 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
     .maybeSingle();
 
   type Q = { id: string; question_text: string };
-  // SDK types responses as Json; cast to Record<string,unknown> for iteration.
   const responses = ((rawResp as { responses: Record<string, unknown> } | null)?.responses) ?? {};
-  // SDK types the simple select; cast to Q for local clarity.
   const onboarding: OnboardingAnswer[] = ((rawQuestions ?? []) as Q[]).map((q) => {
     const v = responses[q.id];
     const answer = Array.isArray(v) ? v.join(" · ") : v == null || v === "" ? "—" : String(v);
@@ -273,7 +253,7 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
     doneCount: countCompleted(l.exercises_done),
   }));
 
-  // Fotos (rows vía RLS admin; signed URLs vía service client)
+  // Fotos: filas vía RLS de admin, URLs firmadas vía service client.
   const { data: rawPhotos } = await supabase
     .from("progress_photos")
     .select("id, storage_path, taken_at, caption")
@@ -282,7 +262,6 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
   type RawPhoto = { id: string; storage_path: string; taken_at: string; caption: string | null };
   const service = createServiceClient();
   const photos: ClientPhoto[] = [];
-  // SDK types the simple select; cast to RawPhoto for local interface clarity.
   for (const p of (rawPhotos ?? []) as RawPhoto[]) {
     const { data: signed } = await service.storage.from("progress").createSignedUrl(p.storage_path, SIGNED_URL_TTL_SECONDS);
     if (signed?.signedUrl) {
@@ -290,7 +269,7 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
     }
   }
 
-  // Pagos (invoices de las suscripciones del cliente)
+  // Pagos
   const { data: rawInvoices } = await supabase
     .from("invoices")
     .select("amount_paid, invoice_date, status, subscriptions!inner(profile_id)")

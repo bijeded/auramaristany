@@ -15,10 +15,8 @@ export interface SentForm extends FormEntries {
 }
 
 /**
- * Vive en la memoria de la pestaña y sólo se escribe en el navegador. Existe
- * porque la página puede llegar renderizada ANTES de que terminara el último
- * guardado: sin esto, reabrir el entrenamiento lo enseñaba en blanco y lo
- * siguiente que escribiera la cliente pisaba lo que ya había guardado.
+ * En la memoria de la pestaña. La página puede llegar renderizada antes de que terminara el último
+ * guardado: sin esto se reabría en blanco y lo siguiente pisaba lo guardado.
  */
 export const sentForms = new Map<string, SentForm>();
 
@@ -48,11 +46,8 @@ export function confirmSent(id: string, sent: SentForm, savedAt: string): void {
 }
 
 /**
- * Lo enviado, si el registro del servidor todavía no lo incluye. Si no, `null`.
- *
- * Sin confirmar sólo vale mientras el registro siga siendo el que conocía: si
- * cambió, o es este mismo guardado o es uno de otro dispositivo, y restaurar lo
- * de aquí lo pisaría.
+ * Lo enviado, si el registro del servidor aún no lo incluye; si no, `null`. Sin confirmar, sólo vale
+ * mientras el registro siga siendo el que conocía.
  */
 export function newerThanLog(id: string, log: { updated_at: string } | null): SentForm | null {
   const sent = sentForms.get(id);

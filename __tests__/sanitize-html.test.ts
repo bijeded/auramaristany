@@ -21,10 +21,6 @@ describe("sanitizeRichText", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A8 — color de texto y fondo (span/mark con style hex estricto) + subrayado
-// ---------------------------------------------------------------------------
-
 describe("sanitizeRichText — colores A8", () => {
   it("preserva color de texto hex en span", () => {
     const html = '<p><span style="color:#9982f4">lila</span></p>';
@@ -71,10 +67,6 @@ describe("sanitizeRichText — data-color restringido (hallazgo security-review)
   });
 });
 
-// ---------------------------------------------------------------------------
-// A4 — cuerpo de texto plano (mensajes automáticos)
-// ---------------------------------------------------------------------------
-
 describe("sanitizePlainTextBody", () => {
   it("elimina cualquier tag", () => {
     expect(sanitizePlainTextBody("<script>alert(1)</script>Hola")).toBe("Hola");
@@ -82,8 +74,7 @@ describe("sanitizePlainTextBody", () => {
   });
 
   it("NO deja entidades HTML escapadas en el texto guardado", () => {
-    // El cuerpo se guarda y se muestra como texto plano (React lo escapa al
-    // pintarlo), así que un "&amp;" almacenado se vería literal en el portal.
+    // React escapa al pintar: un "&amp;" guardado se vería literal.
     expect(sanitizePlainTextBody("Fuerza & salud")).toBe("Fuerza & salud");
     expect(sanitizePlainTextBody("5 < 10 > 3")).toBe("5 < 10 > 3");
     expect(sanitizePlainTextBody(`Dice "hola" y 'adiós'`)).toBe(`Dice "hola" y 'adiós'`);
@@ -108,10 +99,7 @@ describe("sanitizePlainTextBody", () => {
   });
 });
 
-// El decode extraído. Vive aparte de `sanitizePlainTextBody` porque lo importan
-// módulos que acaban en el bundle del navegador (`clients-helpers` →
-// `ClientDetailTabs`, marcado "use client"), y `sanitize-html.ts` arrastraría
-// la librería entera con él.
+// Aparte de `sanitize-html.ts` para no meter la librería en el bundle del navegador.
 describe("decodePlainText", () => {
   it("deshace el escape que `sanitizePlainText` dejó puesto", () => {
     const stored = sanitizePlainText('Ana & "Bea" <3');
@@ -122,11 +110,7 @@ describe("decodePlainText", () => {
     expect(decodePlainText("&amp;lt;")).toBe("&lt;");
   });
 
-  // ⚠ Esto NO es un defecto: es la invariante, fijada para que se lea. Lo que
-  // sale de aquí puede volver a tener forma de HTML, así que sólo puede llegar
-  // a sinks que escapan —texto en React, `<Text>` de React Email— y nunca a
-  // `dangerouslySetInnerHTML` ni al cuerpo HTML crudo de un correo. La prueba
-  // existe para que quien la rompa tenga que borrarla a mano.
+  // ⚠ No es un defecto: es la invariante. Lo decodificado sólo va a sinks que escapan.
   it("INVARIANTE: el valor decodificado puede tener forma de HTML", () => {
     expect(decodePlainText("&lt;script&gt;alert(1)&lt;/script&gt;")).toBe(
       "<script>alert(1)</script>"

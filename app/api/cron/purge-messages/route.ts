@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
-// Retención de mensajería: elimina mensajes (y sus message_recipients) con más de
-// RETENTION_DAYS de antigüedad. Pensado para correr como Vercel Cron (ver vercel.json).
-// Se ejecuta con service role (sin sesión de usuario), por lo que salta RLS a propósito.
+// Retención de mensajería: borra los mensajes con más de RETENTION_DAYS. Vercel Cron, con service-role.
 const RETENTION_DAYS = 180;
 
 export const dynamic = "force-dynamic";
@@ -28,7 +26,7 @@ export async function GET(request: Request) {
   const ids = ((oldMsgs ?? []) as { id: string }[]).map((m) => m.id);
   if (ids.length === 0) return NextResponse.json({ purged: 0 });
 
-  // Borrar destinatarias primero por la FK (sin cascade).
+  // Destinatarias primero: la FK no tiene cascade.
   const { error: rErr } = await supabase.from("message_recipients").delete().in("message_id", ids);
   if (rErr) return NextResponse.json({ error: rErr.message }, { status: 500 });
 

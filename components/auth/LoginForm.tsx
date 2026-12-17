@@ -31,8 +31,7 @@ export function LoginForm() {
       return;
     }
 
-    // Carga completa: el router puede guardar redirects de quien usó antes este
-    // navegador, y mandaría a esta persona a la página de la otra.
+    // Carga completa: el router puede guardar redirects de quien usó antes este navegador.
     loadPage(safeNextPath(searchParams.get("next")) ?? "/portal/today");
   }
 

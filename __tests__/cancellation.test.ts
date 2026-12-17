@@ -21,13 +21,7 @@ describe("cancellationReasonLabel", () => {
     expect(cancellationReasonLabel("prefiero_no_decir")).toBe("Prefiero no decir");
   });
 
-  /**
-   * Regla 8 un nivel más allá: una función de etiquetas sobre un enum que vive
-   * en la base. `tsc` prueba que la unión es exhaustiva, nunca que la fila
-   * pertenezca a la unión. Si el CHECK gana un motivo antes que la unión, la
-   * fila tiene que salir legible —y el `localeCompare` que ordena la carta no
-   * puede toparse con un `undefined`.
-   */
+  /** `tsc` prueba que la unión es exhaustiva, no que la fila pertenezca a ella (regla 8). */
   it("un motivo que la unión aún no conoce cae a su clave cruda, nunca a undefined", () => {
     expect(cancellationReasonLabel("motivo_del_futuro")).toBe("motivo_del_futuro");
   });
@@ -40,9 +34,7 @@ describe("CANCELLATION_REASON_OPTIONS", () => {
   });
 
   it("lists the six client-facing reasons in order, sin 'prefiero no decir'", () => {
-    // El orden importa: es el de la lista de radios. "Prefiero no decir" ya no
-    // es un radio: declinar es confirmar sin elegir, y ese valor lo asigna
-    // sólo el servidor.
+    // El orden es el de los radios. "Prefiero no decir" no es un radio: lo asigna el servidor.
     expect(CANCELLATION_REASON_OPTIONS.map((o) => o.value)).toEqual([
       "precio_muy_caro",
       "no_tengo_tiempo",
@@ -55,9 +47,6 @@ describe("CANCELLATION_REASON_OPTIONS", () => {
 });
 
 describe("reasonRequiresDetail", () => {
-  /** Pedirle que se explaye a quien acaba de decir que prefiere no decir es una
-   *  contradicción. La prueba fija la exclusión para que un futuro "hagamos que
-   *  todos los motivos acepten texto" tenga que discutirla. */
   it("es false para 'prefiero no decir': no se le pide que se explique", () => {
     expect(reasonRequiresDetail("prefiero_no_decir")).toBe(false);
   });
@@ -99,10 +88,7 @@ describe("deriveCancellationState", () => {
     expect(deriveCancellationState({ status: "unpaid", cancelAtPeriodEnd: false }).kind).toBe("none");
   });
 
-  // L2c — terminar NO es estar en la ventana de gracia. La completion programa
-  // la cancelación en Stripe, así que `cancel_at_period_end` también queda en
-  // true: si el estado no se mirara PRIMERO, a quien acaba de terminar le
-  // ofreceríamos "Reactivar" un programa que ya se acabó, reanudando el cobro.
+  // Terminar también deja `cancel_at_period_end`: sin mirar el estado primero, se ofrecería Reactivar.
   it("es 'completed' cuando el estado es completed, aunque cancele a fin de periodo", () => {
     const s = deriveCancellationState({
       status: "completed",
@@ -119,11 +105,7 @@ describe("deriveCancellationState", () => {
     );
   });
 
-  // El agujero que abre mover la escritura del estado: durante el ÚLTIMO mes ya
-  // pagado la fila sigue en `active` con `cancel_at_period_end` en true, que es
-  // exactamente la forma de la ventana de gracia. Sin mirar `completed_at`, la
-  // pantalla le ofrece "Reactivar", que borra la cancelación en Stripe y le
-  // cobra un mes 7 que no existe: el defecto que este cambio viene a quitar.
+  // El último mes pagado tiene la forma de la ventana de gracia; sin `completed_at`, Reactivar cobraría un mes 7.
   it("es 'completing' en el último mes pagado, aunque el estado siga en active", () => {
     const s = deriveCancellationState({
       status: "active",
@@ -168,18 +150,12 @@ describe("deriveCancellationState", () => {
   });
 });
 
-// Una sola derivación para un estado que viven dos columnas. Existe porque cada
-// lector que se lo dedujo por su cuenta se equivocó en un subconjunto distinto:
-// la ficha, las acciones de servidor y el admin llaman aquí.
 describe("isCompletionScheduled", () => {
   it("hacen falta las dos señales", () => {
     expect(isCompletionScheduled({ completedAt: "2026-07-01", cancelAtPeriodEnd: true })).toBe(true);
   });
 
-  // El caso que importa: L2b escribía `completed_at` sin cancelar nada en
-  // Stripe. Esa fila SIGUE cobrando, así que tratarla como terminada le diría a
-  // la cliente que no se le cobrará justo el día que se le cobra —y le quitaría
-  // el botón de cancelar, su única forma de pararlo.
+  // Filas viejas traen `completed_at` sin cancelación en Stripe y siguen cobrando.
   it("una marca vieja sin cancelación programada no cuenta", () => {
     expect(isCompletionScheduled({ completedAt: "2026-07-01", cancelAtPeriodEnd: false })).toBe(false);
   });
@@ -194,28 +170,13 @@ describe("isCompletionScheduled", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// dashboard-cancellation-charts: isChurned
-// ---------------------------------------------------------------------------
-
-/**
- * La matriz cubre los NUEVE valores del CHECK de `subscriptions.status`
- * (migración 017), no los que hoy parezcan relevantes. Es el punto de la regla
- * 8: una unión más angosta que el CHECK no la ve ni `tsc` ni el lint, y aquí
- * decidiría si alguien cuenta como baja.
- */
+/** Los nueve valores del CHECK de `subscriptions.status`, no sólo los relevantes hoy (regla 8). */
 describe("isChurned", () => {
   it("una suscripción cancelada es baja", () => {
     expect(isChurned("canceled")).toBe(true);
   });
 
-  /**
-   * El caso que justifica que esta función exista. `handleSubscriptionDeleted`
-   * ya separó los dos finales —escribe `completed` a quien terminó su plazo y
-   * `canceled` a quien se fue—, así que quien se gradúa NUNCA llega con
-   * `canceled`. Contarla como baja convertiría el mejor desenlace de Aura en su
-   * peor métrica.
-   */
+  /** `handleSubscriptionDeleted` escribe `completed` a quien terminó: graduarse nunca es baja. */
   it("quien se gradúa no es baja jamás", () => {
     expect(isChurned("completed")).toBe(false);
   });
@@ -225,12 +186,7 @@ describe("isChurned", () => {
     expect(isChurned("active")).toBe(false);
   });
 
-  /**
-   * `unpaid` va en el DENOMINADOR y no en el numerador: el listado de clientes
-   * ya archiva `past_due` y `unpaid` juntas bajo "Vencidas" y pinta `unpaid`
-   * como "Impaga" en ámbar. La lectura de Aura es cliente en apuros, no cliente
-   * que se fue — y si acaba yéndose de verdad, llega su fila `pago_fallido`.
-   */
+  /** `unpaid` va en el denominador: el listado la trata como vencida, y si se va llega su `pago_fallido`. */
   it("una impaga no es baja", () => {
     expect(isChurned("unpaid")).toBe(false);
   });

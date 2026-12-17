@@ -8,8 +8,7 @@ import { confirmSent, newerThanLog, recordSent, sentFormId } from "./sent-forms"
 
 export type WeightUnit = "kg" | "lb";
 
-// Invariante A1: los strings de peso del estado están en la unidad MOSTRADA
-// (weightUnits por ejercicio); serializeExercises convierte a kg canónico al guardar.
+// Los pesos del estado están en la unidad mostrada; `serializeExercises` los pasa a kg al guardar.
 export interface ExerciseSeriesEntry {
   reps_done: string;
   weight_kg: string;
@@ -23,8 +22,7 @@ export interface ExerciseFormState {
 // "stale": el servidor ya no acepta la fecha de este formulario (409).
 export type SaveStatus = "idle" | "saving" | "saved" | "error" | "stale";
 
-// Quien monta el formulario le pone `key={todayFormKey(...)}`: `dayId` y
-// `logDate` no cambian mientras viva, así que su estado nunca pasa a otro día.
+// Quien lo monta le pone `key={todayFormKey(...)}`: su estado nunca pasa a otro día.
 interface Params {
   dayId: string;
   logDate: string; // "YYYY-MM-DD" — la fecha en la que se abrió
@@ -73,7 +71,7 @@ function serializeExercises(
           completed: s.completed,
           series: s.series.map((sv) => ({
             reps_done: sv.reps_done !== "" ? Number(sv.reps_done) : null,
-            // El almacenamiento SIEMPRE es kg canónico (A1)
+            // Se guarda siempre en kg.
             weight_kg:
               sv.weight_kg !== ""
                 ? inLb
@@ -105,8 +103,7 @@ export function useProgressForm({
     left?.generalNotes ?? existingLog?.general_notes ?? ""
   );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  // A1: unidad de entrada por ejercicio (solo sesión; la hidratación desde el
-  // registro siempre es kg, y la de `left` trae sus valores con su unidad)
+  // Unidad de entrada por ejercicio, sólo en la sesión.
   const [weightUnits, setWeightUnits] = useState<Record<string, WeightUnit>>(
     left?.weightUnits ?? {}
   );
@@ -148,12 +145,8 @@ export function useProgressForm({
         };
         confirmSent(formId, sent, savedAt);
         setSaveStatus("saved");
-        // Invalida la Router Cache de Next: al volver al entrenamiento por
-        // navegación interna, el RSC se re-renderiza con el existingLog recién
-        // guardado (si no, se servía el payload cacheado con el form en blanco).
-        //
-        // Si el día ya cambió, refrescar aquí sustituiría el entrenamiento en
-        // curso por el del día siguiente: se deja para cuando salga de la página.
+        // Invalida la Router Cache para que volver muestre lo guardado. Si el día ya cambió, se deja para
+        // cuando salga: refrescar cambiaría el entrenamiento en curso por el siguiente.
         if (isCurrentDay || !mountedRef.current) router.refresh();
         else refreshOwedRef.current = true;
       } else if (res.status === 409) {
@@ -178,8 +171,7 @@ export function useProgressForm({
     }, 1500);
   }, [save]);
 
-  // Si al reabrir aquel guardado sigue sin confirmarse, pudo fallar sin nadie que
-  // lo viera: se manda otra vez. Se mira al vencer el plazo, no al montar.
+  // Un guardado anterior aún sin confirmar pudo fallar sin que nadie lo viera: se reenvía al vencer el plazo.
   useEffect(() => {
     if (!left || left.savedAt !== null) return;
     const timer = setTimeout(() => {
@@ -225,15 +217,13 @@ export function useProgressForm({
 
   const setWeightUnit = useCallback(
     (exerciseId: string, unit: WeightUnit) => {
-      // Lee la unidad vigente FUERA de los updaters (sin efectos dentro de ellos:
-      // StrictMode los doble-invoca y una conversión doble corrompería el valor).
+      // La unidad se lee fuera de los updaters: StrictMode los invoca dos veces y convertiría dos veces.
       const current = latestRef.current.weightUnits[exerciseId] ?? "kg";
       if (current === unit) return;
 
       const convert = unit === "lb" ? kgToLb : lbToKg;
       const isConvertible = (v: string) => v !== "" && !Number.isNaN(Number(v));
 
-      // Updater puro: la conversión se recalcula dentro sin efectos laterales
       setExercises((prev) => {
         const ex = prev[exerciseId];
         if (!ex) return prev;
@@ -251,10 +241,7 @@ export function useProgressForm({
       });
       setWeightUnits((prevUnits) => ({ ...prevUnits, [exerciseId]: unit }));
 
-      // Solo re-guarda si hubo valores que convertir (un flip en vacío no crea registro).
-      // Decisión eager sobre el snapshot del ref — los updaters deben permanecer puros.
-      // (El snapshot puede ser stale para un valor tecleado en el mismo tick; inofensivo:
-      // ese updateSeries ya programó su propio save.)
+      // Sólo re-guarda si había valores que convertir. Se decide sobre el ref, fuera del updater.
       const snapshot = latestRef.current.exercises[exerciseId];
       if (snapshot?.series.some((sv) => isConvertible(sv.weight_kg))) scheduleSave();
     },
@@ -269,8 +256,7 @@ export function useProgressForm({
     [scheduleSave]
   );
 
-  // Al salir: se guarda la edición que seguía en espera y se hace el refresh
-  // pendiente. Por refs, para que sólo corra al desmontar y no en cada render.
+  // Al salir: guarda la edición pendiente y hace el refresh pendiente, sólo al desmontar.
   const onLeaveRef = useRef(() => {});
   useEffect(() => {
     onLeaveRef.current = () => {

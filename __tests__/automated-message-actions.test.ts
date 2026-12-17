@@ -3,8 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const calls: { table: string; op: string; payload?: unknown; eqArgs?: unknown[] }[] = [];
 let adminOk = true;
 let updateError: unknown = null;
-// Fila devuelta por `.select().maybeSingle()`. `null` = la escritura no afectó
-// ninguna fila (RLS la filtró, o la regla no existe).
+// Fila devuelta por `.select().maybeSingle()`; `null` = 0 filas (RLS o regla inexistente).
 let updatedRow: unknown = { rule: "booking_reminder" };
 
 function makeQuery(table: string) {
@@ -147,8 +146,6 @@ describe("updateAutomatedMessage", () => {
   });
 
   it("devuelve el texto SANEADO, no el enviado", async () => {
-    // Sin esto el formulario se queda desincronizado: muestra lo que escribió
-    // el admin, no lo que quedó guardado.
     const res = await updateAutomatedMessage({
       rule: "booking_reminder",
       subject: "  Hola <b>Aura</b>  ",
@@ -160,8 +157,7 @@ describe("updateAutomatedMessage", () => {
   });
 
   it("falla si la escritura no afectó ninguna fila", async () => {
-    // RLS filtró la fila, o la regla no existe: PostgREST no devuelve error.
-    // Sin este guard la pantalla diría "Guardado" sin haber guardado nada.
+    // RLS filtró la fila o la regla no existe: PostgREST no devuelve error.
     updatedRow = null;
     const res = await updateAutomatedMessage({
       rule: "booking_reminder",

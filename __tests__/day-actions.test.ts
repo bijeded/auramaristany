@@ -7,8 +7,7 @@ const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
 let rpcError: { code?: string; message: string } | null = null;
 
 const fakeSupabase = {
-  // `function` a propósito: el rpc real de supabase-js lee `this`. Un fake con
-  // arrow function ocultaría una llamada desligada de su receptor (regla 10).
+  // `function` y no arrow: el rpc real lee `this` (regla 10).
   rpc: function (this: unknown, fn: string, args: Record<string, unknown>) {
     if (this !== fakeSupabase) throw new Error("rpc called without its receiver");
     rpcCalls.push({ fn, args });

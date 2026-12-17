@@ -51,13 +51,10 @@ export default async function PortalBookingPage() {
 
   if (!user) redirect("/auth/login");
 
-  // Identidad y elegibilidad se derivan en el servidor (nunca del cliente).
-  // getTodayContent ya exige una suscripción con estado de acceso: si es null,
-  // no hay sub activa o es día de descanso → no elegible.
+  // `getTodayContent` ya exige acceso: null es sin suscripción o día de descanso.
   const content = await getTodayContent(user.id);
   const booking = await getBookingState(user.id);
 
-  // Ya tiene una llamada futura → no ofrecer el embed.
   if (booking.hasFutureCall) {
     return (
       <Shell title="Tu llamada">
@@ -76,16 +73,12 @@ export default async function PortalBookingPage() {
     );
   }
 
-  // La ventana de reserva sólo está abierta si el día de hoy expone un bloque
-  // "agendar" (cadencia dirigida por contenido). Teclear la URL en otro día
-  // no elegible cae aquí.
+  // Sólo abierto si hoy hay un bloque "agendar"; teclear la URL otro día cae aquí.
   const eligible = !!content && dayHasAgendarBlock(content.blocks);
   if (!eligible) return <NotAvailable />;
 
-  // El día ES elegible pero falta la config de Calendly → no es un "vuelve
-  // luego", es un error de configuración: el CTA de Hoy lleva a un callejón
-  // sin salida. Se registra en el servidor (el cliente ve el mismo mensaje
-  // amable). Recordar: NEXT_PUBLIC_* se inyecta en build → requiere redeploy.
+  // Día elegible sin Calendly configurado es un error de configuración: se registra. NEXT_PUBLIC_*
+  // se inyecta en build, así que requiere redeploy.
   const calendlyUrl = process.env.NEXT_PUBLIC_CALENDLY_URL;
   if (!calendlyUrl) {
     console.warn(

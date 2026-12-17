@@ -1,6 +1,4 @@
-// Validación pura de subida de avatar (sin DOM/DB) → testeable.
-
-export const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export interface AvatarUploadCheck {

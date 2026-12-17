@@ -216,7 +216,7 @@ export function WorkoutView({
   backToToday = false,
 }: {
   content: TodayContent;
-  /** D12 — la fecha real de hoy, calculada en el servidor; ver `weekdayLabel`. */
+  /** La fecha real de hoy, calculada en el servidor. */
   dateLabel: string;
   booking?: AgendarBookingState;
   /** En su propia página: el enlace a Hoy en lugar del banner, que se queda en Hoy. */
@@ -240,10 +240,8 @@ export function WorkoutView({
 
   return (
     <div style={{ background: "var(--blanco)" }}>
-      {/* Sticky top bar — always visible */}
       <PortalHeader dateLabel={dateLabel} />
 
-      {/* Scrollable content */}
       <div className="px-4 pt-4 pb-8">
         {backToToday ? <BackToToday /> : <ProgramBanner month={content} />}
 

@@ -42,10 +42,8 @@ export interface AdminSeries {
   published: boolean;
   days: AdminDay[];
   /**
-   * Todas las posiciones de esta serie, una por variante que la muestra.
-   * >1 = serie compartida. Cada variante tiene SU ordinal: la misma serie puede
-   * ser el Mes 1 en una y el Mes 4 en otra, así que el editor necesita todas
-   * para no reescribir la posición de las demás al guardar.
+   * Todas las posiciones de la serie, una por variante (>1 = compartida). El editor las necesita para
+   * no reescribir el ordinal de las demás.
    */
   mappings: { variantId: string; ordinal: number }[];
 }
@@ -64,9 +62,7 @@ export async function getAdminPrograms(): Promise<AdminProgram[]> {
 
   if (!data) return [];
 
-  // Series por programa, contadas a través del mapeo: una serie sin variante no
-  // aparece en ningún currículo, así que no debe contarse como contenido. Una
-  // serie compartida por varias variantes se cuenta UNA vez.
+  // Series por programa contadas a través del mapeo: una sin variante no es contenido, y una compartida cuenta una vez.
   const { data: counts } = await supabase
     .from("program_series")
     .select("program_id, variant_series_map(program_variant_id)");
@@ -79,7 +75,6 @@ export async function getAdminPrograms(): Promise<AdminProgram[]> {
     countMap[row.program_id] = (countMap[row.program_id] ?? 0) + 1;
   }
 
-  // SDK types the select; cast to align with local AdminProgram (is_active/billing_model fields).
   return ((data ?? []) as Omit<AdminProgram, "series_count">[]).map((p) => ({
     ...p,
     series_count: countMap[p.id] ?? 0,
@@ -112,8 +107,6 @@ export async function getAdminProgram(programId: string) {
 
   const variants: AdminVariant[] = (rawVariants ?? []) as AdminVariant[];
 
-  // La posición vive en el mapeo, así que el currículo se arma desde ahí: una
-  // misma serie puede aparecer en dos variantes en posiciones distintas.
   const { data: rawMappings } = variants.length > 0
     ? await supabase
         .from("variant_series_map")
@@ -123,8 +116,7 @@ export async function getAdminProgram(programId: string) {
 
   const mappings = (rawMappings ?? []) as MappingRow[];
 
-  // series_id → todas sus posiciones (para marcar compartidas y para que el
-  // editor conserve el ordinal de las demás variantes)
+  // series_id → sus posiciones (para marcar compartidas y conservar el ordinal de las demás variantes).
   const positions: Record<string, { variantId: string; ordinal: number }[]> = {};
   for (const m of mappings) {
     (positions[m.series_id] ??= []).push({
@@ -162,8 +154,7 @@ export async function getAdminProgram(programId: string) {
       }),
   }));
 
-  // Sólo las que aparecen en algún currículo, igual que getAdminPrograms: una
-  // serie sin mapeo no se renderiza en ninguna parte de esta página.
+  // Sólo las que aparecen en algún currículo, como `getAdminPrograms`.
   const seriesCount = Object.keys(positions).filter((id) => byId.has(id)).length;
 
   return {
@@ -212,7 +203,6 @@ export async function getDayWithBlocks(dayId: string): Promise<DayWithBlocks | n
     .eq("id", dayId)
     .single();
 
-  // SDK types the simple select; cast to DayWithBlocks base (no "blocks" yet).
   const day = rawDay as Omit<DayWithBlocks, "blocks"> | null;
   if (!day) return null;
 
@@ -222,7 +212,6 @@ export async function getDayWithBlocks(dayId: string): Promise<DayWithBlocks | n
     .eq("day_id", dayId)
     .order("sort_order");
 
-  // SDK types the simple select; cast to BlockData[] (content: Json→Record difference).
   return { ...day, blocks: (rawBlocks as BlockData[]) ?? [] };
 }
 
@@ -240,7 +229,6 @@ export async function getSeriesPillars(seriesId: string): Promise<PillarRow[]> {
     .from("program_series_pillars")
     .select("id, pillar_key, title, published")
     .eq("series_id", seriesId);
-  // SDK types the simple select; cast to local interface shape.
   const existing = (data as { id: string; pillar_key: string; title: string; published: boolean }[]) ?? [];
   return PILLARS.map((p) => {
     const row = existing.find((e) => e.pillar_key === p.key);
@@ -257,7 +245,6 @@ export async function getPillarWithBlocks(seriesId: string, pillarKey: string): 
     .select("id, pillar_key, title, published")
     .eq("series_id", seriesId).eq("pillar_key", pillarKey).maybeSingle();
 
-  // SDK types the simple select; cast to local interface shape.
   const pillar = rawPillar as { id: string; pillar_key: string; title: string; published: boolean } | null;
   const name = PILLARS.find((p) => p.key === pillarKey)?.name ?? pillarKey;
   if (!pillar) return { id: null, pillar_key: pillarKey, title: name, published: false, blocks: [] };
@@ -267,7 +254,6 @@ export async function getPillarWithBlocks(seriesId: string, pillarKey: string): 
     .select("id, block_type, sort_order, content")
     .eq("pillar_id", pillar.id).order("sort_order");
 
-  // SDK types the simple select; cast to BlockData[] (content: Json→Record difference).
   return { ...pillar, blocks: (rawBlocks as BlockData[]) ?? [] };
 }
 
@@ -339,7 +325,6 @@ export async function getSentMessages(): Promise<SentMessage[]> {
   }
 
   type MsgRow = { id: string; subject: string; is_broadcast: boolean; created_at: string };
-  // SDK types the simple select; cast to MsgRow for local interface clarity.
   return ((msgs ?? []) as MsgRow[]).map((m) => {
     const agg = byMessage.get(m.id) ?? { total: 0, read: 0, singleName: null };
     return {

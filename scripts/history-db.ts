@@ -1,9 +1,6 @@
 /**
- * history-db.ts — Lee los meses que ya cursó Paulina y escribe su historial (ver
- * history-seed.ts para el plan puro). Lo usan el seed completo y `--history-only`.
- *
- * Del catálogo sólo LEE. Corre con service-role, sin RLS: `published` se filtra
- * a mano (regla 12).
+ * Lee los meses que ya cursó Paulina y escribe su historial (el plan puro está en history-seed.ts).
+ * Del catálogo sólo lee; con service-role, `published` se filtra a mano (regla 12).
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -11,7 +8,7 @@ import { mexicoDay } from '../lib/calendar-day'
 import { ACCESS_STATES } from '../lib/content/subscription-access'
 import { monthPeriods, planHistory, type PlannedLog, type SeedDay } from './history-seed'
 
-/** Cliente con historial, del Mes 1 a hoy (sigue el contenido que Aura capturó). */
+/** Cliente con historial, del Mes 1 a hoy. */
 export const HISTORY_CLIENT = 'pau.escobar@test.aura.mx'
 
 /** Su historial completo, y los meses que no tienen de dónde salir. */
@@ -74,11 +71,8 @@ async function planMonth(
 }
 
 /**
- * Rehace el historial de Paulina con el contenido de ahora, sin resembrar la demo.
- *
- * Reemplaza sus registros de los días YA PASADOS, del Mes 1 a su periodo vigente;
- * el de hoy se queda. Se escribe lo nuevo antes de quitar lo viejo, y si a algún
- * mes le falta contenido no se toca nada.
+ * Rehace el historial de Paulina con el contenido actual, sin resembrar la demo. Reemplaza los días
+ * ya pasados (hoy se queda); escribe lo nuevo antes de quitar lo viejo, y si falta contenido no toca nada.
  */
 export async function refreshHistory(supabase: SupabaseClient, today: Date): Promise<number> {
   const { data: profile, error: profileErr } = await supabase

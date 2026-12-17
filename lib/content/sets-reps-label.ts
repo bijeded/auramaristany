@@ -1,8 +1,5 @@
-// What an exercise asks for, in words (presentation only; the data is untouched).
-//
-// An exercise is timed when it has `work_seconds`, and counted when it does not.
-// `reps` may hold a leftover value in a timed exercise, so nothing that shows or
-// uses a target reads `reps` directly: it goes through this file.
+// What an exercise asks for, in words. Timed when it has `work_seconds`, counted when not. A timed
+// exercise may keep a leftover `reps`, so targets are always read through this file.
 import { formatRestLabel } from "./rest-label";
 
 export interface ExerciseTarget {
@@ -11,10 +8,8 @@ export interface ExerciseTarget {
   work_seconds?: number | null;
 }
 
-// `reps` is free text Aura types in the block editor, so the noun is appended
-// only when the value is a repetition count — a number or a range. Anything else
-// keeps the unit-less form rather than asserting a unit the value does not carry
-// ("4 series × AMRAP", never "× AMRAP repeticiones").
+// `reps` is free text: the noun is added only to a count or range ("4 series × AMRAP", never
+// "× AMRAP repeticiones").
 const REP_COUNT = /^\d+(\s*(?:a|-|–)\s*\d+)?$/i;
 
 function formatSetsReps(sets: number, reps: string): string {

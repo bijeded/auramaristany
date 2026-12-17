@@ -9,19 +9,14 @@ export interface AgendarBookingState {
 }
 
 /**
- * Bloque "Agendar llamada". El estado lo decide la reserva del cliente:
- *  - con `booking` y sin llamada futura → CTA activo a /portal/booking
- *  - con `booking` y una llamada futura → deshabilitado ("Tu llamada es el …")
- *  - sin `booking` (historial/pilares, solo lectura) → nota informativa inerte
- * Así, reservar en el primer día de la ventana deshabilita el CTA los días
- * siguientes (misma regla del gate: una llamada futura a la vez).
+ * Bloque "Agendar llamada": CTA activo sin llamada futura, deshabilitado con una, y nota inerte
+ * en solo lectura (sin `booking`).
  */
 export function AgendarBlock({ booking }: { booking?: AgendarBookingState }) {
   const cardStyle = {
     background: "var(--lavanda-tint)",
   } as const;
 
-  // Ya tiene una llamada agendada → deshabilitado.
   if (booking?.hasFutureCall) {
     return (
       <div className="mb-6 rounded-xl p-4" style={cardStyle}>
@@ -38,7 +33,6 @@ export function AgendarBlock({ booking }: { booking?: AgendarBookingState }) {
     );
   }
 
-  // Solo lectura (historial / pilares): nota inerte, sin CTA.
   if (!booking) {
     return (
       <div className="mb-6 rounded-xl p-4" style={cardStyle}>
@@ -49,7 +43,6 @@ export function AgendarBlock({ booking }: { booking?: AgendarBookingState }) {
     );
   }
 
-  // CTA activo.
   return (
     <div className="mb-6 rounded-xl p-4" style={cardStyle}>
       <div className="flex items-center gap-2 font-head mb-1" style={{ color: "var(--lavanda-dark)" }}>

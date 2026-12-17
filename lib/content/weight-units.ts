@@ -1,4 +1,4 @@
-// A1 — kg/lb conversion (presentation/entry only; storage is always canonical kg)
+// kg/lb for display and entry only; storage is always kg.
 const LB_PER_KG = 0.45359237;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;

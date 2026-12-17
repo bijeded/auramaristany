@@ -1,10 +1,6 @@
 /**
- * Contraste WCAG 2.x entre dos colores, para que la regla de 4.5:1 se pueda
- * probar contra los tokens reales de `app/globals.css` y no contra una copia.
- *
- * Sólo lee lo que ese archivo usa: hex (#rgb, #rrggbb) y `rgba(r, g, b, a)`.
- * Cualquier otra cosa se rechaza con su nombre, porque una prueba que no supo
- * leer un color no debe aprobarlo en silencio.
+ * Contraste WCAG 2.x, para probar el 4.5:1 contra los tokens reales de `app/globals.css`. Sólo lee
+ * hex y `rgba()`; cualquier otra cosa se rechaza para no aprobarla en silencio.
  */
 
 type RGB = [number, number, number];

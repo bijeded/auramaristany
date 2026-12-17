@@ -61,9 +61,7 @@ export function OnboardingBuilder({ questions }: { questions: OnboardingQuestion
   const [creating, setCreating] = useState(false);
   const [reorderError, setReorderError] = useState<string | null>(null);
 
-  // Re-sincroniza cuando el server revalida tras una acción. Si llega lista
-  // nueva, el aviso de reorden fallido ya no describe lo que se ve: se quita,
-  // o se quedaría colgado mientras la admin edita o activa otras preguntas.
+  // Re-sincroniza tras revalidar; una lista nueva vuelve obsoleto el aviso de reorden fallido.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- copia el orden que guardó el servidor; reescribirlo es D39
     setItems(questions);
@@ -83,9 +81,7 @@ export function OnboardingBuilder({ questions }: { questions: OnboardingQuestion
 
     const { error } = await reorderQuestions(next.map((q) => q.id));
     if (error) {
-      // El orden no se guardó: la escritura se deshace entera, así que la lista
-      // buena es la de antes. Dejar la optimista pintada le enseñaría a la admin
-      // un orden que no existe y que se desharía al recargar, sin decirle nada.
+      // No se guardó: se vuelve al orden anterior, que es el que existe.
       setItems(previous);
       setReorderError(error);
       return;
@@ -129,9 +125,7 @@ export function OnboardingBuilder({ questions }: { questions: OnboardingQuestion
             borderRadius: 10,
             background: "var(--error-tint)",
             borderLeft: "3px solid var(--error)",
-            // El texto NO usa var(--error): #e05c5c sobre el tint queda en ~3.2:1,
-            // por debajo del 4.5:1 que pide un texto de 14px. El token se queda
-            // en el fondo y el borde, que es donde sí cumple.
+            // No `var(--error)`: sobre el tint da ~3.2:1.
             color: "#8a2a20",
             fontSize: 14,
           }}

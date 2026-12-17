@@ -31,10 +31,8 @@ export function toDayOfWeek(day: CalendarDay): DayOfWeek {
 }
 
 /**
- * Computes (week_number, day_of_week) for `today` within a Stripe billing period.
- * `currentPeriodStart` is the raw timestamp: it is placed on the same Mexico City
- * calendar as `today` here, so no caller can move one without the other (ADR 0007).
- * week_number is clamped to 4 (the model only defines weeks 1–4).
+ * (week_number, day_of_week) for `today` within a billing period. `currentPeriodStart` is placed on
+ * the same Mexico City calendar as `today` here (ADR 0007). week_number is clamped to 4.
  */
 export function getCurrentDayKey(
   currentPeriodStart: string,
@@ -53,11 +51,8 @@ export interface UpcomingDayKey {
 }
 
 /**
- * Genera las claves de día para el calendario "Semana": hoy + los próximos
- * 7 días (máx. 8), recortados al periodo de facturación actual.
- * Los días futuros ≥ current_period_end se descartan (aún no pagados); hoy va
- * siempre, porque el día de la renovación Hoy sigue mostrando el entrenamiento.
- * La semana de cada día la resuelve getCurrentDayKey.
+ * Claves de día del calendario "Semana": hoy y los próximos 7 días, recortados al periodo pagado.
+ * Hoy va siempre: el día de la renovación sigue mostrando su entrenamiento.
  */
 export function getUpcomingDayKeys(
   currentPeriodStart: string,

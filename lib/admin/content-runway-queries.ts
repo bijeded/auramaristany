@@ -32,11 +32,8 @@ type VariantRow = {
 type MapRow = { program_variant_id: string; ordinal: number };
 
 /**
- * Las clientes a punto de quedarse sin contenido nuevo.
- *
- * Las tres lecturas son deliberadamente completas y se cruzan en memoria: el
- * catálogo son decenas de filas, no miles, y la alternativa (una consulta por
- * suscripción) es N+1 sin ganar nada.
+ * Las clientes a punto de quedarse sin contenido nuevo. Tres lecturas completas cruzadas en
+ * memoria: el catálogo son decenas de filas, y lo contrario sería N+1.
  */
 export async function getContentRunway(
   threshold: number = RUNWAY_THRESHOLD
@@ -63,14 +60,8 @@ export async function getContentRunway(
     ((rawVariants ?? []) as VariantRow[]).map((v) => [v.id, v])
   );
 
-  // Sólo cuentan las series PUBLICADAS: una serie en borrador no es contenido
-  // que la cliente vaya a ver, así que tampoco es pista de aterrizaje.
-  //
-  // ⚠ Diverge a propósito de la regla de avance: `readCurriculum` NO filtra por
-  // `published`, así que con un peldaño siguiente lleno de borradores la cliente
-  // no se congela, cruza a él y se encuentra el día vacío. La señal avisa igual
-  // —antes, no después— y por eso el aviso habla de series PUBLICADAS y no
-  // promete que se vaya a congelar.
+  // Sólo series publicadas. ⚠ Diverge de `readCurriculum`, que no filtra: con un peldaño siguiente de
+  // borradores, la cliente cruza y encuentra el día vacío. Por eso el aviso habla de series publicadas.
   const { data: rawMap } = await supabase
     .from("variant_series_map")
     .select("program_variant_id, ordinal, program_series!inner ( published )")
@@ -86,8 +77,7 @@ export async function getContentRunway(
 
   const candidates: RunwayCandidate[] = [];
   for (const s of subs) {
-    // Sin puntero no hay peldaño que evaluar; el lector del portal cae a la
-    // variante comprada y aquí basta con no inventar una posición.
+    // Sin puntero no hay peldaño que evaluar.
     const rungId = s.content_variant_id ?? s.program_variant_id;
     const rung = variants.get(rungId);
     const program = s.program_variants?.programs;

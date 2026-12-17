@@ -38,7 +38,6 @@ export function PaymentsTable({ rows }: { rows: PaymentRow[] }) {
         Pagos <span style={{ fontSize: 17, color: "var(--gris-texto)", fontWeight: 400 }}>({rows.length})</span>
       </h1>
 
-      {/* Filtros por estado */}
       <div className="flex gap-2 flex-wrap" style={{ marginBottom: 20 }}>
         {STATUS_FILTERS.map((f) => (
           <button key={f.key} className={"pill " + (status === f.key ? "active" : "")} onClick={() => setFilter(f.key)}>{f.label}</button>

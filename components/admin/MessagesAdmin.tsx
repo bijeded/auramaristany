@@ -35,7 +35,6 @@ export function MessagesAdmin({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Detalle de un mensaje enviado (ver / clonar / eliminar)
   const [detail, setDetail] = useState<SentMessageDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);

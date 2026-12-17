@@ -16,10 +16,6 @@ import {
 } from "@/lib/admin/finance-helpers";
 import type { CancellationReason } from "@/lib/supabase/types";
 
-// ---------------------------------------------------------------------------
-// Task 1: formatMXN
-// ---------------------------------------------------------------------------
-
 describe("formatMXN", () => {
   it("formatea pesos sin decimales con separador de miles", () => {
     expect(formatMXN(0)).toBe("$0");
@@ -31,10 +27,6 @@ describe("formatMXN", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Task 2: computeMRR
-// ---------------------------------------------------------------------------
-
 describe("computeMRR", () => {
   it("suma price_mxn de las suscripciones activas", () => {
     expect(computeMRR([{ price_mxn: 990 }, { price_mxn: 1490 }])).toBe(2480);
@@ -43,10 +35,6 @@ describe("computeMRR", () => {
     expect(computeMRR([])).toBe(0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Task 3: groupRevenueByMonth
-// ---------------------------------------------------------------------------
 
 describe("groupRevenueByMonth", () => {
   const now = new Date("2026-06-15T12:00:00Z");
@@ -73,10 +61,6 @@ describe("groupRevenueByMonth", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Task 4: groupClientsByVariant
-// ---------------------------------------------------------------------------
-
 describe("groupClientsByVariant", () => {
   it("cuenta suscripciones por variante, orden descendente", () => {
     const subs = [
@@ -93,10 +77,6 @@ describe("groupClientsByVariant", () => {
     expect(groupClientsByVariant([])).toEqual([]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// dashboard-revenue-by-variant: groupRevenueByVariant
-// ---------------------------------------------------------------------------
 
 describe("groupRevenueByVariant", () => {
   it("suma amount_paid por variante, orden descendente", () => {
@@ -126,8 +106,7 @@ describe("groupRevenueByVariant", () => {
     expect(groupRevenueByVariant(invoices)).toEqual([{ variant: "X", total: 600 }]);
   });
 
-  // La tarjeta muestra sólo filas con ingreso: una variante que suma 0 no es
-  // "ingreso cero", es una fila vacía con una barra invisible.
+  // Una variante en 0 sería una fila con una barra invisible.
   it("omite variantes cuyo total es 0", () => {
     const invoices = [
       { amount_paid: 0, variant_name: "Sin ingreso" },
@@ -138,13 +117,7 @@ describe("groupRevenueByVariant", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// dashboard-revenue-by-variant: orderRevenueByClientsOrder
-//
-// Las dos tarjetas comparten eje y orden para que se puedan leer una contra
-// otra; NO comparten membresía (una variante puede tener clientes sin ingreso
-// todavía, u ingreso histórico sin ningún cliente activo).
-// ---------------------------------------------------------------------------
+// Las dos tarjetas comparten orden, no membresía.
 
 describe("orderRevenueByClientsOrder", () => {
   it("respeta el orden de la tarjeta de clientes aunque los totales digan otra cosa", () => {
@@ -222,10 +195,6 @@ describe("orderRevenueByClientsOrder", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A11 / D17: computeRenewalsWithinDays (el envoltorio de 30 días se retiró en D17)
-// ---------------------------------------------------------------------------
-
 
 describe("computeRenewalsWithinDays", () => {
   const now = new Date("2026-06-15T12:00:00Z");
@@ -254,10 +223,6 @@ describe("computeRenewalsWithinDays", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Task 3 (payments): filterPaymentsByStatus
-// ---------------------------------------------------------------------------
-
 import { filterPaymentsByStatus, type PaymentRow } from "@/lib/admin/finance-helpers";
 
 const pmt = (status: string): PaymentRow => ({
@@ -282,14 +247,8 @@ describe("filterPaymentsByStatus", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// D17: partitionByOutcome — la única derivación de "¿esta suscripción cobra?"
-// ---------------------------------------------------------------------------
 
-
-// Sólo llegan filas `active` (getActiveSubscriptions filtra por eso), pero el
-// status viaja igual y se le pasa a la derivación: si algún día se ensancha la
-// consulta, la respuesta sigue siendo correcta en vez de romperse en silencio.
+// Sólo llegan filas `active`, pero el status se pasa igual a la derivación.
 const sub = (o: Partial<FinanceSubRow> = {}): FinanceSubRow => ({
   current_period_end: "2026-06-20T00:00:00Z",
   price_mxn: 999,
@@ -308,8 +267,7 @@ describe("partitionByOutcome", () => {
     expect(cancelling).toHaveLength(0);
   });
 
-  // Las DOS señales = final programado. Es una graduación a CuarentaMás Extra,
-  // no una baja, y por eso no cae en `cancelling`.
+  // Las dos señales: una graduación, no una baja.
   it("con completed_at Y la bandera va a `completing`, no a `cancelling`", () => {
     const { billing, completing, cancelling } = partitionByOutcome([
       sub({ completed_at: "2026-06-01T00:00:00Z", cancel_at_period_end: true }),
@@ -325,8 +283,7 @@ describe("partitionByOutcome", () => {
     expect(completing).toHaveLength(0);
   });
 
-  // `completed_at` a solas no prueba nada: L2b lo escribía sin cancelar en
-  // Stripe, así que una fila vieja lo trae puesto y sigue cobrando tan campante.
+  // `completed_at` a solas no prueba nada: filas viejas lo traen y siguen cobrando.
   it("una marca de completado huérfana sigue en `billing`", () => {
     const { billing, completing } = partitionByOutcome([sub({ completed_at: "2026-06-01T00:00:00Z" })]);
     expect(billing).toHaveLength(1);
@@ -345,10 +302,7 @@ describe("partitionByOutcome", () => {
     expect(excluded).toHaveLength(0); // ninguna de éstas terminó ya
   });
 
-  // Hoy la consulta filtra por `active`, así que esto no puede pasar — y por eso
-  // mismo se fija: si mañana se ensancha, una fila que ya terminó NO debe
-  // desaparecer en silencio (contaría en el headcount y en ninguna cohorte), ni
-  // colarse en `billing` sumando al MRR un cobro que no existe.
+  // Hoy no puede pasar (la consulta filtra `active`); si se ensancha, una terminada no debe perderse ni sumar al MRR.
   it("una que ya terminó no se pierde: va a `excluded`, no a las tres", () => {
     const rows = [sub({ status: "completed" }), sub({ status: "canceled" }), sub()];
     const { billing, completing, cancelling, excluded } = partitionByOutcome(rows);
@@ -365,10 +319,7 @@ describe("partitionByOutcome", () => {
   });
 });
 
-// El invariante del dashboard: sobre una misma ventana, las tres tarjetas
-// reparten exactamente las filas que vencen en ella. Ni se cuenta una dos veces
-// ni se cae ninguna, y eso lo garantiza la estructura (un solo paso), no la
-// disciplina de quien la use.
+// Sobre una misma ventana, las tres tarjetas reparten exactamente sus filas, sin duplicar ni perder.
 describe("las tres tarjetas reparten la ventana sin solaparse", () => {
   const now = new Date("2026-06-15T12:00:00Z");
   const dentro = "2026-06-20T00:00:00Z"; // +5d
@@ -390,11 +341,7 @@ describe("las tres tarjetas reparten la ventana sin solaparse", () => {
     const terminan = computeRenewalsWithinDays(completing, 7, now);
     const cancelaciones = computeRenewalsWithinDays(cancelling, 7, now);
 
-    // Se recuenta sobre el FIXTURE, nunca sobre la salida de la partición:
-    // contarlo sobre `[...billing, ...completing, ...cancelling]` volvía la
-    // igualdad una tautología —duplicar una fila en dos baldes la satisfacía
-    // igual— y dejaba todo el peso en el literal de abajo. `active` es la
-    // condición que la consulta garantiza, así que es el filtro honesto.
+    // Se recuenta sobre el fixture, no sobre la salida: si no, duplicar una fila en dos baldes también pasaría.
     const vivasDentroDeVentana = rows.filter((r) => r.status === "active").filter((r) => {
       if (!r.current_period_end) return false;
       const end = new Date(r.current_period_end);
@@ -402,8 +349,7 @@ describe("las tres tarjetas reparten la ventana sin solaparse", () => {
     }).length;
 
     expect(renuevan.count + terminan.count + cancelaciones.count).toBe(vivasDentroDeVentana);
-    // El literal también importa: fija el conteo esperado del fixture, así que
-    // un cambio en la partición no puede "cuadrar" moviendo las dos cifras.
+    // El literal fija el conteo del fixture.
     expect(vivasDentroDeVentana).toBe(3);
   });
 
@@ -413,10 +359,6 @@ describe("las tres tarjetas reparten la ventana sin solaparse", () => {
     expect(computeRenewalsWithinDays(billing, 7, now)).toEqual({ count: 1, amount: 999 });
   });
 });
-
-// ---------------------------------------------------------------------------
-// dashboard-cancellation-charts: groupChurnByVariant + groupCancellationReasons
-// ---------------------------------------------------------------------------
 
 describe("groupChurnByVariant", () => {
   it("cuenta las bajas y la tasa sobre quienes se suscribieron", () => {
@@ -431,11 +373,7 @@ describe("groupChurnByVariant", () => {
     ]);
   });
 
-  /**
-   * El caso que sostiene la exclusión de `incomplete_expired`. Ocho checkouts
-   * abandonados llevarían la tasa de 50% a 10%: la carta leería "aquí no se va
-   * nadie" justo cuando la fuga es peor.
-   */
+  /** Ocho checkouts abandonados llevarían la tasa de 50% a 10%. */
   it("un checkout abandonado no diluye la tasa", () => {
     const rows: ChurnSubRow[] = [
       { status: "canceled", variant_name: "Fuerza" },
@@ -478,10 +416,7 @@ describe("groupChurnByVariant", () => {
     expect(groupChurnByVariant(rows)).toEqual([]);
   });
 
-  /**
-   * Regla 8 — un estado que exista en el CHECK y no aquí no puede tumbar la
-   * carta. Queda fuera de los DOS lados y las demás filas siguen pintándose.
-   */
+  /** Regla 8: un estado desconocido queda fuera de los dos lados sin tumbar la carta. */
   it("un estado desconocido no rompe la carta: queda fuera de ambos lados", () => {
     const rows: ChurnSubRow[] = [
       { status: "estado_del_futuro" as ChurnSubRow["status"], variant_name: "Fuerza" },
@@ -542,12 +477,7 @@ describe("groupCancellationReasons", () => {
     });
   });
 
-  /**
-   * El pago fallido es baja INVOLUNTARIA, y es el único motivo con remedio
-   * operativo: se persigue una tarjeta nueva, no un cambio de opinión.
-   * Excluirlo dejaría la carta describiendo una población que ninguna etiqueta
-   * de la pantalla nombra.
-   */
+  /** La baja involuntaria es el único motivo con remedio operativo. */
   it("el pago fallido aparece con su etiqueta", () => {
     const fallido = groupCancellationReasons(rows).find((r) => r.reason === "pago_fallido");
     expect(fallido).toEqual({ reason: "pago_fallido", label: "Pago fallido", count: 3, share: 25 });

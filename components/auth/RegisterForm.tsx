@@ -52,8 +52,7 @@ export function RegisterForm() {
     });
 
     if (error) {
-      // No exponer error.message crudo: evita enumeración de cuentas
-      // (distinguir "email ya registrado" de otros fallos). INP-3.
+      // Mensaje genérico: no revelar si el email ya está registrado.
       setError("No se pudo completar el registro. Verifica tus datos o intenta más tarde.");
       setLoading(false);
       return;

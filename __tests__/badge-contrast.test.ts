@@ -4,9 +4,7 @@ import path from "path";
 import { BADGE_TONE } from "@/lib/ui/badge-tones";
 import { contrastRatio, compositeOverWhite } from "@/lib/ui/contrast";
 
-// D8 — el mínimo de 4.5:1 se prueba contra los tokens REALES de globals.css, no
-// contra una copia de los hex: una copia se separa de los tokens justo en la
-// edición que esta prueba existe para atrapar.
+// Contra los tokens reales de globals.css, no una copia de los hex.
 function rootTokens(): Record<string, string> {
   const css = readFileSync(path.resolve(__dirname, "../app/globals.css"), "utf8");
   const root = /:root\s*\{([^}]*)\}/.exec(css);

@@ -8,7 +8,7 @@ import { Bold, Italic, Heading2, Heading3, List, ListOrdered, Underline as Under
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 
-// A8 — paleta validada por contraste (ver openspec archive a8-editor-color-background)
+// Paleta validada por contraste.
 const TEXT_COLORS: { hex: string; label: string }[] = [
   { hex: "#1a1a1a", label: "Negro" },
   { hex: "#ffffff", label: "Blanco" },
@@ -42,7 +42,7 @@ function ColorDropdown({
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  // Cierre al hacer click fuera (patrón DayCellMenu) + Escape con retorno de foco
+  // Cierra con clic fuera o Escape, devolviendo el foco.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {

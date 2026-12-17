@@ -6,16 +6,14 @@ import { mexicoDay, storedDay } from "@/lib/calendar-day";
 import type { CancellationState } from "@/lib/portal/cancellation";
 import { BADGE_TONE } from "@/lib/ui/badge-tones";
 
-// D8 — colores de BADGE_TONE; las etiquetas son las del portal, a propósito
-// distintas de las del admin.
+// Etiquetas del portal, distintas a propósito de las del admin.
 const STATUS_BADGE: Record<string, { text: string; bg: string; color: string }> = {
   active: { text: "Activa", ...BADGE_TONE.success },
   trialing: { text: "Prueba", ...BADGE_TONE.success },
   past_due: { text: "Pago pendiente", ...BADGE_TONE.warning },
   canceled: { text: "Cancelada", ...BADGE_TONE.neutral },
   unpaid: { text: "Sin pagar", ...BADGE_TONE.danger },
-  // L2c — terminar es un logro, no una baja. Sin esta entrada caía al fallback
-  // `canceled` y le decía "Cancelada" a quien acaba de completar el programa.
+  // Terminar es un logro: sin esta entrada caería a "Cancelada".
   completed: { text: "Completada", ...BADGE_TONE.success },
 };
 
@@ -37,10 +35,7 @@ export function SubscriptionCard({
   state,
 }: {
   subscription: AccountSubscription | null;
-  // El estado YA derivado. La tarjeta no vuelve a deducirlo: `completed_at` por
-  // sí solo no significa "no habrá más cobros" —L2b lo escribía sin cancelar
-  // nada en Stripe—, y dos deducciones distintas en la misma pantalla acaban
-  // diciéndole a la cliente que no se le cobrará justo el día que se le cobra.
+  // Ya derivado: la tarjeta no lo vuelve a deducir (regla 13).
   state: CancellationState;
 }) {
   if (!subscription) {
@@ -54,15 +49,11 @@ export function SubscriptionCard({
   }
 
   const badge = STATUS_BADGE[subscription.status] ?? STATUS_BADGE.canceled;
-  // Una suscripción terminada ya no cobra: su cancelación está programada a fin
-  // de periodo. Anunciar un "Próximo cobro" le diría que le van a volver a
-  // cobrar justo debajo del cartel que celebra que terminó.
+  // Terminada: ya no cobra.
   const isCompleted = state.kind === "completed";
-  // Programada pero aún corriendo: sigue entrenando y ya no se le cobrará.
+  // Programada pero aún corriendo: sigue entrenando y no se le cobrará.
   const isCompleting = state.kind === "completing";
-  // La baja voluntaria en su periodo de gracia tampoco vuelve a cobrar: la
-  // tarjeta anunciaba "Próximo cobro · $999" justo encima del "Tu plan termina
-  // el {fecha}" que pone A9 debajo.
+  // La baja en periodo de gracia tampoco vuelve a cobrar.
   const isEnding = state.kind === "grace";
   const progress = accountProgressLabel(subscription);
   const repeat = repeatMarker(subscription.content_loops, subscription.content_ordinal);
@@ -102,18 +93,14 @@ export function SubscriptionCard({
           </Row>
         )
       )}
-      {/* §6.4 — la fila "Programa" nombra la variante que PAGA; ésta, el nivel
-          en el que ENTRENA. Pueden diferir en cuanto sube de peldaño, así que
-          va rotulada: "Principiante" arriba y "Avanzado · Mes 2" abajo sin
-          etiqueta se lee como una contradicción. */}
+      {/* "Programa" es la variante que paga; ésta, el nivel que entrena. Rotulada para no parecer una contradicción. */}
       <div style={{ marginTop: 16 }}>
         <p className="font-body text-xs" style={{ marginBottom: 4, color: "var(--gris-texto)" }}>
-          {/* Sirve para las dos formas: "Avanzado · Mes 2" y "Mes 3 de 6". */}
           Mi progreso
         </p>
         <div className="flex justify-between" style={{ marginBottom: 6 }}>
           <span className="font-body text-xs font-semibold" style={{ color: "var(--negro)" }}>{progress.text}</span>
-          {/* Sin duración no hay contra qué medir: se muestra la posición sin barra. */}
+          {/* Sin duración, la posición sin barra. */}
           {progress.percent !== null && (
             <span className="font-body text-xs" style={{ color: "var(--gris-suave)" }}>{progress.percent}%</span>
           )}

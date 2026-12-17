@@ -31,8 +31,7 @@ const logged = (spy: ReturnType<typeof spyOnErrorLog>) =>
     .map((arg) => (arg instanceof Error ? `${arg.message} ${arg.stack}` : typeof arg === "string" ? arg : JSON.stringify(arg)))
     .join(" ");
 
-// safeSend es el envoltorio común de todos los envíos individuales; se ejercita
-// a través de sendWelcomeEmail, que sí tiene llamadores reales.
+// Se ejercita a través de sendWelcomeEmail.
 describe("safeSend (vía sendWelcomeEmail)", () => {
   it("devuelve ok:false sin lanzar cuando no hay cliente", async () => {
     resendStub = null;
@@ -181,16 +180,9 @@ describe("sendNewMessageEmailBatch", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A4 — invariante de escape del cuerpo
-// ---------------------------------------------------------------------------
-
 describe("cuerpo del email: escape", () => {
   it("escapa el HTML del cuerpo en vez de interpretarlo", async () => {
-    // `sanitizePlainTextBody` decodifica entidades al guardar, así que el cuerpo
-    // almacenado PUEDE tener forma de HTML. El único motivo por el que eso es
-    // seguro es que este sink escapa. Si alguien cambia la plantilla a
-    // `dangerouslySetInnerHTML`, esta prueba lo detiene.
+    // El cuerpo guardado puede tener forma de HTML; sólo es seguro porque este sink escapa.
     await sendNewMessageEmailBatch([
       {
         email: "c@x.com",

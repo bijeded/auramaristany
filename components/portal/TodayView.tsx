@@ -5,8 +5,7 @@ import type { ContentMonth } from "@/lib/content/queries";
 import { PortalHeader } from "./PortalHeader";
 import { ProgramBanner } from "./ProgramBanner";
 
-// `font-head` va escrito: la regla base sólo alcanza a <button>, no a un enlace
-// con aspecto de botón (openspec/specs/button-typography).
+// `font-head` explícito: la regla base sólo alcanza a <button>.
 function TodayLink({ button }: { button: TodayButton }) {
   const Icon = button.isActivity ? Dumbbell : Sparkles;
   return (

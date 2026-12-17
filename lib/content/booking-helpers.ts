@@ -1,6 +1,4 @@
-// Pure booking helpers (testeable, sin acceso a DB). La regla de negocio es
-// "una llamada futura no cancelada a la vez": la usan tanto el gate de
-// /portal/booking como el estado del bloque "agendar".
+// Regla de negocio: una llamada futura no cancelada a la vez. La usan /portal/booking y el bloque "agendar".
 import type { BookingStatus } from "@/lib/supabase/types";
 
 export interface BookingLike {
@@ -34,12 +32,7 @@ export function dayHasAgendarBlock(blocks: { block_type: string }[]): boolean {
   return blocks.some((b) => b.block_type === "agendar");
 }
 
-/**
- * Escapa los metacaracteres LIKE (`\`, `%`, `_`) de un valor que viene de
- * terceros, para usarlo como patrón literal en un filtro `ilike`. `_` es un
- * carácter válido de email a la vez que comodín LIKE: sin escapar habilita
- * atribución cruzada (ver getProfileIdByEmail). El backslash va primero.
- */
+/** Escapa `\`, `%` y `_` para usar un valor de terceros como patrón literal en `ilike` (regla 5). */
 export function escapeLikePattern(value: string): string {
   return value.replace(/([\\%_])/g, "\\$1");
 }

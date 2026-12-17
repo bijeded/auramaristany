@@ -72,10 +72,6 @@ describe("useProgressForm — refresca /portal/today tras guardar (bug: form en 
   });
 });
 
-// ---------------------------------------------------------------------------
-// El formulario pertenece al día y la fecha en que se abrió
-// ---------------------------------------------------------------------------
-
 describe("useProgressForm — fecha del formulario y cambio de día", () => {
   const autosave = () =>
     act(async () => {
@@ -195,10 +191,6 @@ describe("useProgressForm — fecha del formulario y cambio de día", () => {
     expect(refreshMock).toHaveBeenCalledTimes(1);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Volver a abrir antes de que el servidor tenga lo último
-// ---------------------------------------------------------------------------
 
 describe("useProgressForm — reabrir justo después de salir", () => {
   const log = (general_notes: string, updated_at: string) => ({
@@ -346,11 +338,6 @@ describe("useProgressForm — reabrir justo después de salir", () => {
     expect(result.current.exercises["ex-1"].series[0].weight_kg).toBe("");
   });
 });
-
-// ---------------------------------------------------------------------------
-// A1 — unidad kg/lb por ejercicio (estado siempre visible en la unidad elegida;
-// el payload guardado SIEMPRE va en kg)
-// ---------------------------------------------------------------------------
 
 describe("useProgressForm — unidad de peso kg/lb", () => {
   it("por defecto la unidad es kg y el payload va tal cual", async () => {

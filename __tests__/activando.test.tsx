@@ -33,9 +33,7 @@ beforeEach(() => {
   router.replace.mockReset();
 });
 
-// La barra del portal ya precargó "Hoy" cuando aún redirigía a "Sin
-// suscripción". Con `router.replace` se seguiría ese redirect viejo después de
-// pagar; una carga completa vuelve a preguntar al servidor.
+// El router guardó el redirect a "Sin suscripción"; una carga completa vuelve a preguntar al servidor.
 describe("/portal/activando", () => {
   it.each([
     [true, "/portal/today"],

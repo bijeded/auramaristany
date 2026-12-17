@@ -13,7 +13,7 @@ export default async function AdminAutomatedMessagesPage() {
     .from("automated_messages")
     .select("rule, subject, body, is_active")
     .order("rule");
-  // Sin filas la pantalla cae al estado vacío; el motivo real sólo aparece aquí.
+  // Sin filas la pantalla queda vacía; el motivo sólo aparece aquí.
   if (error) console.error("[AdminAutomatedMessagesPage]", error);
 
   // keep: el select parcial no estrecha `rule` de string a NoticeRule.

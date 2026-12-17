@@ -1,5 +1,4 @@
-// Mensaje genérico para acciones admin. Evita filtrar internals de Postgres/RLS
-// (tablas, columnas, constraints) al cliente (INP-1). El error real va al log server-side.
+// Mensaje genérico de las acciones admin: no filtra detalles de Postgres (regla 6); el error real va al log.
 export const ADMIN_GENERIC_ERROR = "No se pudo completar la operación. Intenta más tarde.";
 
 export function logAndGeneric(context: string, error: unknown): string {

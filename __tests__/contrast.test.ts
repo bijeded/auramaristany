@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { contrastRatio, compositeOverWhite } from "@/lib/ui/contrast";
 
-// Pares de referencia de WCAG 2.x: si el helper se equivoca aquí, la prueba de
-// contraste de las insignias aprobaría colores que no pasan.
+// Pares de referencia de WCAG 2.x.
 describe("contrastRatio", () => {
   it("negro sobre blanco = 21", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);

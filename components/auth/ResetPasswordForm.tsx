@@ -18,8 +18,7 @@ export function ResetPasswordForm() {
     setError(null);
     setLoading(true);
     const supabase = createClient();
-    // Sin `redirectTo`: el destino lo fija la plantilla del correo en Supabase
-    // (ver app/auth/reset-password/update/page.tsx).
+    // Sin `redirectTo`: el destino lo fija la plantilla del correo en Supabase.
     const { error } = await supabase.auth.resetPasswordForEmail(email);
 
     if (error) {

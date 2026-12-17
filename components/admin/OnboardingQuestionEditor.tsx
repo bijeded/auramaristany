@@ -77,12 +77,10 @@ export function OnboardingQuestionEditor({
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--gris-texto)" }}><X size={18} /></button>
         </div>
 
-        {/* Texto */}
         <label className="font-body" style={{ fontSize: 13, fontWeight: 600, display: "block", marginBottom: 6 }}>Pregunta</label>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escribe la pregunta…"
           className="font-body" style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid var(--gris-linea)", fontSize: 14, marginBottom: 16 }} />
 
-        {/* Tipo */}
         <label className="font-body" style={{ fontSize: 13, fontWeight: 600, display: "block", marginBottom: 6 }}>Tipo</label>
         <select value={type} onChange={(e) => setType(e.target.value as QuestionType)}
           className="font-body" style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid var(--gris-linea)", fontSize: 14, marginBottom: 16 }}>
@@ -91,7 +89,6 @@ export function OnboardingQuestionEditor({
           ))}
         </select>
 
-        {/* Opciones (solo selección) */}
         {choice && (
           <div style={{ marginBottom: 16 }}>
             <label className="font-body" style={{ fontSize: 13, fontWeight: 600, display: "block", marginBottom: 6 }}>Opciones</label>
@@ -116,7 +113,6 @@ export function OnboardingQuestionEditor({
           </div>
         )}
 
-        {/* Obligatoria */}
         <label className="font-body flex items-center gap-2" style={{ fontSize: 13.5, marginBottom: 18, cursor: "pointer" }}>
           <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
           Obligatoria

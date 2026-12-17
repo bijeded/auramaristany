@@ -2,8 +2,7 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
 import { requireAdminPage } from "@/lib/admin/auth";
 
-// Red de seguridad: los layouts no se re-renderizan en navegación suave,
-// así que cada página admin conserva su propio requireAdminPage().
+// Cada página admin conserva su propio `requireAdminPage()`: los layouts no se re-renderizan al navegar.
 export default async function AdminLayout({
   children,
 }: {
@@ -13,7 +12,6 @@ export default async function AdminLayout({
 
   return (
     <div className="flex" style={{ minHeight: "100dvh", background: "#f4f4f5" }}>
-      {/* Sidebar */}
       <aside
         className="flex-shrink-0 flex flex-col"
         style={{
@@ -25,7 +23,6 @@ export default async function AdminLayout({
           height: "100dvh",
         }}
       >
-        {/* Logo */}
         <div
           className="flex items-center gap-2 px-6"
           style={{ height: 60, borderBottom: "1px solid var(--gris-linea)" }}
@@ -50,10 +47,8 @@ export default async function AdminLayout({
           </span>
         </div>
 
-        {/* Nav */}
         <AdminSidebarNav />
 
-        {/* Footer */}
         <div
           className="px-3 py-4"
           style={{ borderTop: "1px solid var(--gris-linea)" }}
@@ -62,7 +57,6 @@ export default async function AdminLayout({
         </div>
       </aside>
 
-      {/* Main content */}
       <main className="flex-1 overflow-auto">{children}</main>
     </div>
   );

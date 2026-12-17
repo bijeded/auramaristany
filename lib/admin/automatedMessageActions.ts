@@ -8,8 +8,7 @@ import { sanitizePlainTextBody } from "./sanitize-html";
 import { validateMessageContent } from "./message-helpers";
 import type { NoticeRule } from "@/lib/supabase/types";
 
-// La lista de reglas es cerrada: cada una tiene su disparador en `lib/cron/`,
-// así que sólo se puede editar una fila que ya existe. Nada de crear/borrar.
+// Lista cerrada: cada regla tiene su disparador en código (`lib/cron/`); sólo se editan filas existentes.
 const ruleSchema = z.enum(["booking_reminder", "inactivity_nudge"]);
 
 const updateSchema = z.object({
@@ -44,9 +43,7 @@ export async function updateAutomatedMessage(
   const v = validateMessageContent(subject, body);
   if (!v.ok) return { error: v.error };
 
-  // `.select()` para no dar por buena una escritura de 0 filas: PostgREST no
-  // devuelve error si RLS filtra la fila o si la regla no existe, y sin esto la
-  // pantalla diría "Guardado" mientras el cron sigue mandando el texto viejo.
+  // `.select()` para detectar 0 filas: PostgREST no da error si RLS filtra la fila o si no existe.
   const { data, error } = await auth.supabase
     .from("automated_messages")
     .update({ subject, body })
@@ -57,8 +54,7 @@ export async function updateAutomatedMessage(
   if (!data) return { error: ADMIN_GENERIC_ERROR };
 
   revalidate();
-  // Se devuelve lo guardado, no lo enviado: el saneado puede haber cambiado el
-  // texto y el formulario tiene que reflejar la versión que quedó en la base.
+  // Lo guardado, no lo enviado: el saneado puede haber cambiado el texto.
   return { saved: { subject, body } };
 }
 

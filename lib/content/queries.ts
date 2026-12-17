@@ -79,12 +79,10 @@ export interface TodayContent
   effectiveDate: string; // "YYYY-MM-DD" — may differ from real date in dev
 }
 
-// Raw types for complex Supabase selects (Relationships not defined in Database type)
+// Raw types for joined selects (types.ts has no Relationships).
 interface SubRow {
   id: string;
-  // Sólo para la etiqueta de progreso de un programa de plazo fijo ("Mes 3 de
-  // 6"), que mide tiempo cobrado. El CONTENIDO se direcciona con el puntero
-  // (content_variant_id/content_ordinal), nunca con esto.
+  // Sólo para la etiqueta de plazo fijo ("Mes 3 de 6"). El contenido se direcciona con el puntero.
   months_elapsed: number;
   content_variant_id: string | null;
   content_ordinal: number;
@@ -97,8 +95,6 @@ interface SubRow {
   };
 }
 
-// La posición vive en el mapeo (`variant_series_map.ordinal`), así que ya no
-// hace falta unir con `program_series` para resolver el mes.
 type VariantSeriesRow = CurriculumEntry;
 
 interface DayRow {
@@ -128,11 +124,8 @@ interface LogRow {
 }
 
 /**
- * Resolves the client's content month. Null when they have no access-granting
- * subscription or no published series at their position.
- *
- * `cache()`: "Hoy" lo pide para el banner y `getTodayContent` otra vez para el
- * día; dentro de una misma petición es una sola lectura.
+ * The client's content month. Null without an access-granting subscription or a published series
+ * at their position. `cache()`: Hoy lo pide dos veces por petición.
  */
 export const getContentMonth = cache(async function getContentMonth(
   userId: string
@@ -140,14 +133,9 @@ export const getContentMonth = cache(async function getContentMonth(
   const supabase = await createClient();
   const today = serverToday();
 
-  // 1. Active subscription with program slug
-  //
-  // ⚠ `program_variants!program_variant_id` no es adorno: desde la migración 016
-  // la suscripción tiene DOS claves foráneas a `program_variants`
-  // (`program_variant_id` y `content_variant_id`) y PostgREST resuelve el embed
-  // por relación, no por columna. Sin la pista devuelve un error en vez de
-  // filas, y como aquí sólo se mira `!sub`, el portal enseñaba día de descanso
-  // a todo el mundo sin que nada fallara a gritos.
+  // 1. Suscripción con acceso.
+  // ⚠ `program_variants!program_variant_id` es necesario: hay dos FKs a `program_variants`, y sin la
+  // pista PostgREST devuelve un error en vez de filas (regla 9).
   const { data: rawSub } = await supabase
     .from("subscriptions")
     .select(
@@ -160,28 +148,18 @@ export const getContentMonth = cache(async function getContentMonth(
     .in("status", ACCESS_STATES)
     .single();
 
-  // keep: subscriptions JOIN program_variants!inner JOIN programs!inner — Supabase SDK
-  // returns `never` for nested join shape without Relationships in Database type.
+  // keep: subscriptions JOIN program_variants!inner JOIN programs!inner — nested join shape not inferred.
   const sub = rawSub as SubRow | null;
   if (!sub || !sub.current_period_start) return null;
 
   const programSlug = sub.program_variants.programs.slug;
-  // El contenido se direcciona con el puntero de la suscripción, no con
-  // `months_elapsed`: el peldaño en el que entrena puede no ser el que compró.
+  // El contenido sale del puntero, no de `months_elapsed`: puede entrenar otro peldaño que el comprado.
   const position = resolveContentPosition(sub);
   if (!position) return null;
   const dayKey = getCurrentDayKey(sub.current_period_start, today);
 
-  // 2. Qué serie PUBLICADA ocupa esa posición en el currículo de ESTA variante.
-  //
-  // El filtro por `program_series.published` es explícito a propósito. Antes lo
-  // hacía de rebote el join `program_series!inner`: la policy
-  // `program_series_read_published` (001:352) oculta las series sin publicar a
-  // las clientes, así que PostgREST descartaba la fila entera del mapeo. Al
-  // resolver por `ordinal` ese join dejó de hacer falta — y con él se perdía la
-  // única barrera que impedía servir una serie en borrador. Depender de un
-  // efecto colateral de RLS para una regla de negocio es justo lo que lo hizo
-  // invisible; aquí se dice en voz alta.
+  // 2. La serie PUBLICADA en esa posición del currículo de esta variante. Filtro explícito: no se
+  // confía en RLS para una regla de negocio (regla 12).
   const { data: rawVariantSeries } = await supabase
     .from("variant_series_map")
     .select("series_id, ordinal, program_series!inner ( published )")
@@ -194,9 +172,7 @@ export const getContentMonth = cache(async function getContentMonth(
 
   if (!seriesId) return null;
 
-  // 2b. El nombre del peldaño en el que ENTRENA, para la etiqueta de progreso.
-  //     Se pide aparte porque el join de arriba cuelga de `program_variant_id`
-  //     (lo que compró), y las dos variantes pueden no ser la misma.
+  // 2b. El peldaño que entrena, para la etiqueta; el join de arriba cuelga de lo comprado.
   const { data: rawRung } = await supabase
     .from("program_variants")
     .select("name")
@@ -225,10 +201,7 @@ export const getContentMonth = cache(async function getContentMonth(
   };
 });
 
-/**
- * Fetches today's workout and its log. Null when there is no content month (see
- * `getContentMonth`) or no published program_day for today.
- */
+/** Today's workout and its log. Null without a content month or a published program_day today. */
 export async function getTodayContent(
   userId: string
 ): Promise<TodayContent | null> {
@@ -249,7 +222,6 @@ export async function getTodayContent(
     .eq("published", true)
     .single();
 
-  // SDK types the simple select; cast to DayRow to align with the local interface.
   const day = rawDay as DayRow | null;
   if (!day) return null; // no day, or not yet published
 
@@ -260,7 +232,6 @@ export async function getTodayContent(
     .eq("day_id", day.id)
     .order("sort_order");
 
-  // SDK types the simple select; cast to BlockRow[] to align with the local interface.
   const blocks = rawBlocks as BlockRow[] | null;
 
   // 3. Load any existing progress log for today
@@ -272,7 +243,6 @@ export async function getTodayContent(
     .eq("log_date", today)
     .maybeSingle();
 
-  // SDK types the aliased select (general_notes:notes); cast to LogRow to align.
   const existingLog = rawLog as LogRow | null;
 
   return {
@@ -288,7 +258,7 @@ export async function getTodayContent(
   };
 }
 
-// --- Calendario "Semana" (A12) ---
+// Calendario "Semana"
 
 export interface WeekCalendarRow {
   date: string; // "YYYY-MM-DD"
@@ -309,11 +279,8 @@ interface WeekDayRow {
 }
 
 /**
- * Filas del calendario de 7 días (/portal/semana): hoy + próximos 7 días,
- * recortado al periodo actual. Solo títulos/metadata — nunca bloques ni ids
- * (los días futuros no son navegables). A diferencia de getTodayContent,
- * NO filtra por `published` (decisión A12: el calendario muestra días sin
- * publicar; el entrenamiento del día conserva su filtro).
+ * Filas del calendario de 7 días (/portal/semana), recortado al periodo. Sólo títulos: los días
+ * futuros no son navegables. No filtra `program_days.published`: el calendario muestra días sin publicar.
  */
 export async function getWeekCalendar(
   userId: string
@@ -346,9 +313,7 @@ export async function getWeekCalendar(
 
   const position = resolveContentPosition(sub);
   if (!position) return null;
-  // Mismo filtro explícito que en getTodayContent, y aquí importa más: este
-  // calendario NO filtra `program_days.published` (decisión A12), así que la
-  // serie era su único control de publicación.
+  // El mismo filtro de serie publicada: aquí es el único control de publicación.
   const { data: rawVariantSeries } = await supabase
     .from("variant_series_map")
     .select("series_id, ordinal, program_series!inner ( published )")
@@ -385,17 +350,13 @@ export async function getWeekCalendar(
   });
 }
 
-/** Decisión pura (testeable): extrae el id de la fila de sub que concede acceso. */
 export function pickAccessSubscriptionId(
   row: { id: string } | null
 ): string | null {
   return row?.id ?? null;
 }
 
-/**
- * Deriva la suscripción que concede acceso (ACCESS_STATES) del usuario.
- * Server-side: NO se confía en ningún subscriptionId del cliente (EDGE-5).
- */
+/** La suscripción con acceso del usuario. Nunca un id enviado por el cliente. */
 export async function getAccessSubscriptionId(userId: string): Promise<string | null> {
   const supabase = await createClient();
   const { data } = await supabase
@@ -408,13 +369,9 @@ export async function getAccessSubscriptionId(userId: string): Promise<string | 
 }
 
 /**
- * Upserts the progress log of one program day on one date.
- * Called from the auto-save API route.
- *
- * El mismo día de programa se repite en otra fecha (días 29–31 del periodo,
- * peldaño repetido), así que la fecha es parte de la identidad del registro. La
- * pone el formulario, no el reloj del guardado: una sesión que cruza el cambio
- * de día quedaría partida en dos.
+ * Guarda el registro de un día de programa en una fecha. La fecha es parte de la identidad (el
+ * mismo día se repite en otra fecha) y la pone el formulario, no el reloj: una sesión que cruza
+ * la medianoche no se parte en dos.
  */
 export async function upsertProgressLog(params: {
   userId: string;

@@ -14,8 +14,7 @@ function makeQuery(table: string) {
     is: () => q,
     order: () => q,
     limit: () => q,
-    // La resolución de la suscripción ya no termina en maybeSingle(): pide la
-    // lista y filtra en JS, así que la cadena tiene que ser awaitable.
+    // La suscripción se resuelve filtrando una lista en JS, así que la cadena debe ser awaitable.
     then: (
       resolve: (v: { data: unknown[]; error: null }) => unknown,
       reject?: (e: unknown) => unknown
@@ -143,12 +142,7 @@ describe("cancelSubscription", () => {
     expect(stripeUpdate).toHaveBeenCalledWith("sub_stripe_1", { cancel_at_period_end: true });
   });
 
-  /**
-   * D19 — confirmar sin elegir nada ES no querer decirlo, así que se guarda
-   * como tal. Antes caía en 'otro' y quedaba indistinguible de quien sí dio un
-   * motivo que la lista no cubría: dos poblaciones opuestas en la misma barra
-   * del dashboard.
-   */
+  /** Confirmar sin elegir es no querer decirlo, distinto de "otro". */
   it("sin razón guarda 'prefiero_no_decir' y sigue cancelando", async () => {
     queryResults = { subscriptions: OWNED_SUB };
     const r = await cancelSubscription({});
@@ -156,12 +150,7 @@ describe("cancelSubscription", () => {
     expect(calls.find((c) => c.op === "insert")?.payload).toMatchObject({ reason: "prefiero_no_decir", source: "voluntary" });
   });
 
-  /**
-   * El esquema zod DERIVA su lista de `CLIENT_FACING_REASONS`, así que este
-   * rechazo no depende de que alguien se acordara de omitir `pago_fallido` al
-   * escribir el enum a mano: sale de que la baja involuntaria no es una opción
-   * de cliente. La política de insert de la 011 es la segunda reja.
-   */
+  /** El esquema deriva de `CLIENT_FACING_REASONS`; la política de insert de la 011 es la segunda reja. */
   it("rechaza 'pago_fallido': una baja involuntaria no se puede falsificar desde el cliente", async () => {
     queryResults = { subscriptions: OWNED_SUB };
     const r = await cancelSubscription({ reason: "pago_fallido" as never });
@@ -170,8 +159,7 @@ describe("cancelSubscription", () => {
     expect(stripeUpdate).not.toHaveBeenCalled();
   });
 
-  /** "Prefiero no decir" ya no es un radio: el servidor lo asigna sólo al
-   *  confirmar sin motivo, así que mandarlo explícito no es una entrada válida. */
+  /** Lo asigna sólo el servidor al confirmar sin motivo. */
   it("rechaza 'prefiero_no_decir' enviado por el cliente", async () => {
     queryResults = { subscriptions: OWNED_SUB };
     const r = await cancelSubscription({ reason: "prefiero_no_decir" as never });

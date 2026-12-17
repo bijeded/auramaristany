@@ -37,7 +37,6 @@ export interface HistoryLogDetail {
   generalNotes: string | null;
 }
 
-// --- Tipos crudos de los SELECT (Relationships no tipadas en Database) ---
 interface ListRow {
   id: string;
   log_date: string;
@@ -79,7 +78,6 @@ export async function getHistoryList(userId: string): Promise<HistoryListItem[]>
     .select("day_id, block_type, sort_order, content")
     .in("day_id", dayIds);
 
-  // SDK types the simple select; cast to BlockRow[] to align with local interface (content: Json→Record).
   const blocks = (rawBlocks ?? []) as BlockRow[];
   const totalByDay = new Map<string, number>();
   for (const id of dayIds) {
@@ -116,10 +114,7 @@ interface ExBlockRow {
   content: { exercises?: Array<{ id: string; name: string; metrics?: string[] }> };
 }
 
-/**
- * Datos de las gráficas de desempeño, SOLO del mes corriente
- * (log_date >= current_period_start de la suscripción activa).
- */
+/** Datos de las gráficas de desempeño, sólo del periodo en curso. */
 export async function getPerformanceData(userId: string): Promise<PerfExercise[]> {
   const supabase = await createClient();
 
@@ -130,7 +125,6 @@ export async function getPerformanceData(userId: string): Promise<PerfExercise[]
     .in("status", ACCESS_STATES)
     .single();
 
-  // SDK types the simple select; cast to SubRow for the local interface.
   const sub = rawSub as SubRow | null;
   if (!sub || !sub.current_period_start) return [];
 
@@ -143,7 +137,6 @@ export async function getPerformanceData(userId: string): Promise<PerfExercise[]
     .gte("log_date", periodStart)
     .order("log_date", { ascending: true });
 
-  // SDK types the simple select; cast to PerfLogRow[] for the local interface.
   const logs = (rawLogs ?? []) as PerfLogRow[];
   if (logs.length === 0) return [];
 
@@ -155,7 +148,6 @@ export async function getPerformanceData(userId: string): Promise<PerfExercise[]
     .eq("block_type", "exercise_list")
     .order("sort_order");
 
-  // SDK types the simple select; cast to ExBlockRow[] for the local interface (content structure).
   const blocks = (rawBlocks ?? []) as ExBlockRow[];
 
   // Mapa exercise-uuid → { name, metrics } desde los bloques del mes.
@@ -168,7 +160,7 @@ export async function getPerformanceData(userId: string): Promise<PerfExercise[]
     }
   }
 
-  // Orden de plantilla por día: bloques ya vienen por sort_order.
+  // Orden de plantilla por día (los bloques ya vienen por sort_order).
   const orderByDay = new Map<string, string[]>();
   for (const b of blocks) {
     const ids = orderByDay.get(b.day_id) ?? [];
@@ -201,10 +193,7 @@ interface DetailDayRow {
   day_of_week: string;
 }
 
-/**
- * Detalle read-only de un día pasado. Valida que el log sea del cliente.
- * Devuelve null si no existe o no le pertenece.
- */
+/** Detalle de un día pasado, o null si no existe o no es de la cliente. */
 export async function getHistoryLog(
   userId: string,
   logId: string
@@ -218,7 +207,6 @@ export async function getHistoryLog(
     .eq("profile_id", userId)
     .maybeSingle();
 
-  // SDK types the aliased select (general_notes:notes); cast to DetailLogRow.
   const log = rawLog as DetailLogRow | null;
   if (!log) return null;
 
@@ -228,7 +216,6 @@ export async function getHistoryLog(
     .eq("id", log.program_day_id)
     .single();
 
-  // SDK types the simple select; cast to DetailDayRow for the local interface.
   const day = rawDay as DetailDayRow | null;
   if (!day) return null;
 

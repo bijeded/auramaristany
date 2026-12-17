@@ -43,8 +43,6 @@ describe("relativeDayLabel", () => {
     expect(relativeDayLabel("2026-07-15", NOW)).toBe("hoy");
   });
 
-  // El caso que justifica que esto sea un helper con pruebas y no un template
-  // string inline: la forma genérica diría "hace 1 días".
   it("el día anterior es 'ayer', nunca 'hace 1 días'", () => {
     expect(relativeDayLabel("2026-07-14", NOW)).toBe("ayer");
   });
@@ -62,8 +60,6 @@ describe("relativeDayLabel", () => {
     expect(relativeDayLabel("2026-07-14T23:59:00+00:00", NOW)).toBe("ayer");
   });
 
-  // `now` lo provee el servidor y `last_activity_date` sale de la base: si un
-  // registro quedara adelantado, "hace -3 días" sería peor que redondear a hoy.
   it("una fecha futura no produce un conteo negativo", () => {
     expect(relativeDayLabel("2026-07-18", NOW)).toBe("hoy");
   });

@@ -1,16 +1,9 @@
 /**
- * Backfill del PRIMER invoice pagado de cada suscripción, si falta.
- * Uso:  npx tsx --env-file=.env.local scripts/backfill-first-invoices.ts [--dry-run]
- * Idempotente: sólo inserta invoices cuyo stripe_invoice_id no exista aún.
+ * Backfill del PRIMER invoice pagado de cada suscripción, si falta. Idempotente.
+ * Uso: npx tsx --env-file=.env.local scripts/backfill-first-invoices.ts [--dry-run]
  *
- * Las renovaciones NO se registran aquí: sólo las registra el webhook, que
- * además avanza el mes y programa el fin de un plazo fijo. Una renovación
- * insertada a mano parecería ya procesada: su reintento no haría nada, y si era
- * la última, la cliente pagaría un mes de más.
- *
- * Nota: los módulos lib/stripe.ts y lib/supabase/service.ts contienen
- * `import "server-only"` que lanza un error en contextos Node puros.
- * Los clientes se instancian aquí directamente (mismo patrón que seed-stripe.ts).
+ * Las renovaciones no: sólo las registra el webhook, que además avanza el mes; una insertada
+ * a mano parecería procesada. Los clientes se crean aquí porque `lib/` importa "server-only".
  */
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";

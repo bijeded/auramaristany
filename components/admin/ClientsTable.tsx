@@ -27,15 +27,11 @@ export function ClientsTable({
   const [q, setQ] = useState("");
 
   const programs = useMemo(() => ["Todas", ...Array.from(new Set(rows.map((r) => r.program_name))).sort()], [rows]);
-  // D24 — estado y programa se LEEN de la URL en cada render, sin copia en
-  // useState: la copia sembrada una sola vez era justo lo que dejaba el filtro
-  // sordo a la navegación y la URL desactualizada al cambiarlo.
+  // Los filtros se leen de la URL en cada render, sin copia en estado.
   const estado = parseStatusFilter(searchParams.get("status") ?? undefined);
   const prog = parseProgramFilter(searchParams.get("program"), programs);
 
-  // La página pertenece a una combinación de filtros: si la URL cambia de
-  // filtros (clic, enlace o atrás/adelante), la clave ya no coincide y se
-  // vuelve a la 1 sin un efecto de por medio.
+  // La página pertenece a una combinación de filtros: si cambian, vuelve a la 1.
   const filterKey = `${estado ?? ""}|${prog}|${q}`;
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
@@ -45,7 +41,7 @@ export function ClientsTable({
   const filtered = filterClients(rows, { query: q, program: prog, status: estado, now });
   const { items, totalPages, page: current } = paginate(filtered, page);
 
-  // replace y no push: cada clic en un filtro no debe apilar historial.
+  // replace y no push: un filtro no apila historial.
   function setFilters(next: { status: StatusFilter; program: string }) {
     const query = buildClientFilterQuery(next, searchParams.toString());
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
@@ -76,8 +72,6 @@ export function ClientsTable({
   }
 
   return (
-    // 1040 alcanzaba para seis columnas; "Último acceso" es la séptima y la más
-    // ancha de la fila ("Cobro / acceso") ya lleva fecha y monto en dos líneas.
     <div style={{ padding: "28px 32px 40px", maxWidth: 1200 }}>
       <div className="flex items-center justify-between" style={{ marginBottom: 20, gap: 16, flexWrap: "wrap" }}>
         <h1 className="font-head" style={{ fontSize: 28, fontWeight: 700 }}>
@@ -96,29 +90,16 @@ export function ClientsTable({
         </div>
       </div>
 
-      {/* Filtros: programa (pills) + estado (select).
-          Los siete filtros de estado eran pills y, con los de programa, sumaban
-          once controles en una fila de 1040px: se partían en dos renglones por
-          la mitad del grupo de estado, lo que se leía como un error de render.
-          La lista de programas sale de los datos, así que un programa más lo
-          empeoraba solo. El select quita el salto de raíz y deja la fila
-          insensible a cuántos programas existan. */}
+      {/* Programa en pills, estado en un select: once pills se partían en dos renglones. */}
       <div className="flex gap-2 flex-wrap items-center" style={{ marginBottom: 20 }}>
         {programs.map((f) => (
           <button key={f} className={"pill " + (prog === f ? "active" : "")} aria-pressed={prog === f} onClick={() => setFilters({ status: estado, program: f })}>{f}</button>
         ))}
-        {/* Las opciones salen ENTERAS de STATUS_FILTERS. La única escrita a mano
-            es el centinela de "sin filtro", que no es un valor de filtro sino su
-            ausencia: una opción literal al lado de una lista mapeada es una
-            segunda copia de la tabla, y es como el modal de cancelación ofreció
-            "Prefiero no decir" durante meses (D19). */}
+        {/* Opciones de STATUS_FILTERS; la única escrita a mano es "sin filtro" (regla 8). */}
         <label className="font-body" style={{ marginLeft: 6, display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--gris-texto)" }}>
           <span>Estado</span>
           <select
             value={estado ?? ""}
-            // parseStatusFilter y no un cast: es el mismo validador por el que
-            // pasa el deep link de D17, así que el select y la URL comparten un
-            // solo parser y el centinela "" cae a null por la misma vía.
             onChange={(e) => setFilters({ status: parseStatusFilter(e.target.value), program: prog })}
             className="font-body"
             style={{
@@ -186,19 +167,12 @@ export function ClientsTable({
                       <td style={{ padding: "12px 20px" }}>
                         <span className="font-body" style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 9px", borderRadius: 999, background: badge.bg, color: badge.color }}>{badge.label}</span>
                       </td>
-                      {/* Último acceso. La pregunta que Aura trae al abrir esta
-                          pantalla es "¿quién lleva días sin entrar?", y hasta
-                          ahora sólo se contestaba filtrando a propósito.
-                          El umbral NO se recalcula aquí: lo decide `isInactive`,
-                          el mismo que usan el filtro "Sin actividad" y el cron
-                          A4, para que siga habiendo una sola definición. */}
+                      {/* Último acceso. El umbral lo decide `isInactive`, como el filtro y el cron. */}
                       <td style={{ padding: "12px 20px", fontFamily: "var(--font-body)", fontSize: 13.5 }}>
                         {(() => {
                           const quiet = isInactive(c.last_activity_date, now, INACTIVITY_THRESHOLD_DAYS);
                           const color = quiet ? "var(--inactivo)" : "var(--gris-texto)";
-                          // "Sin registros" y no "—": no es un dato que falte,
-                          // es que nunca registró. Distingue no haber empezado
-                          // de haber dejado de entrar.
+                          // "Sin registros": nunca registró, distinto de un dato que falta.
                           if (c.last_activity_date === null) {
                             return <span style={{ color, fontWeight: 600 }}>Sin registros</span>;
                           }
@@ -207,12 +181,7 @@ export function ClientsTable({
                               <div style={{ color, fontWeight: quiet ? 600 : 400 }}>
                                 {relativeDayLabel(c.last_activity_date, now)}
                               </div>
-                              {/* --gris-texto y no --gris-suave: las segundas
-                                  líneas vecinas (correo, variante) usan el suave,
-                                  pero da 2.81:1 sobre el blanco de la fila y esto
-                                  es texto normal de 12px, que pide 4.5:1. Se
-                                  prefiere la regla de contraste a parecerse a
-                                  celdas que ya la incumplían. */}
+                              {/* --gris-texto: --gris-suave da 2.81:1 sobre blanco. */}
                               <div style={{ color: "var(--gris-texto)", fontSize: 12, marginTop: 2 }}>
                                 {dayLabel(storedDay(c.last_activity_date))}
                               </div>

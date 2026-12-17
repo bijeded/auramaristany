@@ -1,6 +1,3 @@
-// Funciones puras para el historial y las gráficas de desempeño.
-// Sin acceso a DB: 100% testeables.
-
 export interface SeriesEntry {
   reps_done?: number | null;
   weight_kg?: number | null;
@@ -21,9 +18,7 @@ export interface ExerciseMeta {
 
 export interface LogForPerf {
   logDate: string; // "YYYY-MM-DD"
-  // Ids de ejercicio del día en orden de plantilla (bloques por sort_order,
-  // luego el arreglo). Define el orden de los chips: las llaves de un jsonb
-  // no conservan el orden de inserción.
+  // Ids de ejercicio en orden de plantilla: las llaves de un jsonb no conservan el orden.
   exerciseOrder: string[];
   exercisesDone: ExercisesDone | null;
 }
@@ -76,9 +71,7 @@ export function aggregateDayValue(
   return Math.round((sum / vals.length) * 100) / 100;
 }
 
-// Clave de agrupación: el ejercicio se identifica por su NOMBRE normalizado
-// (no por uuid), para conectar el mismo ejercicio a lo largo de los días aunque
-// Aura lo haya creado desde cero en cada día (uuids distintos).
+// Se agrupa por nombre normalizado, no por id: Aura crea el mismo ejercicio de cero en cada día.
 function normalizeName(name: string): string {
   return name.trim().toLowerCase();
 }

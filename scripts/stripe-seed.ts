@@ -1,20 +1,11 @@
 /**
- * stripe-seed.ts — Lógica pura del respaldo en Stripe de `seed-demo.ts` (D28).
- *
- * Unos pocos clientes del seed llevan una suscripción REAL de Stripe en modo
- * test, para que cancelar y reactivar se puedan probar sobre datos sembrados.
- * El resto conserva ids sintéticos (`sub_seed_NNN`), que Stripe no conoce.
+ * Lógica pura del respaldo en Stripe de `seed-demo.ts`: unos pocos clientes con suscripción real
+ * en modo test, para probar cancelar y reactivar. El resto lleva ids sintéticos (`sub_seed_NNN`).
  */
 
 export type SeedFlow = 'cancel' | 'reactivate'
 
-/**
- * Única lista de clientes respaldados en Stripe, por correo. La lee el paso de
- * Stripe del seed y la tabla que imprime; no hay segunda copia.
- *
- * `cancel` → escenario `active` sin baja pendiente. `reactivate` → escenario
- * `grace` (baja programada, aún con acceso).
- */
+/** Única lista de clientes respaldados en Stripe. `cancel` → escenario `active`; `reactivate` → `grace`. */
 export const STRIPE_BACKED: Readonly<Record<string, SeedFlow>> = {
   'gaby.torres@test.aura.mx': 'cancel',
   'paty.reyes@test.aura.mx': 'cancel',
@@ -40,12 +31,8 @@ export type StripeSeedParams = {
 const toUnix = (d: Date) => Math.floor(d.getTime() / 1000)
 
 /**
- * Parámetros de creación para un cliente respaldado en Stripe, o `null` si el
- * cliente se queda con ids sintéticos. Con `proration_behavior: 'none'` Stripe
- * no factura el tramo retroactivo, así que sembrar no cobra nada (design D2).
- *
- * Lanza si el periodo no empieza estrictamente antes de hoy: una fecha anterior
- * al inicio del periodo no tiene celda en la rejilla (regla 17).
+ * Parámetros de creación, o `null` si el cliente lleva ids sintéticos. `proration_behavior: 'none'`:
+ * sembrar no cobra. Lanza si el periodo no empieza antes de hoy (regla 17).
  */
 export function stripeSeedParams(input: {
   email: string

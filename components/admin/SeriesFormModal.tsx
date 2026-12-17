@@ -53,18 +53,14 @@ export function SeriesFormModal({
     if (!title.trim()) { setError("El título es requerido."); return; }
     if (!seriesNumber) { setError("El número de mes es requerido."); return; }
 
-    // Quitar la última variante no es un error de validación: es un borrado.
-    // La serie sin mapeo no tendría posición en ningún currículo.
+    // Quitar la última variante es un borrado: sin mapeo, la serie no tiene posición.
     if (selectedVariants.length === 0) {
       if (mode === "edit" && onRequestDelete) { onRequestDelete(); return; }
       setError("Selecciona al menos una variante.");
       return;
     }
 
-    // Una posición POR VARIANTE. Sólo se mueve la variante desde la que se abrió
-    // el editor (y las que se acaban de añadir); las demás conservan su mes, que
-    // puede ser distinto — la misma serie puede ser el Mes 1 en una y el Mes 4
-    // en otra.
+    // Una posición por variante: sólo se mueven la variante desde la que se abrió y las añadidas.
     const previous = new Map(
       (series?.mappings ?? []).map((m) => [m.variantId, m.ordinal])
     );

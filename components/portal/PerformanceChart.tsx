@@ -32,7 +32,6 @@ export function PerformanceChart({
   metric: string;
   weightUnit?: WeightUnit;
 }) {
-  // A1 — la serie es kg canónico; la conversión a lb es solo de presentación
   const inLb = metric === "weight_kg" && weightUnit === "lb";
   const unit = inLb ? " lb" : METRIC_LABELS[metric]?.unit ?? "";
   const data = points

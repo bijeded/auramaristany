@@ -26,7 +26,6 @@ export default async function HistoryPage() {
     .eq("profile_id", user.id)
     .order("taken_at", { ascending: false });
 
-  // rawPhotos typed by the SDK from progress_photos Row — no cast needed.
   const photoRows = rawPhotos ?? [];
   const photos: PhotoItem[] = [];
   for (const p of photoRows) {

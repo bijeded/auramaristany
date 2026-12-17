@@ -33,9 +33,7 @@ const signIn = () => {
   fireEvent.click(screen.getByRole("button", { name: "Ingresar" }));
 };
 
-// El router guarda los redirects de quien usó antes el mismo navegador. Con
-// `router.push`, quien entra después acababa en la página de la otra persona
-// ("Sin suscripción"). Una carga completa no hereda nada.
+// El router guarda redirects de quien usó antes el navegador; una carga completa no hereda nada.
 describe("cambio de persona en el mismo navegador", () => {
   it("entrar hace una carga completa a Hoy", async () => {
     signIn();

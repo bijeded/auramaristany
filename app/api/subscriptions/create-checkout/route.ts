@@ -42,19 +42,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Variante no encontrada" }, { status: 404 });
   }
 
-  // L2c — aquí NO hay puerta de elegibilidad. Los prerequisitos sembrados
-  // codificaban una regla de CONTENIDO ("Extra va después de CuarentaMás")
-  // mientras Aura aplica una de JUICIO: evalúa a la cliente en su sitio y la
-  // manda al checkout del nivel que le corresponde. No se reconcilian —la regla
-  // de la base rechazaba justo a quien ella había aprobado, incluida una
-  // cliente sin ninguna suscripción previa mandada directa a Avanzado—. La
-  // puerta es el embudo; la migración 017 borra las filas.
-  //
-  // Contrapartida aceptada: cualquiera con la URL de un checkout puede
-  // suscribirse a cualquier nivel. Si la autoselección llega a ser un problema
-  // real —es fuerza para mujeres de 40+ y el nivel es seguridad—, el sustituto
-  // es un registro de aprobación que emita Aura, no volver a deducirlo del
-  // contenido.
+  // Sin puerta de elegibilidad: Aura evalúa a cada cliente fuera de la plataforma y la manda al
+  // checkout de su nivel. Cualquiera con la URL puede suscribirse a cualquier nivel; si eso llega
+  // a ser un problema, la solución es una aprobación emitida por Aura.
 
   const { data: profileRaw } = await supabase
     .from("profiles")

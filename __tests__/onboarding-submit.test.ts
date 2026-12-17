@@ -18,8 +18,7 @@ vi.mock("@/lib/supabase/server", () => ({
       table === "onboarding_questions"
         ? { select: () => ({ eq: async () => ({ data: [{ id: "q1", is_required: true }] }) }) }
         : {
-            // Como la tabla real: `profile_id` es único, y sin `onConflict` el
-            // upsert resuelve por la clave primaria, que aquí nunca se manda.
+            // Como la tabla real: sin `onConflict`, el upsert resuelve por la clave primaria.
             upsert: async (
               row: { profile_id: string; responses: unknown },
               options?: { onConflict?: string }
@@ -46,9 +45,7 @@ beforeEach(() => {
   results.saved.clear();
 });
 
-// El navegador guardó "Hoy → cuestionario" mientras faltaba el onboarding. Si no
-// se borra al guardar, `router.push("/portal/today")` sigue ese redirect viejo y
-// la cliente se queda en una página en blanco.
+// El navegador guardó "Hoy → cuestionario"; sin borrarlo, la cliente acaba en una página en blanco.
 describe("submitOnboarding", () => {
   it("al guardar borra las páginas que el navegador tenía guardadas", async () => {
     expect(await submitOnboarding({ q1: "Maestra" })).toEqual({ ok: true });
@@ -63,8 +60,7 @@ describe("submitOnboarding", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  // D41: si las respuestas se guardaban pero el perfil no, cada reintento
-  // chocaba con la fila ya guardada y la cliente nunca terminaba el onboarding.
+  // Respuestas guardadas y perfil no: cada reintento chocaba con la fila ya guardada.
   it("se puede reintentar cuando las respuestas se guardaron pero el perfil no", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     results.profileError = { message: "boom" };

@@ -1,4 +1,3 @@
-// lib/onboarding/responsesActions.ts
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -26,9 +25,7 @@ export async function submitOnboarding(
   const check = validateResponses(activeQuestions, responses);
   if (!check.ok) return check;
 
-  // profileId SIEMPRE = user.id (se ignora cualquier valor del cliente).
-  // `onConflict`: sin él, el upsert resuelve por `id` y un segundo guardado falla
-  // (23505). Si el `update` del perfil de abajo falla, reintentar debe funcionar.
+  // `profile_id` siempre del usuario. `onConflict` hace que un segundo guardado actualice (sin él, 23505).
   const { error: upsertError } = await supabase.from("onboarding_responses").upsert(
     {
       profile_id: user.id,
@@ -51,9 +48,7 @@ export async function submitOnboarding(
     return { ok: false, error: GENERIC_ERROR };
   }
 
-  // El navegador puede tener guardado "Hoy → cuestionario" de antes de este
-  // momento, y `router.refresh()` no borra redirects guardados: sin esto, la
-  // cliente termina el cuestionario y se queda en una página en blanco.
+  // El navegador puede tener guardado "Hoy → cuestionario"; sin esto, la cliente acaba en blanco.
   revalidatePath("/", "layout");
   return { ok: true };
 }

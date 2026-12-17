@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-// Dos clientes: el del enlace vive en memoria; el de cookies es la sesión del
-// navegador, que otra pestaña puede cambiar en cualquier momento.
+// Dos clientes: el del enlace vive en memoria; el de cookies es la sesión del navegador, que otra
+// pestaña puede cambiar.
 const { loadPage, auth, browser, createLinkClient } = vi.hoisted(() => {
   const auth = { verifyOtp: vi.fn(), updateUser: vi.fn(), getSession: vi.fn() };
   return {
@@ -84,8 +84,7 @@ describe("UpdatePasswordForm", () => {
     );
   });
 
-  // Entre un intento y otro, otra persona puede entrar en otra pestaña. Si la
-  // contraseña se guardara con la sesión del navegador, se le cambiaría a ella.
+  // Con la sesión del navegador, se le cambiaría la contraseña a quien entró en otra pestaña.
   it("guarda con la sesión del enlace, nunca con la del navegador", async () => {
     auth.updateUser.mockResolvedValueOnce(rejected(422, "same_password"));
     render(<UpdatePasswordForm tokenHash="abc" />);
@@ -133,8 +132,7 @@ describe("UpdatePasswordForm", () => {
     expect(loadPage).not.toHaveBeenCalled();
   });
 
-  // Con un enlace vencido en un navegador donde otra persona tiene sesión,
-  // seguir adelante cambiaría la contraseña de esa otra persona.
+  // Seguir adelante cambiaría la contraseña de quien tenga sesión en ese navegador.
   it("un enlace rechazado nunca cambia una contraseña", async () => {
     auth.verifyOtp.mockResolvedValue(rejected(403, "otp_expired"));
     render(<UpdatePasswordForm tokenHash="abc" />);

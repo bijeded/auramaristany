@@ -38,7 +38,7 @@ export function BlockView({
     case "cardio_zone3":
       return <CardioZoneBlock zone={3} />;
     case "agendar":
-      // Solo lectura fuera del entrenamiento del día (historial/pilares): nota inerte.
+      // Fuera del entrenamiento del día (historial, pilares): nota inerte.
       return <AgendarBlock />;
     case "exercise_list":
       if (loggedExercises !== undefined) {

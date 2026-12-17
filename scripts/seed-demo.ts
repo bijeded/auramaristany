@@ -1,44 +1,20 @@
 /**
- * seed-demo.ts — Siembra datos de demostración SIN tocar el catálogo de contenido.
+ * Siembra datos de demostración sin tocar el catálogo.
  *
  * Ejecutar: npx tsx --env-file=.env.local scripts/seed-demo.ts
+ *   --dry-run       Sólo imprime la tabla de clientes.
+ *   --history-only  Sólo rehace el historial de Paulina (sin borrar usuarios ni tocar Stripe).
  *
- * Opciones:
- *   --dry-run       Sólo imprime la tabla de clientes; no toca nada.
- *   --history-only  Sólo rehace el historial de Paulina con el contenido que haya ahora.
- *                   No borra usuarios ni toca Stripe. Es lo que se corre después de
- *                   capturar o cambiar sus meses (Mes 1 y 2 de Integral Avanzado).
+ * ⚠ Sin opciones borra TODOS los usuarios de auth (admin incluido), sus datos y su storage, y
+ * vuelve a crear el admin y 32 clientes que cubren los 9 status, los dos estados derivados
+ * (gracia, último mes) y los 7 motivos de baja. Fechas relativas al día de ejecución.
  *
- * Qué hace sin opciones:
- *   - Borra usuarios de auth y TODOS los datos de usuario (perfiles, subs, invoices,
- *     progreso, mensajes, respuestas de onboarding, bajas, llamadas, avisos) y los
- *     archivos en storage (avatars, progress).
- *   - NO toca el catálogo (programs, variants, series, días, bloques, onboarding_questions,
- *     automated_messages).
- *   - Re-crea admin + 32 clientes repartidos en todas las variantes menos CuarentaMás
- *     Esencial Avanzado (la más nueva, sin clientes demo), cubriendo TODOS los
- *     estados de suscripción expresables (los 9 del CHECK de `subscriptions.status` más
- *     los dos derivados: gracia y último mes de plazo fijo) y los 7 motivos de baja.
- *
- * Fechas: se calculan SIEMPRE relativas al día de ejecución, para que la demo no
- * envejezca. Los estados "vivos" quedan con el día de hoy dentro de su periodo
- * vigente; los "muertos" con el periodo ya cerrado.
- *
- * Stripe (D28): unos pocos clientes (`scripts/stripe-seed.ts` → STRIPE_BACKED)
- * llevan una suscripción REAL en modo test, para probar cancelar y reactivar.
- * Cada corrida borra primero los clientes de Stripe que sembró la anterior.
- * Exige una llave `sk_test_`.
- *
- * Resultado:
- *   - Admin: hola@auramaristany.com / 09876543
- *   - 32 clientes (contraseña 12345678, correos @test.aura.mx)
+ * Unos pocos clientes llevan una suscripción real de Stripe en modo test (`stripe-seed.ts`);
+ * cada corrida borra las de la anterior. Exige una llave `sk_test_`.
  */
 
 import { createClient } from '@supabase/supabase-js'
-// La unión se IMPORTA, no se recopia. El seed llevaba su propia copia a mano
-// desde que se escribió: dos uniones sobre un mismo CHECK, y sólo una se
-// entera cuando llega un motivo nuevo (regla 8). D19 agregó 'prefiero_no_decir'
-// y la copia no se habría enterado.
+// La unión se importa, no se recopia (regla 8).
 import type { CancellationReason } from '../lib/supabase/types'
 import Stripe from 'stripe'
 import { STRIPE_BACKED, SEED_METADATA, isSeedCustomer, stripeSeedParams } from './stripe-seed'
@@ -56,11 +32,7 @@ if (!DRY_RUN && (!SUPABASE_URL || !SERVICE_ROLE_KEY)) {
   process.exit(1)
 }
 
-// En `--dry-run` no se abre ninguna conexión: el cliente se construye con un
-// destino inerte y nada lo llega a usar.
-// D28 — el seed crea objetos reales en Stripe para unos pocos clientes. Sólo en
-// modo test: con una llave live crearía suscripciones de verdad. Se comprueba
-// antes de tocar nada; `--dry-run` no construye cliente de Stripe.
+// Sólo modo test: con una llave live crearía suscripciones reales. `--dry-run` no construye cliente.
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY ?? ''
 if (!DRY_RUN && !STRIPE_SECRET_KEY.startsWith('sk_test_')) {
   console.error('STRIPE_SECRET_KEY no es una llave de modo test (sk_test_…). El seed no toca Stripe live.')
@@ -76,7 +48,7 @@ const supabase = createClient(
 const NIL_UUID = '00000000-0000-0000-0000-000000000000'
 const PRICE_MXN = 999.0
 
-/** Borra todas las filas de una tabla usando service_role (requiere filtro WHERE). */
+/** Borra todas las filas (service_role exige un filtro WHERE). */
 async function deleteAll(table: string, pk = 'id') {
   const { error } = await supabase.from(table).delete().neq(pk, NIL_UUID)
   if (error) throw new Error(`Error borrando ${table}: ${error.message}`)
@@ -89,7 +61,7 @@ async function emptyBucket(bucket: string) {
   if (!folders) return
   for (const folder of folders) {
     if (folder.id === null || folder.name === '.emptyFolderPlaceholder') {
-      // Es una carpeta (id null) — listar su contenido.
+      // Carpeta (id null): listar su contenido.
       const { data: files, error: lErr } = await supabase.storage.from(bucket).list(folder.name, { limit: 1000 })
       if (lErr) throw new Error(`Error listando ${bucket}/${folder.name}: ${lErr.message}`)
       const paths = (files ?? []).map((f) => `${folder.name}/${f.name}`)
@@ -159,16 +131,10 @@ const FIXED_TERM_VARIANTS: readonly string[] = [
 // ── Escenarios ──────────────────────────────────────────────────────────────
 
 /**
- * Un escenario = un estado del ciclo de vida tal como lo ve la app, no sólo el
- * valor de `status`. Dos de ellos son DERIVADOS de varias columnas
- * (`deriveCancellationState`, ADR 0003/0004) y por eso no se pueden expresar
- * sólo con `status`:
- *
- *   grace       → status vivo + cancel_at_period_end (baja pedida, aún con acceso)
- *   completing  → plazo fijo en su mes 6 ya pagado: completed_at + cancel_at_period_end
- *
- * `no_subscription` cubre a quien se registró y nunca llegó al checkout: perfil
- * sin onboarding y sin fila de suscripción.
+ * Un estado del ciclo de vida tal como lo ve la app. Dos son derivados de varias columnas:
+ *   grace       → status vivo + cancel_at_period_end
+ *   completing  → plazo fijo en su mes 6 pagado: completed_at + cancel_at_period_end
+ * `no_subscription`: perfil sin onboarding ni suscripción.
  */
 type Scenario =
   | 'active'
@@ -225,22 +191,18 @@ type ClientDef = {
   scenario: Scenario
   /** Meses ya cobrados/consumidos. Para CuarentaMás el máximo es 6. */
   monthsElapsed: number
-  /** Día del periodo vigente en que estamos hoy (escenarios vivos) o días que
-   *  lleva cerrado el periodo (escenarios muertos). Nunca 0: la aritmética de
-   *  rejilla no tiene celda para una fecha anterior al inicio del periodo. */
+  /**
+   * Día del periodo vigente (vivos) o días desde su cierre (muertos). Nunca 0: una fecha anterior
+   * al inicio del periodo no tiene celda (regla 17).
+   */
   dayOffset: number
   profession: string
   cancellation?: { reason: CancellationReason; detail?: string; source: 'voluntary' | 'involuntary' }
 }
 
 /**
- * 32 clientes. Reglas de reparto:
- *   - 2 o 3 por variante + 1 sin suscripción.
- *   - CuarentaMás: cada una abre el mes de contenido que dice su avance. Extra y
- *     Strong & Fit abren el Mes 1.
- *   - CuarentaMás y CuarentaMás Extra: sólo nombres de mujer (es su público).
- *   - Strong & Fit: mujeres y hombres, todos con nombres en español.
- *   - La mayoría activas; el resto reparte los estados menos comunes.
+ * 32 clientes: 2 o 3 por variante + 1 sin suscripción. CuarentaMás abre el mes que dice su avance;
+ * Extra y Strong & Fit, el Mes 1. CuarentaMás y Extra sólo con nombres de mujer.
  */
 const clients: ClientDef[] = [
   // ── CuarentaMás Esencial Principiante ────────────────────────────────
@@ -338,13 +300,8 @@ async function main() {
   console.log('════════════════════════════════════════\n')
   console.log(`  Fecha ancla: ${TODAY.toISOString().split('T')[0]}\n`)
 
-  // 1. LIMPIAR SOLO TABLAS DE DATOS DE USUARIO (hijos → padres). NO catálogo.
-  //
-  //    ⚠ Las tablas van ANTES de auth, no después. `messages.sender_id` apunta a
-  //    profiles SIN `on delete cascade` (001 lo creó así y 007 cubrió todas las
-  //    demás FKs menos ésa), así que borrar el auth.user del admin falla en
-  //    cuanto exista un solo mensaje enviado: la cascada a `profiles` choca con
-  //    la FK. Vaciando las tablas primero no queda nada que la retenga.
+  // 1. Tablas de usuario (hijos → padres), nunca el catálogo. ⚠ Antes que auth: `messages.sender_id`
+  //    no tiene cascade, y borrar al admin fallaría con un mensaje enviado.
   console.log('1/6  Limpiando datos de usuario...')
   const userTables = [
     'progress_photos',
@@ -366,21 +323,17 @@ async function main() {
   }
   console.log('     Tablas de usuario limpias.')
 
-  // 1b. LIMPIAR ARCHIVOS DE USUARIO EN STORAGE
+  // 1b. Storage de usuario
   console.log('1b/6 Limpiando storage (avatars, progress)...')
   await emptyBucket('avatars')
   await emptyBucket('progress')
   console.log('     Storage limpio.')
 
-  // 2. ELIMINAR USUARIOS DE AUTH
-  //    El error de `deleteUser` se comprueba: tragárselo convertía un fallo de FK
-  //    aquí en un `email_exists` incomprensible 300 líneas más abajo, al crear el
-  //    admin que en realidad nunca se había borrado.
+  // 2. Usuarios de auth. El error se comprueba: tragado, reaparecía como `email_exists` al crear el admin.
   console.log('2/6  Eliminando usuarios de auth...')
   let totalDeleted = 0
   while (true) {
-    // Siempre página 1: cada vuelta borra lo que lee, así que paginar hacia
-    // adelante sobre una lista que se encoge se saltaría usuarios.
+    // Siempre la página 1: cada vuelta borra lo que lee.
     const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 100 })
     if (error) throw error
     if (!data.users.length) break
@@ -392,17 +345,12 @@ async function main() {
   }
   console.log(`     ${totalDeleted} usuario(s) eliminado(s).`)
 
-  // 2b. STRIPE (D28) — DESPUÉS de vaciar la base, a propósito: los
-  //     `customer.subscription.deleted` que dispara el borrado llegan al webhook
-  //     de la demo y, sin fila, no hacen nada. Antes de vaciarla marcarían las
-  //     suscripciones como canceladas y mandarían el correo de "terminó".
-  //     Y ANTES de crear usuarios: si Stripe falla, el seed aborta sin clientes
-  //     a medias y basta con volver a correrlo.
+  // 2b. Stripe, después de vaciar la base (los `deleted` que dispara no encuentran fila y no mandan
+  //     correos) y antes de crear usuarios (si falla, no quedan clientes a medias).
   console.log('2b/6 Stripe: borrando clientes de corridas anteriores y creando los nuevos...')
   const stripe = new Stripe(STRIPE_SECRET_KEY, { apiVersion: '2026-05-27.dahlia' })
   let staleDeleted = 0
-  // `list`, no `search`: search es eventualmente consistente y una segunda
-  // corrida seguida no vería lo que la primera acaba de crear.
+  // `list`, no `search`: search es eventualmente consistente.
   for await (const customer of stripe.customers.list({ limit: 100 })) {
     if (!isSeedCustomer(customer)) continue
     await stripe.customers.del(customer.id)
@@ -435,14 +383,12 @@ async function main() {
     const customer = await stripe.customers.create({
       email: c.email,
       name: c.name,
-      // `pm_card_visa` es un token de prueba: Stripe adjunta una tarjeta nueva
-      // con su propio id, que es el que se usa como método por defecto.
+      // Token de prueba: Stripe adjunta una tarjeta nueva con su propio id.
       payment_method: 'pm_card_visa',
       metadata: SEED_METADATA,
     })
     const [card] = (await stripe.paymentMethods.list({ customer: customer.id, limit: 1 })).data
-    // Retroactiva al periodo que el seed ya calcula, sin facturar el tramo
-    // retroactivo: sembrar no cobra nada y no dispara `invoice.paid` (D1, D2).
+    // Retroactiva sin facturar el tramo: sembrar no cobra ni dispara `invoice.paid`.
     let sub = await stripe.subscriptions.create({
       customer: customer.id,
       items: [{ price }],
@@ -453,7 +399,7 @@ async function main() {
       metadata: SEED_METADATA,
     })
     if (params.cancelAtPeriodEnd) {
-      // D3 — la gracia se produce en Stripe, no sólo en la fila.
+      // La gracia se produce en Stripe, no sólo en la fila.
       sub = await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })
     }
     const item = sub.items.data[0]
@@ -468,7 +414,7 @@ async function main() {
     console.log(`     ✓ ${c.email} → ${sub.id} (${params.flow})`)
   }
 
-  // 3. PREGUNTA DE ONBOARDING (existente, no se crea ni borra)
+  // 3. Pregunta de onboarding existente
   console.log('3/6  Buscando pregunta de onboarding activa...')
   const { data: qRow } = await supabase
     .from('onboarding_questions')
@@ -480,7 +426,7 @@ async function main() {
   const questionId: string | null = qRow?.id ?? null
   console.log(questionId ? `     Pregunta activa: ${questionId}` : '     Sin pregunta activa: se omiten respuestas.')
 
-  // 4. ADMIN
+  // 4. Admin
   console.log('4/6  Creando admin...')
   const { data: adminAuth, error: adminAuthErr } = await supabase.auth.admin.createUser({
     email: 'hola@auramaristany.com',
@@ -497,7 +443,7 @@ async function main() {
   if (adminProfileErr) throw adminProfileErr
   console.log(`     Admin ID: ${adminId}`)
 
-  // 5. CLIENTES
+  // 5. Clientes
   console.log(`5/6  Creando ${clients.length} clientes...`)
 
   for (let i = 0; i < clients.length; i++) {
@@ -534,16 +480,13 @@ async function main() {
       continue
     }
 
-    // Para los respaldados en Stripe, el periodo y el estado salen de la
-    // respuesta de Stripe: la fila dice lo mismo que dirá el webhook.
+    // Para los respaldados en Stripe, periodo y estado salen de Stripe, como los escribirá el webhook.
     const computed = computeDates(c)
     const periodStart = backing?.periodStart ?? computed.periodStart
     const periodEnd = backing?.periodEnd ?? computed.periodEnd
     const enrollment = computed.enrollment
 
-    // ADR 0003/0004 — `completed_at` se sella cuando la completion queda
-    // PROGRAMADA, y sólo tiene sentido junto a `cancel_at_period_end`. Una marca
-    // sin cancelación real le prometería a la cliente que no se le cobrará.
+    // `completed_at` sólo junto a `cancel_at_period_end` (ADR 0003).
     const completionScheduled = c.scenario === 'completing' || c.scenario === 'completed'
     const cancelAtPeriodEnd = backing?.cancelAtPeriodEnd ?? (completionScheduled || c.scenario === 'grace')
 
@@ -569,9 +512,8 @@ async function main() {
       .single()
     if (subErr) throw subErr
 
-    // Invoices: un cobro por mes consumido. El último refleja el estado real del
-    // cobro (`open` en dunning, `uncollectible` cuando Stripe se rindió).
-    // `incomplete*` y `trialing` no han generado ningún cobro pagado.
+    // Un cobro por mes consumido; el último refleja el estado real (`open` en dunning, `uncollectible`
+    // si Stripe se rindió). `incomplete*` y `trialing` no tienen cobros pagados.
     const paidMonths = ['incomplete', 'incomplete_expired', 'trialing'].includes(c.scenario)
       ? 0
       : c.monthsElapsed
@@ -630,7 +572,7 @@ async function main() {
     process.stdout.write(' ✓\n')
   }
 
-  // 6. RESUMEN
+  // 6. Resumen
   console.log('\n6/6  Verificando conteos...')
   const { count: profileCount } = await supabase.from('profiles').select('*', { count: 'exact', head: true })
   const { count: subCount } = await supabase.from('subscriptions').select('*', { count: 'exact', head: true })
@@ -652,7 +594,6 @@ async function main() {
   printTable()
 }
 
-// `--dry-run` sólo imprime la tabla: no toca auth, ni la base, ni storage.
 if (DRY_RUN) {
   console.log(`\nDRY RUN — fecha ancla ${TODAY.toISOString().split('T')[0]}\n`)
   printTable()

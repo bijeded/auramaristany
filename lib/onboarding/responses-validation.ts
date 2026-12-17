@@ -1,4 +1,3 @@
-// lib/onboarding/responses-validation.ts
 export interface ActiveQuestion {
   id: string;
   is_required: boolean;

@@ -1,13 +1,9 @@
 import { UpdatePasswordForm } from "@/components/auth/UpdatePasswordForm";
 
 /**
- * Aquí llega el correo "Reset password". Su enlace vive en el panel de Supabase
- * (Authentication → Email Templates), fuera del repo, y tiene que ser:
- *
- *   {{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}
- *
- * Con el enlace por defecto (`{{ .ConfirmationURL }}`) no llega `token_hash`.
- * Esta página sólo lo lee: abrirla no gasta el enlace.
+ * Destino del correo "Reset password". Su enlace vive en Supabase (Authentication → Email
+ * Templates) y debe ser `{{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}`;
+ * el de por defecto no trae `token_hash`. Abrir la página no gasta el enlace.
  */
 export default async function UpdatePasswordPage({
   searchParams,

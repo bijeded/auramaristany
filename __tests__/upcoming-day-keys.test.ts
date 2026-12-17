@@ -73,8 +73,7 @@ describe("getUpcomingDayKeys", () => {
     expect(keys).toHaveLength(8);
   });
 
-  // El día de la renovación, antes de que se cobre: Hoy sigue mostrando el
-  // entrenamiento, así que Semana no puede quedarse vacía.
+  // El día de la renovación, Hoy sigue mostrando el entrenamiento: Semana no puede quedar vacía.
   it.each([30, 31])("still returns today, alone, on day %i of a 30-day period", (n) => {
     const today = daysAfter(PERIOD_START, n);
     const keys = getUpcomingDayKeys(PERIOD_START, PERIOD_END, today);

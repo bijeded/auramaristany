@@ -1,5 +1,4 @@
-// CTA del banner: sin Stripe Customer Portal todavía, la vía para resolver el
-// pago es contactar a Aura por WhatsApp (mismo patrón que el resto del portal).
+// Sin Customer Portal de Stripe, el pago se resuelve por WhatsApp con Aura.
 const auraWhatsapp = (process.env.NEXT_PUBLIC_AURA_WHATSAPP ?? "").replace(/[^0-9]/g, "");
 
 export function PaymentPendingBanner() {

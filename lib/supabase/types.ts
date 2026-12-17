@@ -1,8 +1,5 @@
 export type UserRole = "client" | "admin";
-// Espeja el CHECK de `subscriptions.status` (migración 017). Los tres últimos
-// los escribe `handleSubscriptionUpdated` tal cual desde Stripe: modelarlos es
-// lo que evita que la escritura se rechace y la fila se quede contando otra
-// historia que la de Stripe.
+// Espeja el CHECK de `subscriptions.status` (migración 017); los tres últimos llegan tal cual de Stripe.
 export type SubscriptionStatus =
   | "active"
   | "trialing"
@@ -480,7 +477,6 @@ export type Database = {
           body_metrics_id: string | null;
           storage_path: string;
           taken_at: string;
-          /** Added in migration 005. */
           caption: string | null;
           created_at: string;
         };

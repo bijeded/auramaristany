@@ -6,7 +6,7 @@ import { isAcceptedLogDate } from "@/lib/content/log-date";
 import { serverToday } from "@/lib/content/server-today";
 import { uuidLike } from "@/lib/validation/uuid-like";
 
-// Un subscriptionId en el body se IGNORA deliberadamente (EDGE-5): se deriva del server.
+// Un subscriptionId del body se ignora: se deriva en el servidor.
 const bodySchema = z.object({
   dayId: uuidLike,
   // La fecha en la que se abrió el formulario, no la del guardado.
@@ -32,8 +32,7 @@ export async function POST(request: Request) {
   }
   const { dayId, logDate, exercisesDone, generalNotes, completed } = parsed.data;
 
-  // ⚠ El mismo "hoy" que `effectiveDate` en getTodayContent: si no salieran de
-  // la misma función, se rechazarían guardados válidos.
+  // ⚠ El mismo "hoy" que `getTodayContent`; si no, se rechazarían guardados válidos.
   const today = serverToday();
   if (!isAcceptedLogDate(logDate, today)) {
     return NextResponse.json({ error: "Form out of date" }, { status: 409 });
@@ -61,7 +60,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     id: result.id,
     isCurrentDay: logDate === today,
-    // Para que el formulario sepa si un registro que reciba ya incluye este guardado.
+    // Para que el formulario sepa si un registro ya incluye este guardado.
     savedAt: result.updated_at,
   });
 }

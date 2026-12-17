@@ -1,15 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// --- Mocks ---
-// insert ahora soporta el encadenado .select("id").single() (handleCheckoutCompleted
-// necesita el id de la sub recién creada para registrar su primer invoice).
+// insert soporta `.select("id").single()`: el checkout necesita el id de la sub para su primer invoice.
 const insertSingleMock = vi.fn(() => ({ data: { id: "db-sub-new" }, error: null }));
 const insertMock = vi.fn((_payload: Record<string, unknown>) => ({
   select: () => ({ single: insertSingleMock }),
 }));
-// upsert(...).select("id") devuelve las filas REALMENTE insertadas: con
-// ignoreDuplicates, un conflicto devuelve []. Es lo que distingue una factura
-// nueva de una redelivery de Stripe, y lo que decide si se avanza o no.
+// Con ignoreDuplicates, un conflicto devuelve []: así se distingue una factura nueva de una redelivery.
 const upsertInsertedRows = vi.fn((): { data: unknown[] | null; error: unknown } => ({
   data: [{ id: "inv-new" }],
   error: null,
@@ -21,8 +17,7 @@ const upsertMock = vi.fn((_payload: Record<string, unknown>, _opts?: Record<stri
 // update().eq() is awaited directly ({ error }) by most handlers, and also chained
 // .select().maybeSingle() by handleSubscriptionDeleted (needs the deleted row's ids).
 const deletedRowMaybeSingle = vi.fn((): { data: unknown; error: unknown } => ({ data: null, error: null }));
-// update().eq() se encadena hasta tres veces (id + guarda optimista sobre
-// months_elapsed y content_ordinal) y termina en .select() o .maybeSingle().
+// update().eq() se encadena hasta tres veces (id + guarda optimista) y termina en .select() o .maybeSingle().
 const updatedRows = vi.fn((): { data: unknown[]; error: unknown } => ({
   data: [{ id: "db-sub-1" }],
   error: null,
@@ -43,10 +38,7 @@ const updateMock = vi.fn((_payload: Record<string, unknown>) => ({ eq: updateEqM
 const selectEqSingleMock = vi.fn(() => ({ data: null }));
 // Chainable select: any number of .eq(), terminating in .single() or .maybeSingle().
 const selectMaybeSingleMock = vi.fn((): { data: unknown } => ({ data: null }));
-/**
- * `.single()` como el cliente real: sin fila devuelve un error (PGRST116), no un
- * `null` limpio. Es toda la diferencia con `.maybeSingle()`.
- */
+/** `.single()` como el cliente real: sin fila da error (PGRST116), no `null`. */
 function singleRow(
   read: () => unknown = selectEqSingleMock
 ): { data: unknown; error?: unknown } {
@@ -67,16 +59,13 @@ const selectChain: {
 };
 const selectMock = vi.fn(() => selectChain);
 
-// La fila de la suscripción que lee `handleSubscriptionDeleted` ANTES de
-// decidir el final: terminó o se fue.
+// La fila que lee `handleSubscriptionDeleted` antes de decidir cómo terminó.
 const subLookupRow = vi.fn((): { data: unknown; error: unknown } => ({
   data: { id: "db-sub-1", profile_id: "p-1", status: "active", completed_at: null, cancel_at_period_end: false },
   error: null,
 }));
 
-// Currículo y escalera: los lee el avance del puntero de contenido. Se sirven
-// por tabla porque el avance necesita el mapeo de DOS variantes (el peldaño
-// actual y el siguiente) y el `ladder_next_variant_id` del actual.
+// Por tabla: el avance lee el mapeo de dos variantes y el `ladder_next_variant_id` de la actual.
 const curriculumRows = vi.fn((): { data: unknown[]; error: unknown } => ({
   data: [
     { program_variant_id: "variant-1", series_id: "s1", ordinal: 1 },
@@ -90,8 +79,7 @@ const ladderRow = vi.fn((): { data: unknown; error: unknown } => ({
   error: null,
 }));
 
-// ¿Está ya registrada la factura? Lo pregunta la renovación antes de hablar con
-// Stripe. Por defecto, no: es una factura nueva.
+// ¿Ya está registrada la factura? Por defecto, no.
 const invoiceLookup = vi.fn((_col: string, _val: string): { data: unknown; error: unknown } => ({
   data: null,
   error: null,
@@ -138,8 +126,7 @@ const fromMock = vi.fn((table: string) => {
       insert: insertMock,
       upsert: upsertMock,
       update: updateMock,
-      // La lectura del final (`status` y `completed_at`) tiene su propia fila; las
-      // demás lecturas de la suscripción comparten la otra.
+      // La lectura del final (`status`, `completed_at`) tiene su propia fila.
       select: (cols: string) => ({
         eq: () => ({
           single: () => singleRow(),
@@ -162,8 +149,7 @@ vi.mock("@/lib/email/send", () => ({
   sendSubscriptionEndedEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
-// La renovación registra la factura y avanza la suscripción en UNA llamada a
-// `record_invoice_and_advance` (023). `data: false` = factura ya registrada.
+// `record_invoice_and_advance` (migración 023); `data: false` = factura ya registrada.
 const rpcResult = vi.fn((): { data: unknown; error: unknown } => ({ data: true, error: null }));
 const rpcMock = vi.fn(async (_fn: string, _args: Record<string, unknown>) => rpcResult());
 function rpcArgs(): Record<string, unknown> {
@@ -207,9 +193,7 @@ import { sendSubscriptionEndedEmail, sendWelcomeEmail } from "@/lib/email/send";
 import type Stripe from "stripe";
 
 describe("invoiceRecord", () => {
-  // Una sola traducción factura de Stripe → fila de `invoices`: la usan el
-  // registro del primer invoice y el de renovación. Dos copias harían que la
-  // misma factura quedara distinta según el evento que la registró.
+  // Una sola traducción para los dos caminos que registran facturas.
   it("convierte centavos a pesos y la fecha a YYYY-MM-DD", () => {
     const invoice = {
       id: "in_1",
@@ -298,8 +282,7 @@ describe("handleCheckoutCompleted", () => {
   });
 
   it("fecha el alta con el día de México, no con el de UTC", async () => {
-    // 19:00 del 4 de junio en México; en UTC ya es día 5. El evento se procesa
-    // dos días después, en un reintento: cuenta el día en que empezó, no ése.
+    // 19:00 del 4 de junio en México (ya día 5 en UTC), procesado dos días después: cuenta el día en que empezó.
     retrieveMock.mockResolvedValue(
       stripeSubscription({ start_date: Date.parse("2026-06-05T01:00:00Z") / 1000 })
     );
@@ -474,10 +457,7 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
     });
   });
 
-  // D16. Registrar la factura y avanzar eran dos escrituras con su propio
-  // commit, y la guarda de idempotencia es "la factura se registró ahora":
-  // cualquier fallo entre las dos dejaba la factura registrada, y cada
-  // reintento de Stripe se paraba en la guarda. El mes se perdía para siempre.
+  // En dos escrituras, un fallo entre ambas dejaba la factura registrada y el mes sin avanzar para siempre.
   it("registra y avanza en UNA sola llamada: ni upsert de la factura ni update aparte", async () => {
     await handleInvoicePaid(renewalInvoice());
 
@@ -499,8 +479,7 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
     expect(args.p_invoice_date).toBe("2025-06-08");
   });
 
-  // La guarda optimista vive ahora en la función: sin los valores que se
-  // leyeron no puede detectar que otra factura se adelantó.
+  // Sin los valores leídos, la guarda optimista no detecta que otra factura se adelantó.
   it("pasa como esperados los valores que leyó", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(subRow({ months_elapsed: 4, content_ordinal: 1 }) as any);
@@ -535,9 +514,7 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
   });
 
   it("una redelivery simultánea (la función devuelve false) no escribe nada más", async () => {
-    // Dos copias a la vez: ninguna encuentra la factura al preguntar, y la
-    // función de la BD es quien decide cuál cuenta. Una redelivery que
-    // avanzara le SALTARÍA un mes de entrenamiento sin dejar rastro.
+    // Dos copias a la vez: la base decide cuál cuenta; una redelivery que avanzara saltaría un mes.
     rpcResult.mockReturnValue({ data: false, error: null });
 
     await expect(handleInvoicePaid(renewalInvoice())).resolves.toBeUndefined();
@@ -546,9 +523,7 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
     expect(updateMock).not.toHaveBeenCalled();
   });
 
-  // Un error de la función (incluida la guarda optimista perdida) ya deshizo
-  // también la factura: relanzar es lo que hace que el reintento de Stripe la
-  // procese de nuevo desde el estado actual.
+  // El error ya deshizo también la factura: relanzar hace que el reintento la procese de nuevo.
   it("relanza si la función falla, para que Stripe reintente", async () => {
     rpcResult.mockReturnValue({
       data: null,
@@ -611,10 +586,7 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
   });
 
   it("de plazo fijo, el mes ANTERIOR al último todavía avanza", async () => {
-    // Complementario del test de congelación, y el que fija la convención de
-    // `monthsElapsed`: si se pasara el valor ya incrementado, esta cliente se
-    // congelaría en la posición 5 y no vería nunca el sexto y último mes que
-    // pagó. Con `months_elapsed: 5` y duración 6 TIENE que avanzar a la 6.
+    // Con `months_elapsed: 5` y duración 6 tiene que avanzar a la 6: ya incrementado se congelaría en la 5.
     selectEqSingleMock.mockReturnValue(
       subRow({
         months_elapsed: 5,
@@ -647,9 +619,7 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
     expect(args.p_content_loops).toBeNull();
   });
 
-  // La función sólo puede escribir lo que recibe: fijar el conjunto de
-  // argumentos es fijar que `program_variant_id` (lo que compró, su vínculo con
-  // el precio de Stripe) y el `status` de la suscripción no se tocan nunca.
+  // La función sólo escribe lo que recibe: `program_variant_id` y el `status` nunca se tocan.
   it("no pasa `program_variant_id` ni un estado de la suscripción", async () => {
     await handleInvoicePaid(renewalInvoice());
 
@@ -696,9 +666,7 @@ describe("handleCheckoutCompleted — inicialización del puntero", () => {
   }
 
   it("arranca en la variante comprada y en su primera posición EXISTENTE", async () => {
-    // Entrar directo a cualquier nivel es el caso normal: Aura evalúa fuera de
-    // la plataforma y manda a la cliente al peldaño que le toca. Y la primera
-    // posición no es un 1 fijo: es la más baja que existe en el currículo.
+    // Entra directo a cualquier nivel, en la primera posición existente del currículo.
     await handleCheckoutCompleted(session());
 
     const payload = insertMock.mock.calls[0][0];
@@ -790,14 +758,7 @@ describe("handleSubscriptionDeleted (A9 — involuntary logging)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// L2c — un plazo fijo termina de verdad.
-//
-// Hasta ahora `shouldComplete` escribía una fecha y nada más: no tocaba el
-// estado y no cancelaba en Stripe. Como los precios son mensuales
-// recurrentes, a una cliente de CuarentaMás se le cobraba el mes 7, el 8 y los
-// siguientes contra un contenido que se acabó en el 6.
-// ---------------------------------------------------------------------------
+// Un plazo fijo termina de verdad: sin cancelar en Stripe, se cobraban los meses 7, 8…
 describe("handleInvoicePaid — final de un plazo fijo", () => {
   function renewalInvoice(id = "in_final"): Stripe.Invoice {
     return {
@@ -850,11 +811,7 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
     stripeUpdateMock.mockResolvedValue({});
   });
 
-  // El desfase exacto. Stripe cobra por adelantado y el checkout siembra
-  // `months_elapsed: 1`, así que se llega a 6 al EMPEZAR el sexto mes. Cancelar
-  // en ese momento —pero a fin de periodo— deja que el mes ya pagado se juegue
-  // entero y mata la factura del séptimo. Cancelar ya le cortaría un mes que
-  // pagó; esperar a la siguiente factura se lo cobraría.
+  // Se llega a 6 al EMPEZAR el sexto mes: cancelar a fin de periodo deja jugar el mes pagado y evita el séptimo.
   it("la factura que lleva al mes 6 de 6 programa la cancelación a fin de periodo", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
@@ -864,11 +821,7 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
     expect(stripeUpdateMock).toHaveBeenCalledWith("sub_123", { cancel_at_period_end: true });
   });
 
-  // Las dos señales se escriben juntas. Sin espejar aquí la bandera, cada fila
-  // que termina pasaría por una ventana en la que la pantalla aún no sabe que
-  // está cancelada, y los lectores exigen las dos. `p_complete` es UNA bandera
-  // que escribe `completed_at` y `cancel_at_period_end` a la vez (023): no hay
-  // forma de pasar una sin la otra.
+  // Las dos señales se escriben juntas: `p_complete` escribe `completed_at` y `cancel_at_period_end`.
   it("espeja también cancel_at_period_end, sin dejar ventana", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
@@ -878,9 +831,7 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
     expect(rpcArgs().p_complete).toBe(true);
   });
 
-  // La cancelación en Stripe va ANTES de la guarda de idempotencia (regla 16):
-  // si fuera después y fallara, el reintento encontraría la factura registrada
-  // y no la programaría nunca.
+  // Antes de la guarda de idempotencia (regla 16): después, un fallo no se reintentaría nunca.
   it("programa la cancelación en Stripe antes de registrar la factura", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
@@ -900,10 +851,7 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
 
     const args = rpcArgs();
     expect(args.p_complete).toBe(true);
-    // El estado es lo que retira el contenido: escribirlo aquí le quitaría el
-    // mes que acaba de pagar. Lo escribe el borrado, al terminar el periodo.
-    // (`p_status` es el de la FACTURA; la función no recibe estado de la
-    // suscripción.)
+    // El estado de la suscripción lo escribe el borrado al terminar el periodo; `p_status` es el de la factura.
     expect(args.p_status).toBe("paid");
     expect(args.p_months_elapsed).toBe(6);
   });
@@ -941,26 +889,18 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
     expect(rpcArgs().p_complete).toBe(false);
   });
 
-  // Si Stripe falla, la ruta responde 500 y Stripe reintenta. Por eso la
-  // llamada va ANTES de la guarda de idempotencia: puesta después, el reintento
-  // vería la factura ya registrada, volvería sin hacer nada, y la cancelación
-  // no se programaría jamás — el mes 7 cobrado en silencio.
   it("si Stripe falla se relanza, para que el reintento pueda programarla", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
     stripeUpdateMock.mockRejectedValue(new Error("stripe caído"));
 
     await expect(handleInvoicePaid(renewalInvoice())).rejects.toThrow();
-    // Nada se escribió: la factura no quedó registrada, así que el reintento
-    // vuelve a entrar por el camino completo.
+    // Nada se escribió: el reintento entra por el camino completo.
     expect(rpcMock).not.toHaveBeenCalled();
     expect(upsertMock).not.toHaveBeenCalled();
   });
 
-  // En el mes 5 de 6, CUALQUIER factura repetida se contaba como la sexta: se
-  // programaba el fin en Stripe y, acto seguido, la base la reconocía como
-  // repetida y no guardaba nada. La cliente perdía el mes 6 y, sin
-  // `completed_at`, el borrado la registraba como baja.
+  // Una repetida en el mes 5 de 6 se contaba como la sexta y le quitaba el mes 6.
   it("una factura ya registrada en el mes 5 de 6 no programa el fin", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
@@ -973,8 +913,7 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
-  // Con la factura primero, entre las dos lecturas cabe el registro de la otra
-  // copia: no la encontraría, leería el mes 5 ya avanzado y programaría el fin.
+  // Con la factura primero, la otra copia podría registrar entre las dos lecturas.
   it("lee la suscripción antes de preguntar por la factura", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue(fixedTermSub(5) as any);
@@ -990,8 +929,7 @@ describe("handleInvoicePaid — final de un plazo fijo", () => {
     );
   });
 
-  // La consulta de arriba no cubre esto: la factura es nueva. Programar otra vez
-  // el fin de una suscripción que Stripe ya borró daría 400 en cada reintento.
+  // Contra una suscripción ya borrada, Stripe daría 400 en cada reintento.
   it("otra factura nueva con el fin ya programado no vuelve a llamar a Stripe", async () => {
     const ending = fixedTermSub(6);
     selectEqSingleMock.mockReturnValue({
@@ -1059,8 +997,7 @@ describe("handleSubscriptionDeleted — terminar no es irse", () => {
     expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ status: "canceled" }));
   });
 
-  // Stripe reentrega. Sin esta guarda, la segunda entrega convertiría en "se
-  // fue" a quien terminó, y con ello le quitaría el portal graduado.
+  // Una redelivery convertiría en baja a quien terminó.
   it("un estado ya completed no se degrada en una redelivery", async () => {
     subLookupRow.mockReturnValue({
       data: { id: "db-sub-1", profile_id: "p-1", status: "completed", completed_at: "2026-07-01T00:00:00Z", cancel_at_period_end: true },
@@ -1073,9 +1010,7 @@ describe("handleSubscriptionDeleted — terminar no es irse", () => {
     expect(statuses).not.toContain("canceled");
   });
 
-  // Sin el 500, un CHECK que rechace `completed` —el caso mientras la migración
-  // 017 no esté aplicada— dejaría la fila en `active` con la suscripción ya
-  // cancelada en Stripe: contenido completo, gratis y para siempre, en silencio.
+  // Tragado, un CHECK que rechace `completed` dejaría la fila `active` con la suscripción ya cancelada.
   it("si la escritura del estado falla, se relanza para que Stripe reintente", async () => {
     subLookupRow.mockReturnValue({
       data: { id: "db-sub-1", profile_id: "p-1", status: "active", completed_at: null, cancel_at_period_end: false },
@@ -1104,7 +1039,7 @@ describe("handleSubscriptionDeleted — terminar no es irse", () => {
       data: { id: "db-sub-1", profile_id: "p-1", status: "active", completed_at: null, cancel_at_period_end: false },
       error: null,
     });
-    // El correo cuelga de resolver el contacto por la suscripción.
+    // El correo depende de resolver el contacto por la suscripción.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selectEqSingleMock.mockReturnValue({ data: { profiles: { email: "ana@example.com", full_name: "Ana" } } } as any);
 
@@ -1165,9 +1100,7 @@ describe("handleSubscriptionUpdated — no degrada una terminada", () => {
     }));
   });
 
-  // Stripe manda `canceled` en el update que acompaña al borrado. Espejarlo sin
-  // mirar borraría el `completed` que acaba de escribir el otro handler, y con
-  // él el portal graduado de la cliente.
+  // Espejar el `canceled` que acompaña al borrado quitaría el portal graduado.
   it("no espeja el estado de Stripe sobre una fila ya completed", async () => {
     subLookupRow.mockReturnValue({
       data: { id: "db-sub-1", profile_id: "p-1", status: "completed", completed_at: "2026-07-01T00:00:00Z", cancel_at_period_end: true },
@@ -1187,10 +1120,7 @@ describe("handleSubscriptionUpdated — no degrada una terminada", () => {
     expect(payload?.current_period_end).toBeTruthy();
   });
 
-  // Stripe emite `updated` (status canceled) a la vez que el borrado y no
-  // garantiza el orden. Si llega primero, la fila aún está en `active` con
-  // `completed_at`: espejar ahí grabaría que se fue quien terminó, y le quitaría
-  // el portal graduado hasta que llegara el borrado —o para siempre si no llega.
+  // `updated` puede llegar antes que el borrado, con la fila aún `active` y `completed_at` puesto.
   it("no graba canceled sobre una fila que está terminando, aunque llegue antes que el borrado", async () => {
     subLookupRow.mockReturnValue({
       data: { id: "db-sub-1", profile_id: "p-1", status: "active", completed_at: "2026-07-01T00:00:00Z", cancel_at_period_end: true },
@@ -1207,8 +1137,7 @@ describe("handleSubscriptionUpdated — no degrada una terminada", () => {
     expect(updateMock.mock.calls[0][0].status).toBeUndefined();
   });
 
-  // La guarda es estrecha a propósito: el último mes sigue siendo un mes normal
-  // y sus otros estados se espejan igual.
+  // La guarda es estrecha: el último mes es un mes normal.
   it("durante el último mes los demás estados sí se espejan", async () => {
     subLookupRow.mockReturnValue({
       data: { id: "db-sub-1", profile_id: "p-1", status: "active", completed_at: "2026-07-01T00:00:00Z", cancel_at_period_end: true },
@@ -1252,10 +1181,7 @@ describe("handleSubscriptionUpdated — no parte en dos el estado del final", ()
     }));
   });
 
-  // El veredicto del borrado depende de `cancel_at_period_end`. Espejarla a
-  // ciegas —un evento que la reporte en false, una edición en el dashboard—
-  // volvería a partir el estado que la derivación única junta, y grabaría que
-  // se fue quien terminó.
+  // El veredicto del borrado depende de esta bandera.
   it("no baja cancel_at_period_end sobre una fila que está terminando", async () => {
     subLookupRow.mockReturnValue({
       data: {
@@ -1292,9 +1218,7 @@ describe("handleSubscriptionUpdated — no parte en dos el estado del final", ()
   });
 });
 
-// Un fallo de la base no es una respuesta. Darlo por "no existe" o por "hecho"
-// contesta 200, Stripe no reenvía nunca y el error de un momento se queda para
-// siempre. Lanzar es lo que hace que Stripe reintente.
+// Un fallo de la base no es una respuesta: contestar 200 haría permanente un error de un momento.
 describe("si la base de datos falla, el evento falla y Stripe reintenta", () => {
   const dbDown = { data: null, error: { message: "timeout", code: "57014" } };
 
@@ -1475,9 +1399,7 @@ describe("si la base de datos falla, el evento falla y Stripe reintenta", () => 
       expect(sendWelcomeEmail).not.toHaveBeenCalled();
     });
 
-    // El reintento puede llegar horas después. Los eventos de ese rato no
-    // encontraron fila que actualizar, así que nadie más corregiría el estado:
-    // guardada como `active`, conservaría el acceso gratis y para siempre.
+    // El reintento puede llegar horas después: guardada `active`, conservaría el acceso gratis.
     it("Stripe ya la canceló antes del reintento: se guarda cancelada y sin bienvenida", async () => {
       latestInvoice("subscription_create", { status: "canceled" });
 
@@ -1514,8 +1436,7 @@ describe("si la base de datos falla, el evento falla y Stripe reintenta", () => 
       await expect(handleCheckoutCompleted(session)).rejects.toThrow();
     });
 
-    // El reintento entra por "ya existía" y no manda nada: si la bienvenida
-    // fuera después del pago, este fallo la perdería.
+    // Si la bienvenida fuera después del pago, este fallo la perdería.
     it("falla el registro del primer pago: la bienvenida ya salió, una vez", async () => {
       upsertMock.mockReturnValueOnce({ error: { message: "timeout" }, select: () => upsertInsertedRows() } as never);
 
@@ -1524,8 +1445,7 @@ describe("si la base de datos falla, el evento falla y Stripe reintenta", () => 
       expect(sendWelcomeEmail).toHaveBeenCalledTimes(1);
     });
 
-    // Registrada aquí, una renovación parecería ya procesada y su mes no se
-    // contaría nunca.
+    // Registrada aquí, una renovación parecería procesada y su mes no se contaría.
     it("la última factura es una renovación: no la registra", async () => {
       latestInvoice("subscription_cycle");
 
@@ -1549,8 +1469,7 @@ describe("si la base de datos falla, el evento falla y Stripe reintenta", () => 
       expect(sendSubscriptionEndedEmail).not.toHaveBeenCalled();
     });
 
-    // `updated` copia una foto: reintentar una vieja podría pisar una nueva.
-    // Queda como estaba a propósito (D44).
+    // `updated` copia una foto: reintentar una vieja podría pisar una nueva (D44).
     it("`updated` sigue escribiendo aunque no pueda leer la fila", async () => {
       subLookupRow.mockReturnValueOnce(dbDown);
 
