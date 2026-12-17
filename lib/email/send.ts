@@ -12,17 +12,41 @@ export interface SendResult {
   error?: string;
 }
 
+/**
+ * "nombre: mensaje" de un error de correo, para el log y para quien llama.
+ *
+ * Resend devuelve sus rechazos como un objeto plano, no como un `Error`, así
+ * que `String(error)` daría "[object Object]". Las direcciones se tapan porque
+ * el mensaje puede citar la de la destinataria, y nunca debe llegar a los logs.
+ */
+function describeEmailError(e: unknown): string {
+  const { name, message } = (typeof e === "object" && e !== null ? e : { message: String(e) }) as {
+    name?: string;
+    message?: string;
+  };
+  return `${name ?? "unknown_error"}: ${message ?? "sin mensaje"}`.replace(
+    /[^\s<>"'`(),:;]+@[^\s<>"'`(),:;]+/g,
+    "[correo]"
+  );
+}
+
+function logFailedSend(e: unknown): SendResult {
+  const error = describeEmailError(e);
+  console.error("[email] send failed", error);
+  return { ok: false, error };
+}
+
 async function safeSend(to: string, subject: string, element: React.ReactElement): Promise<SendResult> {
   try {
     const resend = getResend();
     if (!resend) return { ok: false, error: "email disabled" };
     const html = await render(element);
     const { error } = await resend.emails.send({ from: fromAddress(), to, subject, html });
-    if (error) return { ok: false, error: String(error) };
+    // Un rechazo (llave o remitente inválidos, cuota) no lanza: llega aquí.
+    if (error) return logFailedSend(error);
     return { ok: true };
   } catch (e) {
-    console.error("[email] send failed", e);
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return logFailedSend(e);
   }
 }
 
@@ -76,11 +100,10 @@ export async function sendNewMessageEmailBatch(recipients: MessageEmailRecipient
       }))
     );
     try {
-      await resend.batch.send(chunk);
+      const { error } = await resend.batch.send(chunk);
+      if (error) console.error("[email] batch send failed", describeEmailError(error));
     } catch (e) {
-      // Sólo el mensaje: el objeto de error de Resend puede traer las
-      // direcciones del lote y acabaría en los logs del servidor.
-      console.error("[email] batch send failed", e instanceof Error ? e.message : String(e));
+      console.error("[email] batch send failed", describeEmailError(e));
     }
   }
 }
