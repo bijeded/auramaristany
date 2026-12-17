@@ -55,7 +55,7 @@ Two consequences are easy to undo by accident:
 - **Money follows the same day** (since 2026-12-16; it was first left on UTC). The webhook
   and `scripts/backfill-first-invoices.ts` write `invoice_date` as `mexicoDay(created)`, still
   stored as midnight UTC, so "Ingresos por mes" bucketing by UTC month buckets by the Mexico
-  City day. Before, a charge after 18:00 was dated the next day and, on a month's last
+  City day; its current month is `mexicoDay(now)`'s. Before, a charge after 18:00 was dated the next day and, on a month's last
   evening, counted in the next month. Rows written before the change keep their UTC day.
 - The demo seed anchors at noon UTC, which is the same date in both calendars. Anchored at
   midnight UTC, every seeded period would start a day early for the portal.
