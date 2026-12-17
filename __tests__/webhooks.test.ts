@@ -208,8 +208,33 @@ describe("invoiceRecord", () => {
       amount_paid: 990.5,
       currency: "mxn",
       status: "paid",
-      invoice_date: "2025-06-08",
+      invoice_date: "2025-06-07", // 2025-06-08T00:00Z = 7 jun 18:00 en CDMX
     });
+  });
+
+  // Regla 22: el día es el de la Ciudad de México, no el UTC.
+  it("una factura de las 20:00 en la Ciudad de México lleva ese día, no el siguiente", () => {
+    const invoice = {
+      id: "in_3",
+      amount_paid: 99000,
+      currency: "mxn",
+      status: "paid",
+      created: 1769911200, // 2026-02-01T02:00Z = 31 ene 20:00 en CDMX
+    } as unknown as Stripe.Invoice;
+
+    expect(invoiceRecord(invoice).invoice_date).toBe("2026-01-31");
+  });
+
+  it("una factura de la mañana en la Ciudad de México lleva el mismo día", () => {
+    const invoice = {
+      id: "in_4",
+      amount_paid: 99000,
+      currency: "mxn",
+      status: "paid",
+      created: 1769839200, // 2026-01-31T06:00Z = 31 ene 00:00 en CDMX
+    } as unknown as Stripe.Invoice;
+
+    expect(invoiceRecord(invoice).invoice_date).toBe("2026-01-31");
   });
 
   it("sin status de Stripe, registra 'paid'", () => {
@@ -476,7 +501,7 @@ describe("handleInvoicePaid — idempotencia y avance del puntero", () => {
     expect(args.p_amount_paid).toBe(990);
     expect(args.p_currency).toBe("mxn");
     expect(args.p_status).toBe("paid");
-    expect(args.p_invoice_date).toBe("2025-06-08");
+    expect(args.p_invoice_date).toBe("2025-06-07");
   });
 
   // Sin los valores leídos, la guarda optimista no detecta que otra factura se adelantó.
