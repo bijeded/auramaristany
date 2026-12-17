@@ -157,6 +157,16 @@ const VARIANT_LABEL: Record<string, string> = {
   [VARIANT.CM_AVZ_POCO]: 'CuarentaMás Esencial Avanzado',
 }
 
+/** Plazo fijo: el mes de contenido coincide con los meses cobrados. */
+const FIXED_TERM_VARIANTS: readonly string[] = [
+  VARIANT.CM_PRINC_POCO,
+  VARIANT.CM_PRINC_SUF,
+  VARIANT.CM_INT_POCO,
+  VARIANT.CM_INT_SUF,
+  VARIANT.CM_AVZ_POCO,
+  VARIANT.CM_AVZ_SUF,
+]
+
 // ── Escenarios ──────────────────────────────────────────────────────────────
 
 /**
@@ -226,9 +236,6 @@ type ClientDef = {
   scenario: Scenario
   /** Meses ya cobrados/consumidos. Para CuarentaMás el máximo es 6. */
   monthsElapsed: number
-  /** Mes de contenido que abre en su variante. Sin él abre el Mes 1, diga lo que
-   *  diga `monthsElapsed`. */
-  contentOrdinal?: number
   /** Día del periodo vigente en que estamos hoy (escenarios vivos) o días que
    *  lleva cerrado el periodo (escenarios muertos). Nunca 0: la aritmética de
    *  rejilla no tiene celda para una fecha anterior al inicio del periodo. */
@@ -240,8 +247,8 @@ type ClientDef = {
 /**
  * 32 clientes. Reglas de reparto:
  *   - 2 o 3 por variante + 1 sin suscripción.
- *   - CuarentaMás Esencial Avanzado: cada una abre el mes que dice su avance
- *     (2, 3 y 4), para enseñar cómo cambian los pilares.
+ *   - CuarentaMás: cada una abre el mes de contenido que dice su avance. Extra y
+ *     Strong & Fit abren el Mes 1.
  *   - CuarentaMás y CuarentaMás Extra: sólo nombres de mujer (es su público).
  *   - Strong & Fit: mujeres y hombres, todos con nombres en español.
  *   - La mayoría activas; el resto reparte los estados menos comunes.
@@ -271,9 +278,9 @@ const clients: ClientDef[] = [
   { name: 'Leticia Zamora Aparicio', email: 'lety.zamora@test.aura.mx', phone: '5215512340015', variantId: VARIANT.CM_AVZ_SUF, scenario: 'active', monthsElapsed: 5, dayOffset: 6, profession: 'Notaria' },
 
   // ── CuarentaMás Esencial Avanzado ─────────────────────────────
-  { name: 'Ana Lucía Bautista Ponce', email: 'analu.bautista@test.aura.mx', phone: '5215512340006', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 2, contentOrdinal: 2, dayOffset: 10, profession: 'Recepcionista' },
-  { name: 'Norma Ledesma Quiroz', email: 'norma.ledesma@test.aura.mx', phone: '5215512340012', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 3, contentOrdinal: 3, dayOffset: 19, profession: 'Comerciante' },
-  { name: 'Guadalupe Serrano Mata', email: 'lupita.serrano@test.aura.mx', phone: '5215512340019', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 4, contentOrdinal: 4, dayOffset: 5, profession: 'Trabajadora social' },
+  { name: 'Ana Lucía Bautista Ponce', email: 'analu.bautista@test.aura.mx', phone: '5215512340006', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 2, dayOffset: 10, profession: 'Recepcionista' },
+  { name: 'Norma Ledesma Quiroz', email: 'norma.ledesma@test.aura.mx', phone: '5215512340012', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 3, dayOffset: 19, profession: 'Comerciante' },
+  { name: 'Guadalupe Serrano Mata', email: 'lupita.serrano@test.aura.mx', phone: '5215512340019', variantId: VARIANT.CM_AVZ_POCO, scenario: 'active', monthsElapsed: 4, dayOffset: 5, profession: 'Trabajadora social' },
 
   // ── CuarentaMás Extra Intermedio (mensual abierta) ────────────────────────
   { name: 'Carmen Flores Pacheco', email: 'carmen.flores@test.aura.mx', phone: '5215512340016', variantId: VARIANT.CME_INT, scenario: 'active', monthsElapsed: 3, dayOffset: 13, profession: 'Enfermera' },
@@ -563,7 +570,9 @@ async function main() {
         current_period_end: periodEnd.toISOString(),
         cancel_at_period_end: cancelAtPeriodEnd,
         months_elapsed: c.monthsElapsed,
-        ...(c.contentOrdinal ? { content_variant_id: c.variantId, content_ordinal: c.contentOrdinal } : {}),
+        ...(FIXED_TERM_VARIANTS.includes(c.variantId)
+          ? { content_variant_id: c.variantId, content_ordinal: c.monthsElapsed }
+          : {}),
         enrollment_date: enrollment.toISOString().split('T')[0],
         completed_at: completionScheduled ? periodStart.toISOString() : null,
       })
