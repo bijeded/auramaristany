@@ -1,5 +1,6 @@
 import { cancellationReasonLabel, deriveCancellationState, isChurned } from "@/lib/portal/cancellation";
 import type { CancellationReason, SubscriptionStatus } from "@/lib/supabase/types";
+import { mexicoDay } from "@/lib/calendar-day";
 
 export interface FinanceSubRow {
   current_period_end: string | null; // ISO
@@ -102,8 +103,10 @@ export function groupRevenueByMonth(
 ): MonthRevenue[] {
   const buckets: MonthRevenue[] = [];
   const index = new Map<string, MonthRevenue>();
+  // El mes actual es el de la Ciudad de México, igual que `invoice_date` (ADR 0007).
+  const [year, month] = mexicoDay(now).split("-").map(Number);
   for (let i = monthsBack - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const d = new Date(Date.UTC(year, month - 1 - i, 1));
     const key = monthKey(d);
     const label = d.toLocaleDateString("es-MX", { month: "short", timeZone: "UTC" }).replace(".", "");
     const bucket = { key, label, total: 0 };

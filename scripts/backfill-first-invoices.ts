@@ -9,6 +9,7 @@ import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
 import { resolve } from "path";
+import { mexicoDay } from "../lib/calendar-day";
 
 config({ path: resolve(process.cwd(), ".env.local") });
 
@@ -51,7 +52,7 @@ async function main() {
         amount_paid: inv.amount_paid / 100,
         currency: inv.currency,
         status: inv.status,
-        invoice_date: new Date(inv.created * 1000).toISOString().split("T")[0],
+        invoice_date: mexicoDay(new Date(inv.created * 1000)),
       };
       console.log(`${dryRun ? "[dry-run] " : ""}insert invoice ${inv.id} ($${payload.amount_paid}) sub ${sub.id}`);
       if (!dryRun) {

@@ -52,9 +52,11 @@ Two consequences are easy to undo by accident:
 - A client in Tijuana or abroad sees the day change at Mexico City's midnight, not her own.
 - The type forces a choice; it cannot check that the choice is right. Wrapping a stored date
   in `mexicoDay` compiles and shows the previous day. Review rule 22 exists for that.
-- **Money is deliberately left on UTC.** `invoice_date` is written as the UTC day, and
-  "Ingresos por mes" buckets by UTC month, so an evening charge can be dated the next day.
-  Moving it would shift amounts between months, which is its own decision.
+- **Money follows the same day** (since 2026-12-16; it was first left on UTC). The webhook
+  and `scripts/backfill-first-invoices.ts` write `invoice_date` as `mexicoDay(created)`, still
+  stored as midnight UTC, so "Ingresos por mes" bucketing by UTC month buckets by the Mexico
+  City day; its current month is `mexicoDay(now)`'s. Before, a charge after 18:00 was dated the next day and, on a month's last
+  evening, counted in the next month. Rows written before the change keep their UTC day.
 - The demo seed anchors at noon UTC, which is the same date in both calendars. Anchored at
   midnight UTC, every seeded period would start a day early for the portal.
 - The message cron runs at 09:00 in Mexico City, when both calendars agree on today. Only

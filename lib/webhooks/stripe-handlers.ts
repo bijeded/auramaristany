@@ -51,7 +51,7 @@ export function invoiceRecord(invoice: Stripe.Invoice) {
     amount_paid: invoice.amount_paid / 100,
     currency: invoice.currency,
     status: invoice.status ?? "paid",
-    invoice_date: new Date(invoice.created * 1000).toISOString().split("T")[0],
+    invoice_date: mexicoDay(new Date(invoice.created * 1000)),
   };
 }
 

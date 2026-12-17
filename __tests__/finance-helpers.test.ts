@@ -38,6 +38,15 @@ describe("computeMRR", () => {
 
 describe("groupRevenueByMonth", () => {
   const now = new Date("2026-06-15T12:00:00Z");
+  // Regla 22: el mes actual es el de la Ciudad de México, como `invoice_date`.
+  it("a las 20:00 del último día del mes en CDMX, el mes actual sigue siendo ese", () => {
+    const evening = new Date("2026-02-01T02:00:00Z"); // 31 ene 20:00 en CDMX
+    const invoices = [{ amount_paid: 990, invoice_date: "2026-01-31T00:00:00Z", program_name: "X" }];
+    const result = groupRevenueByMonth(invoices, 3, evening);
+    expect(result.map((r) => r.key)).toEqual(["2025-11", "2025-12", "2026-01"]);
+    expect(result[2].total).toBe(990);
+  });
+
   it("devuelve monthsBack meses terminando en el mes actual, rellenando con 0", () => {
     const result = groupRevenueByMonth([], 3, now);
     expect(result.map((r) => r.key)).toEqual(["2026-04", "2026-05", "2026-06"]);
