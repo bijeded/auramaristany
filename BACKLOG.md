@@ -3,149 +3,140 @@
 Living list of **pending** work. **Each item has a stable ID** to launch it directly into the OpenSpec loop.
 
 ```
-/openspec-propose "D36 — with check on admin policies"   # when scope is already clear
-/openspec-explore "L9 — admin UI for prices"   # when it still needs defining
+/openspec-propose "D44 — retry the two Stripe events that ignore DB failures"   # scope already clear
+/openspec-explore "L9 — admin UI for prices"                                    # still needs defining
 ```
 
-**When closing an item:** `/openspec-archive-change` → **delete its row and section here**.
-Closed work is not summarized here — the durable record is `openspec/changes/archive/`, `docs/adr/*.md`, and the review rules in `CLAUDE.md`.
+**When closing an item:** delete its row and section here. Closed work is not summarized here: the record is `openspec/changes/archive/`, `docs/adr/*.md`, git history, and the review rules in `CLAUDE.md`.
 
-**Size:** `S` ≈ hours · `M` ≈ ~1 day · `L` ≈ several days.
-
----
-
-## Index
-
-| ID | Item | Size | Status |
-|----|------|:----:|--------|
-| **L4** | E2E smoke test with Aura | S | Pending |
-| **L6** | Demo data cleanup | S | Pending |
-| **L7** | Minor demo fixes | S | Needs detailing |
-| **L1** | Stripe LIVE + real prices | M | Blocked (Aura's pricing) |
-| **L3** | Onboarding question set | S | Blocked (Aura defines them) |
-| **L5** | Real WhatsApp | S | Blocked (Aura's number) |
-| **L11** | Turn the A4 automated rules on | S | Blocked (L6 + Aura's content) |
-| **L8** | Pre-launch verification | M | At the end |
-| **L9** | Admin UI for plans/prices? | L | Decision pending |
-| **A13** | Automated-message builder (own triggers) | L | Nice-to-have, does NOT block launch |
-| **D1–D46** | Deferred / technical debt | — | See below |
+**Size:** `XS` ≈ under an hour · `S` ≈ hours · `M` ≈ a day · `L` ≈ several days.
 
 ---
 
-## L · Before Opening to Real Clients
+## Order of work
+
+| Step | Items | Waiting on |
+|:--:|---|---|
+| **1** | Fixes before launch, in this order: **D45** → **D44** → **D43 + D42** → **D46** → **D47** → **D36** | — |
+| **2** | **L4** smoke test with Aura | Step 1 |
+| **3** | **L6** demo data cleanup | L4 |
+| **4** | **L11** turn the automated rules on, one at a time | L6 |
+| **5** | **L1** Stripe live · **L3** onboarding questions · **L5** WhatsApp | Aura's answers (can land any time before step 6) |
+| **6** | **L8** pre-launch verification | Everything above |
+| **After launch** | **D38** · **D39** · **D40** · **L9** · **A13** · **D1** · **D3** · **D4** · **D5** | — |
+
+---
+
+## 1 · Fixes Before Launch
+
+### D45 · Failed emails leave no trace — `XS`
+Resend reports a rejected email by returning an error, not by throwing. `safeSend` (`lib/email/send.ts`) passes that error back, but the Stripe webhook ignores it, and `sendNewMessageEmailBatch` doesn't look at it at all. A wrong key or sender therefore fails silently. Log the error's name and message, never the recipient's address. (`String(error)` gives `[object Object]`.)
+
+### D44 · Two Stripe events still ignore database failures — `S` · sensitive surface
+`handleSubscriptionUpdated` and `handlePaymentFailed` (`lib/webhooks/stripe-handlers.ts`) log a failed read or write and answer 200, so the period, the status or `cancel_at_period_end` can stay out of date until the next event.
+- **The case with no next event:** `updated` arrives with status `canceled` after a finished plan was stored as `completed`, and its read fails. It overwrites `completed` with `canceled`, and she loses the graduate access for good. `canceled` is final in Stripe, so this case can safely throw.
+- **Why they can't all just throw:** each event carries a snapshot, and retrying an old one could undo a newer one (a client who already paid going back to `past_due`). Probable fix: fetch the current subscription from Stripe instead of trusting the event, then throw on failure.
+- **Same file, also ignoring failures:** the automatic `pago_fallido` record when a subscription ends (can be lost or duplicated), and `getContactBySubscription` (the "subscription ended" and "payment failed" emails can be skipped).
+
+### D43 + D42 · Invoice dates and revenue months in Mexico time — `S` + `S`
+Both are the remainder of ADR 0007. Do them together and **before L6**: the demo invoices get deleted there, so little or nothing needs correcting.
+- **D43:** `invoiceRecord` (`lib/webhooks/stripe-handlers.ts`) and `scripts/backfill-first-invoices.ts` store the UTC date of `invoice.created`, so a payment after 18:00 Mexico time is dated the next day in Ajustes and in admin.
+- **D42:** "Ingresos por mes" (`lib/admin/finance-helpers.ts`) groups invoices and builds its list of months in UTC, so from 18:00 on the last day of a month the chart already shows the new one.
+
+### D46 · Confirming the account in another browser gives no explanation — `S`
+The confirmation link only signs her in on the browser where she registered. Opened elsewhere (registers on the computer, opens the email on the phone), the account is confirmed, but she lands on `/auth/login?error=callback_failed` and the page shows nothing about it. Show a message saying the account is confirmed and she can sign in, or use a `token_hash` link as the password reset does.
+
+### D47 · 404 and error pages — `S`
+`app/` has no `not-found.tsx`, `error.tsx` or `global-error.tsx`, so clients see Next's default pages. A closed or misspelled checkout address already leads to the default 404. Add pages with Aura's design, copy in Spanish, and a way back.
+
+### D36 · `for all using (is_admin())` without `with check` on four tables — `XS` · sensitive surface
+`profiles_admin_insert_update_delete`, `invoices_admin_write`, `subscription_events_admin_only`, `message_recipients_admin_write` (migration 001). Equivalent in practice (Postgres falls back to `using`), but against rule 3 / D20. Ships on its own. Same fix as migration 022: `alter policy … with check (is_admin())`.
+
+---
+
+## 2 · Launch
 
 ### L4 · E2E smoke test with Aura — `S`
-Admin/demo client login + real registration → email confirmation → onboarding → test checkout (`4242 4242 4242 4242`) → webhook creates sub → portal.
-- **Already tested on the live site (2026-12-15):** registration, confirmation email, test payment, subscription and first invoice created, and welcome email. Onboarding through to the portal was tested only on a local server.
-- **Open the confirmation email in the browser used to register** (D46), and pay on the live site, never on `localhost` (see L8 §8).
+Real registration → email confirmation → onboarding → test checkout (`4242 4242 4242 4242`) → portal, plus an admin login. Onboarding through to the portal has not been tested on the live site yet.
+- Pay on the live site, never on `localhost` (see L8 §7).
+- Until D46 ships, open the confirmation email in the browser used to register.
 
-### L6 · Demo data cleanup — `S`
-Delete only client data (profiles/subs/invoices/photos), keeping admin and the catalog. Base: `scripts/seed-demo.ts` (already additive and secret-free). **Gates L11.**
+### L6 · Demo data cleanup — `S` · gates L11
+Delete only client data (auth users, profiles, subscriptions, invoices, progress, messages, photos), keeping the admin and the catalog.
+- ⚠ **Don't run `scripts/seed-demo.ts` for this.** It deletes every user, the admin included, and then creates the demo clients again. Its table order is a useful reference; the cleanup needs its own script.
 
-### L7 · Minor demo fixes — `S` · needs detailing
-UI tweaks found during browser verification; never itemized. **First step: list them out.**
+### L11 · Turn the automated rules on — `S` · blocked by L6
+Both rules ship with `is_active = false`. Turning one on mails every matching client the next morning, so do it one at a time.
+- **`inactivity_nudge`:** it matches most demo clients, and their `@test.aura.mx` addresses don't exist. Turned on before L6, it would send a batch of hard bounces from a new sender.
+- **`booking_reminder`:** needs `agendar` blocks in weeks 1 and 3. CuarentaMás has them; Extra and Strong & Fit don't, so their clients get no reminder.
+- **First, confirm the cron runs.** No scheduled run has been confirmed on Next 16. A successful run logs nothing: look for `/api/cron/…` with status 200 and user agent `vercel-cron` in Vercel's request logs, which last about an hour on Hobby. `automated-messages` runs between 9:00 and 10:00 Mexico time, `purge-messages` between 21:00 and 22:00.
+- **Then:** call `GET /api/cron/automated-messages?dryRun=1` with the `CRON_SECRET` bearer token, read the counts, and use the Activar button in `/admin/automated-messages`.
+- **After the first one:** this path has never delivered a real message. Confirm a client gets the in-app message **and** the email, and that the next day's run re-sends **nothing**.
 
-### L1 · Stripe LIVE + real prices — `M` · blocked
-Create 10 Products/Prices in live mode (`scripts/seed-stripe.ts` in live mode) → update `stripe_price_id`/`price_mxn` in `program_variants` → flip keys to `sk_live`/`pk_live` in Vercel → register **live webhook** + new `STRIPE_WEBHOOK_SECRET`.
-- **The live webhook needs all five events:** `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`. The test webhook was missing `invoice.payment_failed` until 2026-12-15, so the "payment failed" email could never be sent.
-**Blocked:** Aura's prices are still missing.
+### L1 · Stripe LIVE + real prices — `M` · blocked (Aura's prices)
+1. Give `scripts/seed-stripe.ts` a price per variant. Today it charges $999 for all 11 and its SQL updates only `stripe_price_id`, not `price_mxn`.
+2. Create the 11 Products/Prices in live mode and update `program_variants`.
+3. Switch the keys to `sk_live`/`pk_live` in Vercel.
+4. Register the live webhook and its new `STRIPE_WEBHOOK_SECRET`. It needs **all five events:** `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`.
 
-### L3 · Onboarding question set — `S` · blocked
-Aura loads her real questions from `/admin/onboarding-settings`. Currently there are 3 test seed questions left (migration 002).
+**Decision:** when to open CuarentaMás Esencial Avanzado for sale. It was created closed (migration 028). Opening it means setting `is_active`, checking the name and price at checkout, and adding the WordPress button.
 
-### L5 · Real WhatsApp — `S` · blocked
-Replace `NEXT_PUBLIC_AURA_WHATSAPP` (currently `525512620404`, a test number) with the real number.
+### L3 · Onboarding question set — `S` · blocked (Aura defines them)
+Aura loads her real questions from `/admin/onboarding-settings`, replacing the 3 test ones.
 
-### L11 · Turn the A4 automated rules on — `S` · blocked
-A4 shipped with both rules `is_active = false`. Enabling them is a deliberate, one-at-a-time step, **not** a leftover chore — each one starts mailing every matching client the next morning.
-- **`inactivity_nudge`** — blocked on **L6**. A dry run on 2026-07-27 matched **17 of 18** demo clients, and every demo address is `@test.aura.mx`, a domain that does not resolve. Enabling before the cleanup means ~17 hard bounces in one batch from the freshly-verified sender.
-- **`booking_reminder`** — blocked on Aura placing `agendar` runs in **W1 and W3**. With no runs in the grid it never fires, so this one is safe but pointless until she does.
-- **How:** re-run `GET /api/cron/automated-messages?dryRun=1` with the `CRON_SECRET` bearer token first and read the counts, then
-  `update automated_messages set is_active = true where rule = '<rule>';` (or the Activar button in `/admin/automated-messages`).
-- **First confirm the cron runs on Next 16** (live since 2026-12-15, no scheduled run confirmed yet). A successful run logs nothing: look for `/api/cron/…` with status 200 and user agent `vercel-cron` in Vercel's request logs, which last about an hour on Hobby. `automated-messages` runs between 9:00 and 10:00 Mexico time, `purge-messages` between 21:00 and 22:00.
-- **Carries A4's task 9.3**, the one smoke that could not run pre-launch: the send path is unit-tested and dry-run-verified but has never delivered a real message. On the first enabled rule, confirm a client receives the in-app message **and** the email, then re-run the cron the next day and confirm **nothing** is re-sent (the `automated_notices` dedupe).
+### L5 · Real WhatsApp — `S` · blocked (Aura's number)
+Replace the test number in `NEXT_PUBLIC_AURA_WHATSAPP`, then redeploy.
 
 ### L8 · Pre-launch verification — `M` · at the end
-The full pass before opening to real clients. Runs **once**, not per PR — CI is the per-PR gate. Pre-conditions: launch-milestone changes archived · CI green on `main` · deployed to Production · production env vars set in Vercel.
-
-Classify every finding: **BLOCKER** (must not launch) · **WARNING** (fix before or shortly after) · **NOTE** (post-launch). Finish with an explicit `READY TO LAUNCH: YES/NO`.
+The full pass before opening to real clients. Runs **once**, not per PR. Classify every finding: **BLOCKER** (must not launch) · **WARNING** (fix before or shortly after) · **NOTE** (post-launch). Finish with an explicit `READY TO LAUNCH: YES/NO`.
 
 **1 · Environment, config, dependencies**
-- All 11+ env vars from `CLAUDE.md` → "Environment variables" set in Vercel Production — **not just locally**; `DEV_DATE` **absent**.
-- No `.env`/`.env.local` committed; **`npm audit` clean of high/critical** (unfixable transitive advisories documented as NOTES, never silently ignored; production was at zero on 2026-12-15, after the Next.js 16.5.2 upgrade in #99, with two moderate findings left in `@tailwindcss/typography`, a build tool with no fixed release); `package-lock.json` in sync with `package.json`.
-- gitleaks green **and a full-history scan run at least once** — the per-PR scan only sees new commits.
-- **Supabase email template:** the link in Authentication → Email Templates → "Reset password" is `{{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}`. It lives outside the repo; with the default link, nobody can reset a password. Set and tested with a real email on 2026-12-15; at launch, confirm it is still there.
-- **Resend:** Vercel and Supabase each have their own key, both replaced on 2026-12-15 after the old ones showed 0 uses. `RESEND_FROM_EMAIL` is `no-reply@auramaristany.com`. A changed variable only applies after a redeploy.
-- **Admin password:** set a new, strong one that isn't written in any file.
+- Every variable in `CLAUDE.md` → "Environment variables" is set in Vercel Production with its **live** value, and `DEV_DATE` is absent. A changed variable only applies after a redeploy.
+- `npm audit` has no high or critical findings. Document the ones with no fix as NOTES.
+- CI is green on the current `main` commit, and gitleaks has scanned the **full history** at least once (the per-PR scan only sees new commits).
+- **Supabase email template:** the link in Authentication → Email Templates → "Reset password" is still `{{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}`. It lives outside the repo; with the default link, nobody can reset a password.
+- **Admin password:** a new, strong one that isn't written in any file.
 
-**2 · CI gate actually enforced on `main`**
-```bash
-REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
-gh api repos/$REPO/branches/main/protection -H "Accept: application/vnd.github+json" --jq '.required_status_checks'
-```
-Must return the CI check name, not `null`. Confirm the workflow covers every command in `CLAUDE.md` → CI, and that a green run exists on the current `main` commit.
+**2 · Performance + accessibility**
+- Lighthouse on the critical flow: Performance ≥75 · Accessibility ≥90 · Best Practices ≥90 · SEO ≥80. Below threshold = WARNING; Performance <50 = BLOCKER. Record the numbers as the baseline.
+- On the real UI: keyboard reachable, visible focus, logical order, no traps · labels on icon-only controls · contrast measured against the actual track (ADR 0005) · form errors announced, not color-only · tap targets ≥44px (except the documented 32px `kg | lb`).
 
-**3 · Performance + accessibility baseline**
-- Lighthouse on the critical flow: Performance ≥75 · Accessibility ≥90 · Best Practices ≥90 · SEO ≥80. Below threshold = WARNING; Performance <50 = BLOCKER. Record the numbers as the regression baseline.
-- Verify against the real UI, not just the score: keyboard reachable + visible focus + logical order, no traps · labels on icon-only controls · **contrast measured against the actual track** (see `docs/adr/0005`) · form errors announced, not color-only · tap targets ≥44px (the documented `kg | lb` 32px exception aside).
+**3 · Error tracking** — there is **none**. Wire something up (trigger a test error, confirm it lands, set a spike alert), or accept as a WARNING that production failures stay invisible until Aura reports them.
 
-**4 · Error tracking** — currently **none**. Decide deliberately: wire something up, or accept as a WARNING that production failures stay invisible until Aura reports them. If wired: trigger a test error, confirm it lands, set a spike alert.
+**4 · Database** — every migration applied to Production, and a Supabase backup taken **before** launch.
 
-**5 · Database** — every migration applied to Production **explicitly** (never assumed to auto-run on deploy), and a Supabase backup taken **before** launch.
+**5 · Security** — HTTPS enforced · auth on every route holding client data · no public admin/debug route · no verbose errors to the client (rule 6) · rate limiting on the auth endpoints · CORS not `*` · CSP moved to a **nonce-based** `script-src`/`style-src` (today both keep `'unsafe-inline'`).
 
-**6 · Security basics** — HTTPS enforced · auth required on every route holding client data · no admin/debug route publicly reachable · no verbose errors or stack traces to the client (rule 6) · rate limiting on the auth endpoints · CORS not `*`.
-- **Carried over from D11:** tighten the baseline CSP to a **nonce-based** `script-src`/`style-src` (today both keep `'unsafe-inline'`).
+**6 · Domain and routing** — `app.auramaristany.com` resolves · SSL valid for more than 30 days · 404 and 500 render real pages (D47).
 
-**7 · Domain and routing** — `app.auramaristany.com` resolves · SSL valid and not expiring within 30 days · `www`/non-`www` behave · 404 and 500 render real pages, not blank screens or Next defaults.
+**7 · Smoke test in Production** (human step) — the full client flow on the live config, **with a real account, not a seed one**.
+- **Pay on the live site, not on `localhost`.** In test mode, Stripe sends each event to both, and they share a database. Only the first to save the subscription sends the welcome email, so a local server, where email is off, can silently cancel it.
+- **Check that emails reach the inbox, not spam,** in Gmail and Hotmail: account confirmation, welcome and password reset. The welcome email has landed in Hotmail's spam; SPF, DKIM and DMARC exist, so the likely cause is a new sender. If it still happens, read `Authentication-Results` in the message source.
+- **Trigger a failed payment** and confirm the "payment failed" email arrives. It has never been tested on the live site.
 
-**8 · Smoke test in Production** (human step) — the full client flow end-to-end **with a real account, not a seed one**, and confirm the emails in that flow actually send. Overlaps `L4`; this is the post-cleanup repeat on live config.
-- **Pay on the live site, not on `localhost`.** In test mode, Stripe sends each event to the live site and to any local listener, and both use the same database. Only the first to save the subscription sends the welcome email, so a local server, where email is off, can silently cancel it.
-- **Check that emails reach the inbox, not spam,** in both Gmail and Hotmail: account confirmation, welcome and password reset. On 2026-12-15 the welcome email arrived in Hotmail's spam folder. SPF, DKIM and DMARC records exist; the likely cause is a sender with almost no history. If it still happens, read `Authentication-Results` in the message source.
-- **Trigger a failed payment** and confirm the "payment failed" email arrives. The live site never received that event before 2026-12-15, so this email has never been tested there.
+**8 · Operational readiness** — the rollback path is understood, uptime alerting exists, and the deploy process is written in `CLAUDE.md`.
 
-**9 · Operational readiness** — the rollback path is understood, uptime alerting exists, and the deploy process is written in `CLAUDE.md` rather than only in your head.
+---
 
-- Skipped by capability, noted here so nobody re-derives it: no PWA/offline/installable, no native wrapper → no manifest, service-worker, store-metadata or on-device checks.
+## 3 · After Launch
 
 ### L9 · Admin UI for plans/prices? — `L` · decision pending
-Decide whether to build a UI to manage variants/prices or keep the script + SQL approach.
+Build a UI to manage variants and prices, or keep the script + SQL. Script + SQL stays until decided.
 
----
+### A13 · Automated-message builder (own triggers) — `L` · Aura's request
+Let Aura **create** automated messages, not just edit the two existing ones.
+- **Why it's big:** the database row is only the *copy*; the **trigger is code** (`lib/cron/notice-rules.ts`). A new row would never send. Aura would have to author the trigger (window opens / N days inactive / N days before renewal / day N of the period), with a dedupe strategy per trigger, a preview and a test send.
+- **Risk:** it lets Aura schedule mail to every client with no code review, so it needs its own guardrails.
+- **When:** after the two existing rules have run in production and Aura asks for a third.
 
-## A · Aura's Requests
-
-### A13 · Automated-message builder (own triggers) — `L` · nice-to-have, does NOT block launch
-Let Aura **create** automated messages, not just edit the two shipped ones.
-- **Why it's a separate change:** in A4 the DB row is only the *copy* — the **trigger is code** (`lib/admin/notice-rules.ts`). A newly created row would have no rule to fire it and would silently never send. Real create/delete requires Aura to author the **trigger** (window opens / N days inactive / N days before renewal / day N of the period) + a per-trigger dedupe strategy + preview & test-send.
-- **Blast radius:** this hands Aura the ability to schedule mail to every client with no code review — needs its own guardrails.
-- **Signal to build it:** L2's follow-on (notify the client when she crosses a ladder rung) is the third-rule signal this was waiting for. Also wait until the two hardcoded A4 rules have run in production.
-
----
-
-## D · Deferred / Technical Debt
-
-### Everything else
+### Technical debt
 
 | ID | Item | Size | Note |
 |----|------|:----:|------|
-| **D36** | `for all using (is_admin())` without `with check` on four non-content tables | XS | `profiles_admin_insert_update_delete`, `invoices_admin_write`, `subscription_events_admin_only`, `message_recipients_admin_write` (001). Left out of `atomic-series-create-rls-checks`, which fixed the nine content-table policies in migration 022. Functionally equivalent (Postgres falls back to `using`), but against rule 3 / D20. Money and identity surface, so it ships on its own. Same fix as 022: `alter policy … with check (is_admin())`, which leaves `using` untouched. |
-| **D38** | Text-on-tint contrast outside the status badges | S | `admin-portal-debt-batch` brought every status badge to ≥4.5:1 through `BADGE_TONE`; these are the same failure on other surfaces, measured on white. **Buttons and counters:** white on `--lavanda` is 3.06:1 (`.pill.active`, the portal nav and message counters). **Link chip:** "Pilares del mes" in `SeriesAccordion` (`--lavanda-dark` on `--lavanda-soft`) 3.92:1. **Badge-shaped chips left out of the batch because their files were not in its plan:** `--lavanda-dark` on `--lavanda-tint` is 4.19:1 on the portal card's program chip (`SubscriptionCard`), the workout-focus chip on the day's workout (`WorkoutView`) and on a history day (`HistoryDayView`), and "Compartida en N" (`SeriesAccordion`); the habit counter on Desempeño (`PerformanceTab`) is 3.63:1 and uses a raw hex (`#3a8c60`, D23). The chips need only `...BADGE_TONE.lavender` / `.success`; the buttons and counters need a decision on `--lavanda` itself. Also: icon tiles on tinted squares. |
-| **D39** | Two `react-hooks/set-state-in-effect` exceptions | S | `upgrade-nextjs-16` moved to ESLint 9, whose new rule reports two effects that copy saved server data into local state: `AutomatedMessagesEditor.tsx` and `OnboardingBuilder.tsx`. Each has a one-line exception, because rewriting them changes how two admin editors behave after a save. Rewrite both without the effect and delete the exceptions. |
-| **D40** | React 19 logs a CSP error in `next dev` | XS | React's development build uses `eval()` for call stacks, and the CSP in `next.config.mjs` blocks it, so every page shows one error in dev. Production never uses `eval()`. Fix: add `'unsafe-eval'` to `script-src` only when `NODE_ENV` is `development`, or settle it with the nonce-based CSP. |
-| **D42** | Revenue month cutoff is UTC | S | Left out of `portal-day-mexico-time` (ADR 0007). "Ingresos por mes" groups invoices by UTC month, and the list of months is built from the UTC date (`lib/admin/finance-helpers.ts`). So from 18:00 Mexico time on the last day of a month, the chart already shows the new one. It's a money figure: moving it can shift amounts between months, so do it together with D43. |
-| **D43** | `invoice_date` is written as the UTC date | S | Left out of `portal-day-mexico-time` (ADR 0007). `invoiceRecord` (`lib/webhooks/stripe-handlers.ts`) and `scripts/backfill-first-invoices.ts` store the UTC date of `invoice.created`, so a payment after 18:00 Mexico time is dated the next day in Ajustes and in admin. Decide whether existing rows are corrected. |
-| **D44** | Two Stripe events still ignore database failures | S | Left out of `retry-webhook-on-db-failure`. `handleSubscriptionUpdated` and `handlePaymentFailed` (`lib/webhooks/stripe-handlers.ts`) log a failed read or write and answer 200, so the period, the status or `cancel_at_period_end` can stay out of date until the next event. One case has no next event: if `updated` arrives with status `canceled` after a finished plan was stored as `completed` and its read fails, it overwrites it with `canceled`, and she loses the graduate access for good (`canceled` is final in Stripe, so that case can safely throw). They can't just throw like the other handlers: each event carries a snapshot, and retrying an old one could undo a newer one (a client who already paid going back to `past_due`). Probable fix: fetch the current subscription from Stripe instead of trusting the event, then throw on failure. Same file, also ignoring failures: the automatic `pago_fallido` record when a subscription ends (it can be lost or duplicated) and `getContactBySubscription` (the "subscription ended" and "payment failed" emails can be skipped). |
-| **D45** | Failed emails leave no trace | XS | Resend reports a rejected email by returning an error, not by throwing. `safeSend` (`lib/email/send.ts`) passes that error back, but the Stripe webhook ignores it. `sendNewMessageEmailBatch` doesn't look at it at all. So a wrong key or sender fails silently, which is why the missing welcome email was hard to diagnose. Log the error's name and message, never the recipient's address. `String(error)` would also give `[object Object]`. |
-| **D46** | Confirming the account in another browser gives no explanation | S | Left out of `fix-password-reset`. The confirmation link only signs her in on the browser where she registered. Opened elsewhere (registers on the computer, opens the email on the phone), the account is confirmed, but she lands on `/auth/login?error=callback_failed` and the page shows nothing about it. Show a message saying the account is confirmed and she can sign in, or use a `token_hash` link as the password reset does. |
-| **D4** | 250-photo cap not race-safe | S | Acceptable for single-user. |
+| **D38** | Text contrast outside the status badges | S | **Chips**, which need only `...BADGE_TONE.lavender` / `.success`: `--lavanda-dark` on `--lavanda-tint` is 4.19:1 (`SubscriptionCard`, `WorkoutView`, `HistoryDayView`, "Compartida en N" in `SeriesAccordion`); "Pilares del mes" in `SeriesAccordion` is 3.92:1; the habit counter in `PerformanceTab` is 3.63:1. **Buttons and counters**, which need a decision on `--lavanda` itself: white on it is 3.06:1 (`.pill.active`, the portal nav and message counters). **Raw hex:** `#3a8c60` in `PerformanceTab`, `WorkoutView`, `ExerciseListBlock` and `ExerciseListLogged` should be a token (D23). Also: icon tiles on tinted squares. |
+| **D39** | Two `react-hooks/set-state-in-effect` exceptions | S | `AutomatedMessagesEditor.tsx` and `OnboardingBuilder.tsx` copy saved server data into local state inside an effect. Rewriting them changes how both editors behave after a save. Rewrite without the effect and delete the exceptions. |
+| **D40** | React logs a CSP error in `next dev` | XS | React's development build uses `eval()`, which the CSP in `next.config.mjs` blocks. Production is not affected. Add `'unsafe-eval'` to `script-src` only in development, or settle it with the nonce-based CSP (L8 §5). |
+| **D4** | 250-photo cap not race-safe | S | Acceptable for a single user. |
 | **D5** | `getSentMessages` loads all `message_recipients` | S | Scaling concern; fine for now. |
 | **D1** | Admin notes on the day's log | M | Deferred from Phase 3. |
 | **D3** | Zapier on-subscribe | M | Deferred from Phase 4. |
-
----
-
-## Suggested Sequence
-
-1. **In parallel, waiting on Aura:** `L1` pricing · `L3` onboarding questions · `L5` WhatsApp · `L7` (needs Aura's list).
-2. **Launch close-out, in order:** `L4` smoke → `L6` demo cleanup → `L11` turn the A4 rules on (one at a time) → `L8` pre-launch verification.
-3. **After launch, on demand:** `L9` prices UI decision · `A13` message builder (wait for Aura's third-rule request).
