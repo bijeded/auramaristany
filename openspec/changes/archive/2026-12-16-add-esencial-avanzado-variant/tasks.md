@@ -30,7 +30,7 @@ Database: project `bgvxaagfnzvzamtxqbkg`, through the Management API, SQL on one
 
 - [x] 5.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify: all four exit 0.
 - [x] 5.2 Run `/security-review` (money, migration) and `/code-review` (silent-defect surface: migration). Verify: each finding is fixed or dismissed with a reason in the PR body.
-- [ ] 5.3 Open the PR `feat(admin): add the CuarentaMás Esencial Avanzado variant` from `task/add-esencial-avanzado-variant`. The body states when 028 was applied and verified, the Stripe result, that the plan is closed for sale and what opens it, that the WordPress button must wait, and the silent-defect flag: **yes — migration**, with whether `/code-review` ran. Verify: CI is green, then squash-merge.
+- [x] 5.3 Open the PR `feat(admin): add the CuarentaMás Esencial Avanzado variant` from `task/add-esencial-avanzado-variant`. The body states when 028 was applied and verified, the Stripe result, that the plan is closed for sale and what opens it, that the WordPress button must wait, and the silent-defect flag: **yes — migration**, with whether `/code-review` ran. Verify: CI is green, then squash-merge.
 
 ## Workflow follow-up
 
