@@ -16,7 +16,7 @@
 
 - [x] 3.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`, and verify all pass.
 - [x] 3.2 Check it in the built-in browser at about 375px, signed in as Paulina Escobar, who has workouts in October, November and December 2026. The maintainer types the password. Verify: opens on December; back to November and October; "Mes anterior" disabled on October; both ways of returning from a workout; the chart unchanged; the longest month name fits on one line. Read-only: nothing is saved or deleted.
-- [ ] 3.3 Open the PR. State that the diff touches no silent-defect surface and whether `/code-review` ran, and verify CI is green before merging.
+- [x] 3.3 Open the PR. State that the diff touches no silent-defect surface and whether `/code-review` ran, and verify CI is green before merging.
 
 ## Workflow follow-up
 
