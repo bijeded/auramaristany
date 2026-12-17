@@ -115,7 +115,7 @@ They are separate because a change cannot honestly be archived until it has ship
 | ------------------- | --------------------------------------------------------------------------------------------------- |
 | Framework           | Next.js 16.5 (App Router) + React 19 + TypeScript 5                                                 |
 | DB + Auth + Storage | Supabase (PostgreSQL + RLS + Storage) — project `bgvxaagfnzvzamtxqbkg`                              |
-| Payments            | Stripe (MXN subscriptions, 10 Prices). SDK `stripe` v22, `apiVersion` pinned to `2026-05-27.dahlia` |
+| Payments            | Stripe (MXN subscriptions, 11 Prices). SDK `stripe` v22, `apiVersion` pinned to `2026-05-27.dahlia` |
 | UI                  | shadcn/ui + Tailwind CSS 3 · Oswald/Hind · pink `#eddbd8` / lavender `#9982f4`                      |
 | CMS Editor          | Tiptap 3 (MIT core)                                                                                 |
 | Email               | Resend + React Email (`lib/email/`)                                                                 |
