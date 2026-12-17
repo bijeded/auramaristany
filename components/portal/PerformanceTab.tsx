@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Dumbbell } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, Dumbbell } from "lucide-react";
 import { PerformanceChart } from "./PerformanceChart";
 import type { PerfExercise } from "@/lib/content/history-helpers";
 import type { HistoryListItem } from "@/lib/content/history";
+import { HISTORY_MONTH_PARAM, historyMonth } from "@/lib/content/history-months";
+import { monthLabel } from "@/lib/admin/date-helpers";
 import type { WeightUnit } from "@/hooks/useProgressForm";
 import { WeightUnitToggle } from "./WeightUnitToggle";
 
@@ -20,6 +23,32 @@ function shortDate(iso: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Un control de mes. Sin mes al cual ir (`month` null) queda deshabilitado. */
+function MonthButton({ month, label, children }: { month: string | null; label: string; children: React.ReactNode }) {
+  // `replaceState`: el mes queda en la dirección para volver a él desde un
+  // entrenamiento, sin pedir nada al servidor ni apilar historial del navegador.
+  const go = () => window.history.replaceState(null, "", `?${HISTORY_MONTH_PARAM}=${month}`);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={!month}
+      onClick={go}
+      className="flex items-center justify-center rounded-xl"
+      style={{
+        width: 48,
+        height: 48,
+        flexShrink: 0,
+        background: "var(--gris-claro)",
+        color: "var(--lavanda-dark)",
+        opacity: month ? 1 : 0.4,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function PerformanceTab({
   performance,
   history,
@@ -32,6 +61,8 @@ export function PerformanceTab({
   const [metric, setMetric] = useState<string>(selected?.metrics[0] ?? "weight_kg");
   // A1 — unidad de visualización del Peso (solo presentación; los datos son kg)
   const [weightUnit, setWeightUnit] = useState<WeightUnit>("kg");
+  const page = historyMonth(history, useSearchParams().get(HISTORY_MONTH_PARAM));
+  const severalMonths = !!page && !!(page.previous || page.next);
 
   // Asegura que la métrica seleccionada exista para el ejercicio actual.
   const activeMetric = selected?.metrics.includes(metric)
@@ -107,13 +138,26 @@ export function PerformanceTab({
       <h3 className="font-head" style={{ fontSize: 18, fontWeight: 600, marginBottom: 12 }}>
         Historial de ejercicios
       </h3>
-      {history.length === 0 ? (
+      {page && (
+        <div className="flex items-center justify-between gap-2" style={{ marginBottom: 12 }}>
+          {severalMonths && (
+            <MonthButton month={page.previous} label="Mes anterior"><ChevronLeft size={20} /></MonthButton>
+          )}
+          <div role="status" className="font-body" style={{ fontSize: 15, fontWeight: 600 }}>
+            {monthLabel(page.month)}
+          </div>
+          {severalMonths && (
+            <MonthButton month={page.next} label="Mes siguiente"><ChevronRight size={20} /></MonthButton>
+          )}
+        </div>
+      )}
+      {!page ? (
         <p className="font-body" style={{ fontSize: 13, color: "var(--gris-texto)" }}>
           Todavía no tienes entrenamientos registrados.
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          {history.map((h) => (
+          {page.items.map((h) => (
             <Link
               key={h.logId}
               href={`/portal/history/${h.logId}`}

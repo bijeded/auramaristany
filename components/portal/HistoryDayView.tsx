@@ -5,6 +5,7 @@ import { ChevronLeft, Clock, Dumbbell } from "lucide-react";
 import { PortalHeader } from "./PortalHeader";
 import { BlockView } from "./blocks/BlockView";
 import type { HistoryLogDetail } from "@/lib/content/history";
+import { historyMonthHref } from "@/lib/content/history-months";
 
 function formatLogDate(isoDate: string): string {
   const date = new Date(`${isoDate}T12:00:00`);
@@ -25,7 +26,7 @@ export function HistoryDayView({ detail }: { detail: HistoryLogDetail }) {
 
       <div className="px-4 pt-4 pb-8">
         <Link
-          href="/portal/history"
+          href={historyMonthHref(detail.logDate)}
           className="flex items-center gap-1 font-body mb-4"
           style={{ fontSize: 13, color: "var(--gris-texto)" }}
         >
