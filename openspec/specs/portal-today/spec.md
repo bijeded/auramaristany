@@ -93,6 +93,17 @@ Hoy SHALL show the progress banner whenever the client has a current content mon
 - **WHEN** a client opens Hoy on a day without an activity
 - **THEN** the banner shows their month and week above the buttons or the "Sin actividades" message
 
+### Requirement: The banner's bar measures what its text says
+In a fixed-term program, the progress banner's bar SHALL show the client's month out of the program's total months, the same share Perfil shows. In a program with no end, the bar SHALL show the week out of the month's four weeks.
+
+#### Scenario: Last week of an early month
+- **WHEN** a CuarentaMás client is on "Mes 2 de 6 · Semana 4"
+- **THEN** the bar is one third full, and Perfil shows 33%
+
+#### Scenario: Program with no end
+- **WHEN** a Strong & Fit client is on week 3 of their month
+- **THEN** the bar is three quarters full
+
 ### Requirement: Pages with nothing to show return to Hoy
 An activity or pillar page that has no content for the client at that moment SHALL send them to Hoy. So SHALL the retired Pilares page.
 
