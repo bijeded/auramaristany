@@ -14,7 +14,9 @@ export function ProgramBanner({
 }) {
   const weekNumber = currentDayKey.week_number;
   const programName = PROGRAM_NAMES[programSlug] ?? programSlug;
-  const weekProgress = weekNumber / 4;
+  // El mismo avance que enseña Perfil. Sin un final contra el cual medir (Extra,
+  // Strong & Fit), la barra sigue las semanas del mes.
+  const barPercent = progress.percent ?? (weekNumber / 4) * 100;
 
   return (
     <div
@@ -73,7 +75,7 @@ export function ProgramBanner({
         <div
           className="h-full rounded-full transition-all"
           style={{
-            width: `${weekProgress * 100}%`,
+            width: `${barPercent}%`,
             background: "var(--lavanda)",
           }}
         />
