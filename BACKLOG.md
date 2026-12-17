@@ -17,7 +17,7 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 
 | Step | Items | Waiting on |
 |:--:|---|---|
-| **1** | Fixes before launch, in this order: **D45** → **D44** → **D43 + D42** → **D46** → **D47** → **D36** | — |
+| **1** | Fixes before launch, in this order: **D44** → **D43 + D42** → **D46** → **D47** → **D36** | — |
 | **2** | **L4** smoke test with Aura | Step 1 |
 | **3** | **L6** demo data cleanup | L4 |
 | **4** | **L11** turn the automated rules on, one at a time | L6 |
@@ -28,9 +28,6 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 ---
 
 ## 1 · Fixes Before Launch
-
-### D45 · Failed emails leave no trace — `XS`
-Resend reports a rejected email by returning an error, not by throwing. `safeSend` (`lib/email/send.ts`) passes that error back, but the Stripe webhook ignores it, and `sendNewMessageEmailBatch` doesn't look at it at all. A wrong key or sender therefore fails silently. Log the error's name and message, never the recipient's address. (`String(error)` gives `[object Object]`.)
 
 ### D44 · Two Stripe events still ignore database failures — `S` · sensitive surface
 `handleSubscriptionUpdated` and `handlePaymentFailed` (`lib/webhooks/stripe-handlers.ts`) log a failed read or write and answer 200, so the period, the status or `cancel_at_period_end` can stay out of date until the next event.
