@@ -14,10 +14,7 @@ const BASE_ITEMS = [
   { href: "/portal/settings", label: "Perfil", icon: User },
 ] as const;
 
-// L2c — a una cliente graduada las pestañas de entrenamiento le desaparecen:
-// la ruta ya no es suya y dejarlas sería ofrecerle puertas que el middleware le
-// cierra en la cara. La selección vive en `lib/middleware-utils`, junto a la
-// lista de permitidos que aplica el propio middleware.
+// Una graduada no ve las pestañas de entrenamiento; la lista vive en `lib/middleware-utils`.
 
 export function PortalNav({
   unreadMessages = 0,

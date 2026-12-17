@@ -70,8 +70,7 @@ describe("getCurrentDayKey", () => {
     expect(key.week_number).toBeGreaterThanOrEqual(1);
   });
 
-  // Se suscribió el lunes 5 de enero a las 19:00 en México, que en UTC ya era
-  // martes. Mover sólo "hoy" y no el inicio del periodo retrasaría sus semanas.
+  // Lunes 19:00 en México ya es martes en UTC: mover sólo "hoy" retrasaría sus semanas.
   describe("cliente que se suscribió después de las 18:00", () => {
     const EVENING_START = "2026-01-06T01:00:00Z";
 

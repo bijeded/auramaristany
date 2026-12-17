@@ -2,9 +2,8 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-// Next 16 entrega `params` y `searchParams` como promesas. Leídos a la antigua
-// valen `undefined` sin ningún error, y el build sólo lo detecta en las rutas
-// de API, no en las páginas. Este test es lo que lo detecta en ambas.
+// Next 16 entrega `params` y `searchParams` como promesas: leídos sin `await` valen `undefined` sin
+// error, y el build sólo lo detecta en las rutas de API.
 
 const ROOT = process.cwd();
 const FILES = ["page.tsx", "layout.tsx", "route.ts"];

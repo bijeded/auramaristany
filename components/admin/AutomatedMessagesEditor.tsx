@@ -18,8 +18,7 @@ export interface AutomatedMessageRow {
   is_active: boolean;
 }
 
-// Cada regla se dispara desde `lib/cron/notice-rules.ts`; aquí sólo se explica
-// cuándo sale, para que el texto que escriba Aura encaje con el momento.
+// Cuándo sale cada regla, para que el texto encaje con el momento.
 const RULE_META: Record<NoticeRule, { label: string; trigger: string; help?: string }> = {
   booking_reminder: {
     label: "Recordatorio para agendar llamada",
@@ -70,9 +69,7 @@ function RuleCard({ row }: { row: AutomatedMessageRow }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  // Lo guardado, según el servidor. Arranca en las props y se actualiza con la
-  // respuesta de la acción: el saneado puede devolver un texto distinto al que
-  // se envió, y sin esto el formulario se quedaría "sucio" para siempre.
+  // Lo guardado según el servidor: el saneado puede cambiar el texto enviado.
   const [persisted, setPersisted] = useState({ subject: row.subject, body: row.body });
   // eslint-disable-next-line react-hooks/set-state-in-effect -- copia lo que guardó el servidor; reescribirlo es D39
   useEffect(() => setPersisted({ subject: row.subject, body: row.body }), [row.subject, row.body]);
@@ -89,7 +86,6 @@ function RuleCard({ row }: { row: AutomatedMessageRow }) {
       setError(res.error ?? "No se pudo guardar. Intenta más tarde.");
       return;
     }
-    // El texto saneado es el que quedó en la base: se refleja en el formulario.
     setSubject(res.saved.subject);
     setBody(res.saved.body);
     setPersisted(res.saved);

@@ -1,11 +1,9 @@
-// app/api/admin/upload/route.ts
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { logAndGeneric } from "@/lib/admin/errors";
 
 export async function POST(req: Request) {
-  // Verifica que quien sube sea admin (RLS-aware client con la sesión del usuario)
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });

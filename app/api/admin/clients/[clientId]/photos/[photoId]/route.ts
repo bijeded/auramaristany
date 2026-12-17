@@ -23,7 +23,6 @@ export async function DELETE(
     .eq("id", photoId)
     .eq("profile_id", clientId)
     .maybeSingle();
-  // rawPhoto typed by SDK as the progress_photos Row (with storage_path: string).
   const photo = rawPhoto;
   if (!photo) return NextResponse.json({ error: "No encontrada" }, { status: 404 });
 

@@ -24,7 +24,6 @@ interface Props {
 }
 
 export function WeeklyGrid({ days, programId, seriesId }: Props) {
-  // Build lookup: dayMap[week_number][day_of_week] = AdminDay
   const dayMap: Record<number, Record<string, AdminDay>> = {};
   for (const day of days) {
     if (!dayMap[day.week_number]) dayMap[day.week_number] = {};

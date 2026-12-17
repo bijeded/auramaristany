@@ -19,14 +19,10 @@ export function CancelSubscriptionSection({ state }: { state: CancellationState 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // `completed` no ofrece nada aquí: ni Reactivar (reanudaría el cobro de un
-  // programa que ya terminó) ni Cancelar mi plan (invitaría a cancelar algo que
-  // ya se acabó). Lo que le toca a la graduada lo dice la GraduatedCard.
+  // `completed`: nada que reactivar ni cancelar; lo que sigue lo dice la GraduatedCard.
   if (state.kind === "none" || state.kind === "completed") return null;
 
-  // Su último mes ya pagado. No hay nada que ofrecerle: "Reactivar" borraría la
-  // cancelación programada en Stripe y le cobraría un mes 7 que no existe, y
-  // "Cancelar mi plan" la invitaría a cancelar algo que ya está terminando.
+  // Último mes pagado: Reactivar cobraría un mes 7 y Cancelar no aplica.
   if (state.kind === "completing") {
     return (
       <div className="rounded-xl bg-white p-5" style={{ boxShadow: "var(--shadow-card)" }}>
@@ -77,7 +73,6 @@ export function CancelSubscriptionSection({ state }: { state: CancellationState 
     );
   }
 
-  // state.kind === "eligible"
   return (
     <>
       <Button
@@ -98,14 +93,7 @@ export function CancelSubscriptionSection({ state }: { state: CancellationState 
 }
 
 function CancelSurveyModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  /**
-   * `null` = todavía no ha elegido nada. "Prefiero no decir" no es un radio:
-   * declinar es exactamente esto, confirmar con `null`.
-   *
-   * Se queda nullable porque el modal abre sin nada seleccionado y la encuesta
-   * es opcional: confirmar así manda `reason: undefined`, y el servidor lo
-   * guarda como `prefiero_no_decir`, que es exactamente lo que pasó.
-   */
+  /** `null` = no eligió nada. Confirmar así es declinar: el servidor lo guarda como `prefiero_no_decir`. */
   const [reason, setReason] = useState<CancellationReason | null>(null);
   const [detail, setDetail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -170,8 +158,7 @@ function CancelSurveyModal({ onClose, onDone }: { onClose: () => void; onDone: (
               {opt.label}
             </label>
           ))}
-          {/* Toda opción sale de `CANCELLATION_REASON_OPTIONS` — ver su docblock
-              y la regla 8 de CLAUDE.md. Ninguna se escribe aquí. */}
+          {/* Opciones de `CANCELLATION_REASON_OPTIONS` (regla 8). */}
         </div>
 
         {showDetail && (

@@ -60,9 +60,7 @@ type RawSub = {
 
 export function mapSubscription(rows: RawSub[] | null): AccountSubscription | null {
   const usable = (rows ?? []).filter((x) => x.program_variants);
-  // La ficha lee también las terminadas —es donde vive el CTA para seguir con
-  // Extra—, así que pueden convivir dos filas. La que paga manda: enseñar
-  // "Programa completado" a quien acaba de comprar Extra sería mentirle.
+  // Pueden convivir una terminada y una que paga: manda la que paga.
   const r = usable.find((x) => subscriptionGrantsAccess(x.status)) ?? usable[0];
   if (!r || !r.program_variants) return null;
   return {
@@ -101,12 +99,7 @@ export function mapInvoices(rows: RawInvoice[] | null): AccountInvoice[] {
   }));
 }
 
-/**
- * La etiqueta de progreso de la ficha de suscripción.
- *
- * Delega en el helper compartido para que el portal, la ficha y el admin digan
- * lo mismo: fracción en plazo fijo, peldaño + posición en rolling.
- */
+/** La etiqueta de progreso de la ficha; el mismo helper que el portal y el admin. */
 export function accountProgressLabel(sub: AccountSubscription): ContentProgress {
   return contentProgressLabel({
     billingModel: sub.billing_model,
@@ -144,8 +137,7 @@ export async function getAccountData(userId: string): Promise<AccountData> {
 
   // keep: subscriptions JOIN program_variants JOIN programs — nested join shape not inferred.
   const subscription = mapSubscription(subRows as RawSub[] | null);
-  // El nombre del peldaño se pide aparte: el join de arriba cuelga de
-  // `program_variant_id` (lo que compró) y el puntero puede apuntar a otra.
+  // El join de arriba cuelga de lo comprado; el puntero puede apuntar a otra variante.
   if (subscription?.content_variant_id) {
     const { data: rungRow } = await supabase
       .from("program_variants")

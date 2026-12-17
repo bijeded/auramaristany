@@ -2,8 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { refreshHistory } from "../scripts/history-db";
 import { seedAnchor } from "../scripts/history-seed";
 
-// Cliente falso: cada cadena `from(tabla)` se resuelve con los datos de su tabla
-// y queda registrada con las llamadas que recibió.
+// Cliente falso: cada `from(tabla)` devuelve los datos de su tabla y registra sus llamadas.
 type Call = { table: string; steps: [string, unknown[]][] };
 let calls: Call[];
 let tables: Record<string, unknown>;

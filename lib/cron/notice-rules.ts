@@ -1,11 +1,5 @@
-// Reglas puras de los mensajes automáticos (A4). Sin BD, sin reloj: `today` se
-// inyecta siempre. Ésta es TODA la superficie de riesgo del cron — la ruta sólo
-// autentica, orquesta y reporta.
-//
-// Se reutilizan los helpers ya existentes en lugar de reimplementarlos:
-//   getCurrentDayKey  → lib/content/access.ts
-//   isInactive / INACTIVITY_THRESHOLD_DAYS     → lib/admin/clients-helpers.ts
-//   subscriptionGrantsAccess                   → lib/content/subscription-access.ts
+// Reglas puras de los mensajes automáticos: sin base ni reloj (`today` se inyecta). Es toda la
+// lógica de riesgo del cron; la ruta sólo autentica, orquesta y reporta.
 import { addDays, mexicoDay, storedDay, type CalendarDay } from "@/lib/calendar-day";
 import { getCurrentDayKey, type DayOfWeek } from "@/lib/content/access";
 import {
@@ -23,7 +17,7 @@ export interface NoticeCandidate {
   full_name: string | null;
   status: SubStatus;
   cancel_at_period_end: boolean;
-  /** L2c — distingue "se va" de "está terminando su último mes pagado". */
+  /** Distingue "se va" de "está en su último mes pagado". */
   completed_at?: string | null;
   /** timestamptz del inicio del periodo de facturación vigente. */
   current_period_start: string;
@@ -31,9 +25,8 @@ export interface NoticeCandidate {
   enrollment_date: string;
   /** Serie del mes en curso, ya resuelta por la capa de queries (puntero de contenido). */
   series_id: string | null;
-  /** max(progress_logs.log_date) — la señal que dejó A5. */
+  /** max(progress_logs.log_date). */
   last_activity_date: string | null;
-  /** ¿tiene una llamada futura no cancelada? — regla de A6. */
   has_future_call: boolean;
 }
 
@@ -54,8 +47,6 @@ export interface NoticeIntent {
   body: string;
 }
 
-// --- Claves ---------------------------------------------------------------
-
 /** Clave de una celda de contenido con bloque "agendar". */
 export function agendarCellKey(seriesId: string, weekNumber: number, dayOfWeek: string): string {
   return `${seriesId}|W${weekNumber}|${dayOfWeek}`;
@@ -67,53 +58,23 @@ export function sentKey(profileId: string, rule: NoticeRule, periodKey: string):
 }
 
 /**
- * Clave del recordatorio de agenda: inicio del periodo + la SEMANA de la rejilla.
- *
- * Se agrupa por semana, no por celda, porque una racha contigua de celdas no es
- * contigua para todas las clientas: quien empieza a mitad de la racha la recorre
- * en dos tramos separados (p. ej. con la ventana en W1 mié-jue-vie, quien empieza
- * en viernes la ve el día 1 y otra vez el día 6). Con la clave por celda eso
- * generaba DOS avisos en cinco días para una sola ventana colocada por Aura, en
- * contra del objetivo "un aviso por ventana". Con la clave por semana, ambos
- * tramos comparten clave y sólo se envía el primero.
- *
- * Sigue distinguiendo la ventana de W1 de la de W3 (cadencia quincenal, el uso
- * previsto) y sigue absorbiendo el tope de `week_number` en 4: los días 29-31
- * vuelven a W4 y producen la misma clave.
- *
- * Residuo aceptado: una ventana colocada a caballo entre dos semanas de la
- * rejilla (p. ej. W1 viernes + W2 lunes) cuenta como dos, y dos ventanas
- * distintas dentro de la misma semana cuentan como una. Ninguno de los dos casos
- * corresponde a la cadencia quincenal para la que se diseñó (ver design.md §1).
+ * Clave del recordatorio de agenda: inicio del periodo + semana de la rejilla. Por semana y no por
+ * celda: quien empieza a mitad de una ventana la recorre en dos tramos, y recibiría dos avisos.
+ * Distingue W1 de W3, y los días 29-31 (W4 topada) dan la misma clave.
  */
 export function bookingPeriodKey(candidate: NoticeCandidate, today: CalendarDay): string {
   const key = getCurrentDayKey(candidate.current_period_start, today);
   return `${mexicoDay(candidate.current_period_start)}:W${key.week_number}`;
 }
 
-/**
- * Clave del aviso de inactividad: anclada a la última actividad, de forma que
- * se emite un aviso por RACHA de silencio. Si la clienta vuelve a registrar, la
- * fecha avanza y una recaída posterior genera una clave nueva.
- */
+/** Anclada a la última actividad: un aviso por racha de silencio. */
 export function inactivityPeriodKey(candidate: NoticeCandidate): string {
   return candidate.last_activity_date ?? `never:${storedDay(candidate.enrollment_date)}`;
 }
 
-// --- Detección de la ventana ---------------------------------------------
-
 /**
- * ¿La celda que ocupa la clienta en `day` expone un bloque "agendar"?
- *
- * ⚠ Trampa del modelo, corregida aquí: `getCurrentDayKey` topa `daysElapsed` en
- * 0 pero toma `day_of_week` del calendario, así que para una fecha ANTERIOR al
- * inicio del periodo devuelve `(W1, día de esa fecha)` — una celda que la
- * clienta aún no ha recorrido (le caerá al final de su semana 1). Preguntar por
- * "ayer" el día 1 devolvía entonces una celda ajena al periodo.
- *
- * Consecuencia real medida: con la ventana recomendada en W1 mié-jue-vie, quien
- * empezaba en jueves o viernes recibía el aviso hasta su día 7 o 6 en vez del
- * día 1. Cualquier fecha previa al inicio del periodo cuenta como "sin bloque".
+ * ¿La celda de la clienta en `day` tiene bloque "agendar"? Una fecha anterior al inicio del
+ * periodo no tiene celda (regla 17): `getCurrentDayKey` la resolvería a W1.
  */
 function hasAgendarBlock(
   candidate: NoticeCandidate,
@@ -127,13 +88,8 @@ function hasAgendarBlock(
 }
 
 /**
- * ¿Hoy es el PRIMER día de una ventana de agenda para esta clienta?
- *
- * La cadencia la define el contenido: Aura coloca el bloque "agendar" en celdas
- * (semana, día de la semana). El calendario NO se consulta — no hay "día 14".
- * Como cada clienta recorre la misma rejilla desde SU `current_period_start`,
- * la misma celda le cae en un día distinto a cada una, y todas reciben el aviso
- * el primer día de SU ventana.
+ * ¿Hoy es el primer día de una ventana de agenda para esta clienta? La define el contenido (celdas
+ * semana/día), no el calendario: cada clienta la recorre desde su `current_period_start`.
  */
 export function isFirstDayOfAgendarRun(
   candidate: NoticeCandidate,
@@ -144,42 +100,22 @@ export function isFirstDayOfAgendarRun(
   return !hasAgendarBlock(candidate, cells, addDays(today, -1));
 }
 
-// --- Plantillas -----------------------------------------------------------
-
 /**
- * Sustituye la lista blanca de placeholders. Un placeholder desconocido se deja
- * literal a propósito: un cron nunca debe romperse porque alguien escribió
- * `{nombre2}` en el editor.
- *
- * ⚠ La lista blanca es una frontera de seguridad, no una comodidad: el cuerpo
- * del mensaje sale de la plataforma por correo (Resend), fuera de nuestra
- * retención de 180 días. Nunca interpolar datos de progreso, salud o cobro.
+ * Sustituye los placeholders de la lista blanca; uno desconocido se deja literal.
+ * ⚠ La lista blanca es una frontera: el cuerpo sale por correo. Nunca interpolar progreso, salud ni cobro.
  */
 export function renderTemplate(body: string, fullName: string | null): string {
   const firstName = fullName?.trim().split(/\s+/)[0] ?? "";
-  // Reemplazo por FUNCIÓN, no por cadena: `full_name` lo edita la clienta en
-  // /portal/settings, y en la forma de cadena `$&`, `$'`, "$`" o `$1` los
-  // interpreta el motor de regex. Un nombre como "$`" corrompería el cuerpo que
-  // luego se guarda en messages.body y se envía por correo.
+  // Reemplazo por función: en una cadena, `$&` o `$1` de un nombre editado por la clienta se interpretarían.
   const rendered = body.replace(/\{nombre\}/g, () => firstName);
   if (firstName) return rendered;
-  // `profiles.full_name` es NOT NULL, así que esta rama no debería alcanzarse;
-  // se mantiene porque un nombre vacío dejaría "Hola :" y eso se leería como un
-  // error de la plataforma. Recoge la puntuación y los espacios que dejó el
-  // hueco — sin `trim()` global, que se comería los saltos de línea con los que
-  // Aura separa los párrafos.
+  // Un nombre vacío dejaría "Hola :": se recogen puntuación y espacios, sin `trim()` (borraría saltos de línea).
   return rendered.replace(/ +([:,;.!?])/g, "$1").replace(/ {2,}/g, " ");
 }
 
 /**
- * Tope de avisos por corrida. Si una regla se evalúa verdadera para una porción
- * implausible del padrón (típicamente un error de fechas), la corrida aborta sin
- * enviar nada.
- *
- * Configurable porque el valor correcto depende del tamaño del padrón: con un
- * tope fijo, crecer lo suficiente hacía que el cron abortara a diario hasta
- * tocar el código. Cualquier valor no numérico, vacío, cero o negativo cae al
- * predeterminado en vez de dejar el envío sin tope.
+ * Tope de avisos por corrida: si una regla se dispara para demasiadas, la corrida aborta sin enviar.
+ * Configurable según el padrón; un valor inválido cae al predeterminado.
  */
 export const DEFAULT_MAX_NOTICES_PER_RUN = 200;
 
@@ -190,11 +126,7 @@ export function resolveMaxPerRun(raw: string | undefined): number {
     : DEFAULT_MAX_NOTICES_PER_RUN;
 }
 
-/**
- * Todas las `period_key` que hoy podrían generarse, para acotar la lectura del
- * ledger a lo que de verdad está en evaluación (ver getSentKeys). Es una
- * sobre-aproximación barata: incluye claves de reglas que quizá no se disparen.
- */
+/** Las `period_key` que hoy podrían generarse, para acotar la lectura del ledger (sobre-aproximación). */
 export function candidatePeriodKeys(candidates: NoticeCandidate[], today: CalendarDay): string[] {
   const keys = new Set<string>();
   for (const c of candidates) {
@@ -204,14 +136,7 @@ export function candidatePeriodKeys(candidates: NoticeCandidate[], today: Calend
   return Array.from(keys);
 }
 
-// --- Evaluación -----------------------------------------------------------
-
-/**
- * Decide qué avisos corresponden hoy. Función pura: recibe los datos ya leídos
- * y devuelve intenciones; no escribe nada. El cron persiste primero la fila del
- * ledger y sólo envía si el insert entró de verdad (insert-before-send: una
- * caída cuesta un mensaje perdido, nunca uno duplicado).
- */
+/** Decide qué avisos corresponden hoy. Pura: devuelve intenciones y no escribe nada. */
 export function evaluateNotices(
   candidates: NoticeCandidate[],
   agendarCells: Set<string>,
@@ -222,13 +147,8 @@ export function evaluateNotices(
   const intents: NoticeIntent[] = [];
 
   for (const c of candidates) {
-    // Sin acceso al portal no hay nada que recordar ni a quién reenganchar.
     if (!subscriptionGrantsAccess(c.status)) continue;
-    // Quien ya decidió irse no recibe ninguna de las dos reglas: el periodo de
-    // gracia no es una oportunidad de reenganche. Pero terminar no es irse: una
-    // cliente en su último mes de plazo fijo lleva la misma bandera y SÍ sigue
-    // entrenando —es justo el mes en que más vale acompañarla—, así que se
-    // distingue por la derivación compartida en vez de por la bandera suelta.
+    // Quien decidió irse no recibe avisos; quien está en su último mes de plazo fijo, sí.
     const finishing = isCompletionScheduled({
       completedAt: c.completed_at,
       cancelAtPeriodEnd: c.cancel_at_period_end,
@@ -244,22 +164,18 @@ export function evaluateNotices(
         email: c.email,
         rule,
         period_key: periodKey,
-        // El asunto también admite {nombre}: si Aura lo escribe ahí, debe
-        // sustituirse igual que en el cuerpo y no llegar literal a la clienta.
+        // El asunto también admite {nombre}.
         subject: renderTemplate(tpl.subject, c.full_name),
         body: renderTemplate(tpl.body, c.full_name),
       });
     };
 
-    // Regla A — recordatorio de agenda.
-    // past_due queda fuera: pedirle agendar mientras le falla el cobro es mal
-    // momento, y Stripe ya le está escribiendo por el pago.
+    // Regla A — recordatorio de agenda. No a `past_due`: no es momento, y Stripe ya le escribe.
     if (c.status !== "past_due" && !c.has_future_call && isFirstDayOfAgendarRun(c, agendarCells, today)) {
       push("booking_reminder", bookingPeriodKey(c, today));
     }
 
-    // Regla B — aviso de inactividad. past_due sí lo recibe: sigue teniendo
-    // acceso al portal y es justo cuando conviene reenganchar.
+    // Regla B — inactividad. `past_due` sí: conserva acceso, y es cuando conviene reenganchar.
     if (isInactive(c.last_activity_date, today, INACTIVITY_THRESHOLD_DAYS)) {
       push("inactivity_nudge", inactivityPeriodKey(c));
     }

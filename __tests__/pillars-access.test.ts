@@ -5,9 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentMonthPillars } from "@/lib/content/pillars";
 
 /**
- * Cliente falso que sólo devuelve pilares para UNA serie concreta, así que el
- * resultado distingue "resolvió la serie correcta" de "no resolvió nada" —
- * ambos casos devolverían [] si los pilares estuvieran siempre vacíos.
+ * Cliente falso que sólo devuelve pilares para UNA serie, para distinguir "resolvió la serie
+ * correcta" de "no resolvió nada".
  *
  * @param contentOrdinal  posición de la cliente en el currículo (el puntero)
  * @param ordinals        posiciones mapeadas a SU peldaño (`s<n>` = series_id)
@@ -25,10 +24,7 @@ function mockSub(slug: string, contentOrdinal = 1, ordinals: number[] = [1]) {
           } }) }) }) }) };
       }
       if (table === "variant_series_map") {
-        // La posición vive en el mapeo, pero la consulta SIGUE uniendo con
-        // program_series para exigir `published`. El fake exige las DOS
-        // llamadas .eq() encadenadas: si el filtro de publicación desaparece,
-        // la segunda no llega y el test falla.
+        // El fake exige los dos `.eq()`: sin el filtro de publicación, el test falla (regla 12).
         return { select: () => ({ eq: () => ({ eq: (col: string, val: unknown) => {
           expect(col).toBe("program_series.published");
           expect(val).toBe(true);
@@ -68,11 +64,7 @@ describe("getCurrentMonthPillars", () => {
   });
 
   it("consulta el PELDAÑO en el que entrena, no la variante que compró", async () => {
-    // El caso que motiva todo el cambio: una cliente que subió de nivel —o que
-    // Aura evaluó y mandó directa a Intermedio— entrena un peldaño distinto del
-    // que paga. Direccionar por `program_variant_id` le serviría el contenido
-    // del nivel equivocado, que en un programa de fuerza para mujeres de 40+ es
-    // un problema de seguridad, no de gusto.
+    // Entrena un peldaño distinto del que paga: por `program_variant_id` recibiría el nivel equivocado.
     const queried: string[] = [];
     const base = mockSub("cuarenta-mas", 2, [1, 2, 3]);
     useMock({
@@ -109,8 +101,7 @@ describe("getCurrentMonthPillars", () => {
   });
 
   it("una posición en un hueco no resuelve a la serie más cercana", async () => {
-    // Ordinales 1,2,4,5 y la cliente en la 3: el 3 NO existe, así que no debe
-    // devolver ni el 2 ni el 4. Distingue "ordinal exacto" de "más cercano".
+    // El 3 no existe: ni el 2 ni el 4. Ordinal exacto, no el más cercano.
     useMock(mockSub("cuarenta-mas", 3, [1, 2, 4, 5]));
     expect(await getCurrentMonthPillars("u1")).toEqual([]);
   });

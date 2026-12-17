@@ -63,8 +63,7 @@ describe("advanceLadderPosition — dentro del peldaño", () => {
   });
 
   it("el sucesor es el siguiente ordinal QUE EXISTE, nunca +1", () => {
-    // Con `+1` la posición 3 no existe, el lector concluye "se acabó el nivel"
-    // y adelanta a la cliente al siguiente peldaño meses antes de tiempo.
+    // Con `+1`, el hueco parecería el fin del nivel.
     const next = advanceLadderPosition(
       rolling({
         position: position(PRINCIPIANTE, 2, 0),
@@ -195,9 +194,7 @@ describe("advanceLadderPosition — plazo fijo", () => {
   });
 
   it("se congela al alcanzar la duración: NO da la vuelta", () => {
-    // La rama de plazo fijo se evalúa ANTES que la de vuelta. Sin este orden,
-    // CuarentaMás —cuyas variantes no declaran peldaño siguiente— cumpliría la
-    // condición de vuelta y repetiría el programa indefinidamente cobrando.
+    // El plazo fijo se evalúa antes que la vuelta: si no, CuarentaMás repetiría cobrando.
     const next = advanceLadderPosition(
       fixedTerm({ position: position(PRINCIPIANTE, 6, 0), monthsElapsed: 6 })
     );
@@ -223,8 +220,7 @@ describe("advanceLadderPosition — plazo fijo", () => {
   });
 
   it("la congelación gana también sobre el cambio de peldaño", () => {
-    // CuarentaMás Extra declara Avanzado como siguiente pero sigue siendo de
-    // plazo fijo hasta `l2-rolling-billing-extra`: a los 6 meses se detiene.
+    // Extra declara Avanzado como siguiente pero sigue siendo de plazo fijo: a los 6 meses se detiene.
     const next = advanceLadderPosition(
       fixedTerm({
         position: position(INTERMEDIO, 6, 0),
@@ -237,10 +233,8 @@ describe("advanceLadderPosition — plazo fijo", () => {
   });
 
   it("`monthsElapsed` es el valor ANTERIOR a contar esta factura", () => {
-    // Convención de la frontera, invisible para un test que elija a la vez
-    // posición y mes: con el valor ya incrementado, una CuarentaMás de 6 meses
-    // se congelaría en la posición 5 al pagar su sexto mes y no vería nunca el
-    // último mes de su programa. Recorrido completo de las seis facturas:
+    // `monthsElapsed` es el valor ANTES de la factura: ya incrementado, se congelaría en la posición 5.
+    // Recorrido completo de las seis facturas:
     let pos = position(PRINCIPIANTE, 1, 0);
     for (let previousMonths = 1; previousMonths <= 5; previousMonths++) {
       pos = advanceLadderPosition(
@@ -281,11 +275,7 @@ describe("advanceLadderPosition — plazo fijo", () => {
 
 describe("advanceLadderPosition — currículo incompleto", () => {
   it("con el peldaño siguiente declarado pero SIN contenido, se congela", () => {
-    // El caso peligroso de la señal de agotamiento: una Principiante que
-    // termina el mes 6 sin ninguna serie de Intermedio. Dar la vuelta la
-    // mandaría a Principiante 1 con una vuelta contada —un estado erróneo que
-    // persiste—; congelarla la deja donde está y el siguiente cobro la mete en
-    // Intermedio en cuanto Aura publique la primera serie.
+    // Termina el mes 6 sin series de Intermedio: se congela en vez de dar la vuelta, y entra en cuanto se publique.
     const next = advanceLadderPosition(
       rolling({
         position: position(PRINCIPIANTE, 6, 0),
@@ -322,9 +312,7 @@ describe("advanceLadderPosition — pureza", () => {
 
 describe("resolveContentPosition", () => {
   it("usa el puntero, no la variante comprada", () => {
-    // El caso que motiva el cambio: sube de peldaño y deja de coincidir con lo
-    // que paga. Servir `program_variant_id` sería contenido del nivel
-    // equivocado.
+    // Subió de peldaño: servir `program_variant_id` sería el nivel equivocado.
     const position = resolveContentPosition({
       content_variant_id: AVANZADO,
       content_ordinal: 2,
@@ -335,8 +323,7 @@ describe("resolveContentPosition", () => {
   });
 
   it("sin puntero cae a la variante comprada", () => {
-    // Red por si alguna fila se creara sin inicializar: es exactamente dónde
-    // estaría si nunca hubiera subido de peldaño.
+    // Sin puntero: donde estaría si nunca hubiera subido.
     const position = resolveContentPosition({
       content_variant_id: null,
       content_ordinal: 3,

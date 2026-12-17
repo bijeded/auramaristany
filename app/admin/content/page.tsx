@@ -23,8 +23,7 @@ export default async function AdminContentPage() {
             Selecciona un programa para gestionar sus series y días.
           </p>
         </div>
-        {/* La señal de agotamiento vive aquí porque el remedio es escribir
-            contenido, que es justo lo que se hace en esta pantalla. */}
+        {/* La señal de agotamiento va aquí: el remedio es escribir contenido. */}
         <Link
           href="/admin/content/runway"
           className="font-body flex items-center gap-2 rounded-xl px-4 py-2.5"
@@ -68,9 +67,7 @@ export default async function AdminContentPage() {
                   {program.name}
                 </p>
                 <p className="font-body mt-0.5" style={{ fontSize: 12, color: "var(--gris-texto)" }}>
-                  {/* CuarentaMás Extra pasará a cobro mensual recurrente (cancelable);
-                      por ahora solo cambia la etiqueta. El cambio de billing_model +
-                      lógica de cobro queda pendiente. */}
+                  {/* Sólo cambia la etiqueta; el cobro mensual recurrente de Extra está pendiente. */}
                   {program.slug === "cuarenta-mas-extra"
                     ? "Mensual recurrente"
                     : BILLING_LABELS[program.billing_model] ?? program.billing_model}

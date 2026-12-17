@@ -1,12 +1,6 @@
 /**
- * history-seed.ts — Plan puro del historial sembrado de un cliente (sin DB).
- *
- * Cada fecha pasada del periodo se resuelve a la MISMA celda que el portal le
- * habría mostrado ese día (`getCurrentDayKey`, regla 17): no se reimplementa la
- * aritmética de semanas. El contenido sale de los bloques `exercise_list` que
- * `seed-demo.ts` lee del catálogo, así que las ediciones de Aura llegan solas.
- *
- * Determinista: el mismo periodo produce siempre el mismo historial.
+ * Plan puro y determinista del historial sembrado. Cada fecha pasada se resuelve a la misma celda
+ * que el portal mostró ese día (`getCurrentDayKey`), y el contenido sale del catálogo.
  */
 
 import { addDays, mexicoDay, type CalendarDay } from '../lib/calendar-day'
@@ -36,24 +30,14 @@ export interface PlannedLog {
   notes: string | null
 }
 
-/**
- * Ancla de las fechas sembradas: el día de hoy en México, a mediodía UTC.
- *
- * Son las 06:00 en México, la misma fecha en los dos calendarios, así que la
- * aritmética en UTC del seed y el portal coinciden. A medianoche UTC, cada
- * periodo empezaría para el portal el día anterior (ADR 0007).
- */
+/** Hoy en México a mediodía UTC: la misma fecha en los dos calendarios (ADR 0007). */
 export function seedAnchor(now: Date): Date {
   return new Date(`${mexicoDay(now)}T12:00:00.000Z`)
 }
 
 export type SeedMode = 'full' | 'dry-run' | 'history-only'
 
-/**
- * Qué corre el seed según sus argumentos. Rechaza lo que no conoce: el modo por
- * defecto borra y recrea la demo entera, así que un error de dedo en
- * `--history-only` no puede caer en él.
- */
+/** Qué corre el seed según sus argumentos. Rechaza lo desconocido: el modo por defecto borra la demo. */
 export function seedMode(args: string[]): SeedMode {
   if (args.length === 0) return 'full'
   if (args.length === 1 && args[0] === '--dry-run') return 'dry-run'
@@ -83,9 +67,8 @@ export function monthPeriods({ periodStart, periodEnd, months }: { periodStart: 
 }
 
 /**
- * Kilos por semana (1–4) de los ejercicios de CuarentaMás Integral Avanzado, Mes
- * 1 y 2. `null`: con el peso del cuerpo o con banda, sólo lleva repeticiones. Si
- * Aura cambia un nombre, ese ejercicio usa el peso genérico de `weightFor`.
+ * Kilos por semana (1–4) de Integral Avanzado, Mes 1 y 2. `null`: peso corporal o banda. Un nombre
+ * que no esté aquí usa `weightFor`.
  */
 const WEEKLY_KG: Record<string, [number, number, number, number] | null> = {
   'Superset Sentadilla Lateral Izquierda + Sentadilla Lateral Derecha': [6, 6, 7, 8],
@@ -108,11 +91,7 @@ const WEEKLY_KG: Record<string, [number, number, number, number] | null> = {
   'Press de Pecho en Piso': [7, 7, 8, 8],
 }
 
-/**
- * Notas del día. Cada una va en el primer registro completo de su semana que
- * tenga ese ejercicio: por posición, caería en un día de otro músculo según el
- * día de la semana en que se corra el seed.
- */
+/** Notas del día, cada una en el primer registro completo de su semana que tenga ese ejercicio. */
 const NOTES = [
   { month: 1, week: 1, exercise: 'Desplante Estático al Frente con 2 Mancuernas', text: 'Primera semana del programa. Me costó el equilibrio en el desplante, pero lo terminé.' },
   { month: 1, week: 2, exercise: 'Almejas con Banda & Hold', text: 'Hoy me sentí con más energía. Las almejas con banda queman muchísimo.' },
@@ -137,9 +116,8 @@ function weightFor(exercise: SeedExercise, week: number): number | null {
 }
 
 /**
- * Repeticiones de una serie dentro de lo indicado ("10 a 12"): la primera llega
- * al tope y la última baja, un poco menos en la segunda sesión de la semana. La
- * progresión semanal ya viene en `reps`, que cada semana trae sus números.
+ * Repeticiones dentro del rango: la primera serie llega al tope y la última baja; un poco menos en la
+ * segunda sesión. La progresión semanal ya viene en `reps`.
  */
 function repsFor(exercise: SeedExercise, set: number, sets: number, secondSession: boolean): number {
   const [low = 10, high = low] = (exercise.reps.match(/\d+/g) ?? []).map(Number)
@@ -198,8 +176,7 @@ export function planHistory({
     loggable.push({ date, day, week: key.week_number })
   }
 
-  // 2–3 días saltados; 1–2 parciales, sólo en días con más de un ejercicio
-  // (un parcial omite el último ejercicio, así no baja ninguna serie).
+  // 2–3 días saltados; 1–2 parciales (sin el último ejercicio), sólo en días con más de uno.
   const skipped = pick(loggable.length, loggable.length >= 10 ? [0.3, 0.6, 0.9] : [0.4, 0.8], new Set())
   const multi = new Set(loggable.map((l, i) => (l.day.exercises.length > 1 ? -1 : i)).filter((i) => i >= 0))
   const partial = pick(loggable.length, [0.2, 0.7], new Set([...Array.from(skipped), ...Array.from(multi)]))

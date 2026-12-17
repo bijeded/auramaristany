@@ -6,9 +6,7 @@ import {
   type CurriculumEntry,
 } from "@/lib/content/curriculum";
 
-// Un currículo = las series mapeadas a UNA variante, cada una en su posición.
-// El orden de entrada es deliberadamente arbitrario: la posición la da `ordinal`,
-// nunca el orden en que la consulta devolvió las filas.
+// Orden de entrada arbitrario a propósito: la posición la da `ordinal`.
 function entries(...ordinals: number[]): CurriculumEntry[] {
   return ordinals.map((ordinal) => ({ ordinal, series_id: `s${ordinal}` }));
 }
@@ -46,8 +44,7 @@ describe("nextOrdinal — currículo contiguo", () => {
 });
 
 describe("nextOrdinal — huecos", () => {
-  // El bug que esto previene: con `current + 1` la posición 3 no existe, el lector
-  // concluye "se acabó el nivel" y adelanta a la cliente al siguiente nivel meses antes.
+  // Con `current + 1`, el hueco parecería el fin del nivel.
   it("salta el hueco: el sucesor de 2 es 4, no 3", () => {
     expect(nextOrdinal(WITH_GAP, 2)).toBe(4);
   });
@@ -95,8 +92,7 @@ describe("seriesAtOrdinal", () => {
 });
 
 describe("una serie compartida ocupa posiciones independientes por variante", () => {
-  // Requisito: la posición vive en el mapeo, no en la serie. La misma serie puede
-  // ser el Mes 1 de una variante y el Mes 4 de otra.
+  // La misma serie puede ser Mes 1 en una variante y Mes 4 en otra.
   const intermedio: CurriculumEntry[] = [
     { ordinal: 1, series_id: "compartida" },
     { ordinal: 2, series_id: "s-b" },

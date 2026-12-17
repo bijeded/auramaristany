@@ -11,5 +11,4 @@ export function TextBlock({ content }: { content: TextBlockContent }) {
     />
   );
 }
-// Nota A8: .portal-richtext mark { background: transparent } (globals.css) evita el
-// amarillo por defecto del UA si un <mark> llega sin background-color inline.
+// `.portal-richtext mark` es transparente en globals.css: un <mark> sin color no se pinta amarillo.

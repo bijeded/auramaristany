@@ -1,12 +1,7 @@
 /** @type {import('next').NextConfig} */
 
-// D11 — Content-Security-Policy. Baseline hardening so a compromised/injected
-// script can't load arbitrary external origins into the authenticated portal.
-// script-src/style-src keep 'unsafe-inline' because the App Router injects
-// inline hydration scripts and the UI uses inline style={{}} throughout; a full
-// nonce-based CSP is deferred launch work. External hosts are whitelisted:
-//   Calendly (booking embed) · Google Fonts · YouTube (video block) ·
-//   Supabase (storage images + realtime) · Stripe (checkout).
+// Content-Security-Policy. `'unsafe-inline'` sigue en script-src/style-src (scripts de hidratación
+// y estilos inline); la CSP con nonce está pendiente para el lanzamiento (L8).
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://assets.calendly.com https://js.stripe.com",
@@ -22,13 +17,11 @@ const csp = [
 ].join("; ");
 
 const nextConfig = {
-  // CLAUDE.md es el único archivo de instrucciones del proyecto: sin esto,
-  // `next dev` escribe un AGENTS.md y lo vuelve a crear si se borra.
+  // CLAUDE.md es el único archivo de instrucciones: sin esto, `next dev` crea un AGENTS.md.
   agentRules: false,
   experimental: {
     agentUpgrade: false,
-    // Volver a una pestaña visitada hace menos de 30 s no la pide otra vez al
-    // servidor. Era el valor por defecto en Next 14; Next 16 lo bajó a 0.
+    // Volver a una pestaña visitada hace menos de 30 s no la pide otra vez (Next 16 lo bajó a 0).
     staleTimes: { dynamic: 30 },
   },
   async headers() {

@@ -13,9 +13,8 @@ export interface PillarWithBlocks {
 }
 
 /**
- * True when the user has a CuarentaMás/Extra subscription in an access-granting
- * state (ACCESS_STATES: active/trialing/past_due) — the only programs with
- * monthly pillars, and therefore with the workout on its own page.
+ * True when the user has a CuarentaMás/Extra subscription with access: the only programs with
+ * monthly pillars, and so with the workout on its own page.
  */
 export async function hasPillarsAccess(userId: string): Promise<boolean> {
   const supabase = await createClient();
@@ -53,13 +52,11 @@ export async function getCurrentMonthPillars(userId: string): Promise<PillarWith
   if (!sub) return [];
   if (!programHasPillars(sub.program_variants.programs.slug)) return [];
 
-  // Mismo puntero que /portal/today: los pilares son del mes que ENTRENA.
+  // El mismo puntero que /portal/today: los pilares son del mes que entrena.
   const position = resolveContentPosition(sub);
   if (!position) return [];
 
-  // Filtro explícito por serie publicada — ver el comentario largo en
-  // lib/content/queries.ts: el join `program_series!inner` lo hacía antes de
-  // rebote vía RLS y se perdió al resolver por `ordinal`.
+  // Filtro explícito por serie publicada (regla 12).
   const { data: rawMap } = await supabase
     .from("variant_series_map")
     .select("series_id, ordinal, program_series!inner ( published )")
@@ -75,8 +72,7 @@ export async function getCurrentMonthPillars(userId: string): Promise<PillarWith
     .select("id, pillar_key, title")
     .eq("series_id", seriesId)
     .eq("published", true);
-  // Sin orden: lo pone la lista compartida (`activePillars`).
-  // SDK types the simple select; cast to local interface (no "blocks" field yet).
+  // El orden lo pone `activePillars`.
   const pillars = (rawPillars as { id: string; pillar_key: string; title: string }[]) ?? [];
   if (pillars.length === 0) return [];
 
@@ -85,7 +81,6 @@ export async function getCurrentMonthPillars(userId: string): Promise<PillarWith
     .select("id, pillar_id, block_type, sort_order, content")
     .in("pillar_id", pillars.map((p) => p.id))
     .order("sort_order");
-  // SDK types the simple select; cast to local interface (content is Json in DB, Record here).
   type PillarBlock = { id: string; pillar_id: string; block_type: string; sort_order: number; content: Record<string, unknown> };
   const blocks = (rawBlocks as PillarBlock[]) ?? [];
 

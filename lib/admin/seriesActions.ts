@@ -12,23 +12,15 @@ type SupabaseLike = Awaited<ReturnType<typeof requireAdmin>> & { ok: true } exte
   ? S
   : never;
 
-/**
- * `field: "ordinal"` = el error pertenece al campo Mes #, para pintarlo inline.
- * Es un discriminador explícito a propósito: el modal antes lo deducía buscando
- * un trozo de texto dentro del mensaje, y cualquier cambio de copy lo rompía en
- * silencio.
- */
+/** `field: "ordinal"`: el error es del campo Mes #, para pintarlo inline. */
 export interface SeriesActionResult {
   error?: string;
   field?: "ordinal";
 }
 
 /**
- * Una posición concreta: qué variante muestra la serie y en qué mes.
- *
- * Es por FILA, no por serie. Una misma serie puede ser el Mes 1 de una variante
- * y el Mes 4 de otra, así que un único `ordinal` para toda la serie reescribiría
- * la posición de las demás variantes sin que el admin lo pida.
+ * Una posición: qué variante muestra la serie y en qué mes. Por fila, porque la misma serie puede
+ * ser Mes 1 en una variante y Mes 4 en otra.
  */
 export interface SeriesMappingInput {
   variantId: string;
@@ -51,8 +43,7 @@ export interface UpdateSeriesInput {
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 1000;
 
-// `months_elapsed` arranca en 1, así que un Mes 0 sería contenido que ninguna
-// cliente puede alcanzar nunca. La columna en la BD es `int` a secas.
+// Desde 1: `months_elapsed` empieza en 1, así que un Mes 0 sería inalcanzable.
 const mappingSchema = z.object({
   variantId: uuidLike,
   ordinal: z.number().int().min(1).max(240),
@@ -61,10 +52,7 @@ const mappingSchema = z.object({
 const baseSchema = {
   title: z.string().trim().min(1).max(TITLE_MAX),
   description: z.string().trim().max(DESCRIPTION_MAX).nullable().optional(),
-  // Tope alto pero finito: el programa más grande tiene 3 variantes, así que
-  // 50 no estorba a Aura y evita construir una query enorme desde un post
-  // inflado. Sin tope, un `.in()` gigante se trunca por paginación y el
-  // chequeo de pertenencia falla cerrado — correcto, pero después del trabajo.
+  // Tope finito: un `.in()` enorme se truncaría por paginación.
   mappings: z.array(mappingSchema).min(1).max(50),
 };
 
@@ -76,17 +64,8 @@ const idSchema = z.object({
 const createSchema = z.object(baseSchema);
 const updateSchema = z.object({ ...baseSchema, published: z.boolean() });
 
-/**
- * 23505 sobre `variant_series_map` = esa variante ya tiene una serie en esa
- * posición. Ya NO puede venir de `program_series`: el mes es único por
- * variante, no por programa, que es justo lo que este cambio arregla.
- */
-/**
- * Nombra la variante y el mes que chocaron. Se consulta DESPUÉS del 23505, no
- * antes: el índice único sigue siendo lo que garantiza la integridad; esto sólo
- * convierte "alguna de las variantes elegidas" en algo que Aura puede corregir.
- * Si la consulta falla se cae al mensaje genérico.
- */
+/** 23505 en `variant_series_map`: esa variante ya tiene una serie en esa posición. */
+/** Nombra la variante y el mes que chocaron, consultados después del 23505; si falla, mensaje genérico. */
 async function positionTakenMessage(
   supabase: SupabaseLike,
   mappings: SeriesMappingInput[],
@@ -98,10 +77,7 @@ async function positionTakenMessage(
       ? `Ya existe un Mes ${months[0]} en alguna de las variantes elegidas.`
       : `Alguna de las variantes elegidas ya tiene ocupado uno de esos meses.`;
 
-  // Acotado a los meses en juego: sin el `.in(ordinal)` esto lee el currículo
-  // entero de cada variante, y pasada la página por defecto de PostgREST (1000
-  // filas) la fila que chocó puede quedar fuera — el mensaje concreto
-  // degradaría al genérico justo cuando el currículo es grande.
+  // Acotado a los meses en juego: sin `.in(ordinal)`, pasadas 1000 filas la que chocó podría no llegar.
   const { data } = await supabase
     .from("variant_series_map")
     .select("program_variant_id, series_id, ordinal, program_variants(name)")
@@ -130,12 +106,7 @@ async function positionTakenMessage(
   return generic;
 }
 
-/**
- * Mensaje concreto por campo: "revisa los datos" no dice qué corregir.
- * Devuelve también `field` para que el modal pinte el error del mes inline,
- * igual que hace con el 23505 — si no, el mismo problema aparece en dos sitios
- * distintos de la interfaz según de dónde venga.
- */
+/** Mensaje por campo; `field` para que el modal pinte el error del mes inline, como con el 23505. */
 function validationFailure(error: z.ZodError): SeriesActionResult {
   const path = error.issues[0]?.path.join(".") ?? "";
   if (path === "mappings") {
@@ -156,13 +127,8 @@ function validationFailure(error: z.ZodError): SeriesActionResult {
 }
 
 /**
- * Comprueba que TODAS las variantes elegidas pertenecen a `programId`.
- *
- * No es una frontera de privilegio — `is_admin()` puede escribir en cualquier
- * programa —, es integridad: el índice único es por variante, así que nada en
- * la BD impide mapear una serie del programa A a una variante del programa B.
- * Si eso ocurre, las clientes de B reciben contenido de A por la vía normal de
- * lectura. Un post de formulario viejo o manipulado basta para provocarlo.
+ * Integridad, no privilegio: nada en la base impide mapear una serie del programa A a una variante
+ * de B, y sus clientes recibirían contenido de A.
  */
 async function variantsBelongToProgram(
   supabase: SupabaseLike,
@@ -187,8 +153,7 @@ export async function createSeries(
   const auth = await requireAdmin();
   if (!auth.ok) return { error: auth.error };
 
-  // Sin variante la serie no tiene posición: no es que quede inalcanzable, es
-  // que no se puede representar en ningún currículo.
+  // Sin variante, la serie no tiene posición en ningún currículo.
   const parsed = createSchema.safeParse(data);
   if (!parsed.success) {
     return validationFailure(parsed.error);
@@ -203,12 +168,8 @@ export async function createSeries(
     return { error: "Variante no válida." };
   }
 
-  // Serie y mapeos en UNA llamada (022): insertarlos por separado y compensar
-  // con un delete podía dejar una serie sin variante si ese delete también
-  // fallaba — invisible e imposible de borrar desde el editor (D34). Dentro de
-  // la función, un 23505 deshace también el insert de la serie.
-  // keep: rpc tipado en el CLIENTE, no en el método — `Functions` de types.ts
-  // se queda vacío (regla 10) y sacar `supabase.rpc` lo desligaría de `this`.
+  // Serie y mapeos en una llamada (migración 022): un 23505 deshace también el insert de la serie.
+  // keep: rpc tipado en el CLIENTE, no en el método (regla 10).
   const client = supabase as unknown as {
     rpc: (
       fn: string,
@@ -259,8 +220,7 @@ export async function updateSeries(
   if (!idSchema.safeParse({ seriesId, programId }).success) {
     return { error: "Serie no válida." };
   }
-  // Acotado al programa antes de tocar nada: esta acción BORRA los mapeos
-  // actuales, así que un `seriesId` de otro programa no puede llegar al delete.
+  // Acotado al programa antes de borrar mapeos.
   const { data: owned } = await supabase
     .from("program_series")
     .select("id")
@@ -273,12 +233,8 @@ export async function updateSeries(
     return { error: "Variante no válida." };
   }
 
-  // Mapeos y metadatos en UNA llamada (021): borrar e insertar en llamadas
-  // sueltas podía dejar la serie mapeada a CERO variantes si el insert fallaba
-  // tras un delete ya confirmado (D13). Dentro de la función, un 23505 deshace
-  // también el delete y el update de título/`published`.
-  // keep: rpc tipado en el CLIENTE, no en el método — `Functions` de types.ts
-  // se queda vacío (regla 10) y sacar `supabase.rpc` lo desligaría de `this`.
+  // Mapeos y metadatos en una llamada (migración 021): un 23505 deshace el delete y el update.
+  // keep: rpc tipado en el CLIENTE, no en el método (regla 10).
   const client = supabase as unknown as {
     rpc: (
       fn: string,
@@ -314,19 +270,8 @@ export async function updateSeries(
 }
 
 /**
- * Borra la serie en orden seguro por FKs.
- *
- * Ni `program_days.series_id` ni `progress_logs.program_day_id` tienen cascade
- * (001:99 y 001:175), así que borrar `program_series` a secas falla con 23503
- * en cuanto la serie tiene días — es decir, siempre. Sólo caen solos
- * `program_day_blocks` (desde los días) y `program_series_pillars` →
- * `program_pillar_blocks` (desde la serie).
- *
- * ⚠ Se borran también los `progress_logs` de esos días: son entrenamientos
- * registrados por clientes. Dejarlos con `program_day_id` en null no es mejor
- * — `/portal/history` une con `program_days!inner`, así que desaparecerían de
- * la vista de la propia cliente mientras el admin seguiría viéndolos. El
- * diálogo de confirmación lo advierte.
+ * Borra la serie en orden por FKs: días y registros no tienen cascade.
+ * ⚠ Borra también los `progress_logs` de sus días (entrenamientos de clientes); el diálogo lo advierte.
  */
 export async function deleteSeries(
   seriesId: string,
@@ -334,9 +279,7 @@ export async function deleteSeries(
 ): Promise<SeriesActionResult> {
   const auth = await requireAdmin();
   if (!auth.ok) return { error: auth.error };
-  // Los ids vienen del cliente. No es una frontera de privilegio (el admin
-  // puede borrar cualquier serie), pero es la única acción que no validaba lo
-  // que las otras dos sí — y la que borra datos de las clientes.
+  // Los ids vienen del cliente.
   if (!idSchema.safeParse({ seriesId, programId }).success) {
     return { error: "Serie no válida." };
   }

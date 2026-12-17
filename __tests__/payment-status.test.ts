@@ -2,9 +2,7 @@ import { describe, it, expect } from "vitest";
 import { paymentStatusBadge } from "@/lib/admin/payment-status";
 import { BADGE_TONE } from "@/lib/ui/badge-tones";
 
-// D8 — cuatro pantallas pintan el status de un pago y cada una caía a otra cosa
-// ante un status sin entrada: dos a "Pendiente" (que afirma algo falso sobre la
-// factura), una a "Anulado" y otra al valor crudo. Ahora hay una sola búsqueda.
+// Una sola búsqueda; un status desconocido nunca se muestra como "Pendiente".
 describe("paymentStatusBadge", () => {
   it("los cuatro status de Stripe conservan su etiqueta", () => {
     expect(paymentStatusBadge("paid").text).toBe("Pagado");

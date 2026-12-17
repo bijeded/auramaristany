@@ -1,5 +1,3 @@
-// "Historial de ejercicios", un mes a la vez. Puro: sin acceso a DB.
-
 import { monthKey } from "@/lib/admin/date-helpers";
 
 /** Parámetro de la dirección que guarda el mes que se está viendo ("YYYY-MM"). */
@@ -14,9 +12,8 @@ export interface HistoryMonth<T> {
 }
 
 /**
- * El mes pedido, o el más reciente si ése no existe o no tiene entrenamientos.
- * Null cuando no hay ninguno. `logDate` ya es una fecha guardada: su mes se lee
- * del texto, sin pasar por un momento (regla 22).
+ * El mes pedido, o el más reciente si ése no tiene entrenamientos; null sin ninguno. El mes se lee
+ * del texto de `logDate` (regla 22).
  */
 export function historyMonth<T extends { logDate: string }>(
   items: T[],

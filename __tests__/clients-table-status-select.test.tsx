@@ -27,9 +27,8 @@ const row: ClientListRow = {
   last_activity_date: NOW,
 };
 
-// D30 — la regla 8 pide que las opciones salgan ENTERAS de una constante: una
-// `<option>` escrita a mano al lado de la lista mapeada ofrece un valor que el
-// validador no conoce (D19). Hasta ahora sólo lo revisaba un paso de smoke.
+// Las opciones salen enteras de una constante (regla 8): una `<option>` a mano ofrecería un valor
+// que el validador no conoce.
 describe("ClientsTable — select de estado", () => {
   it("ofrece exactamente el centinela más STATUS_FILTERS, en orden", () => {
     render(<ClientsTable rows={[row]} now={NOW} />);

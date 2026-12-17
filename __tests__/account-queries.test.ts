@@ -27,8 +27,7 @@ describe("mapSubscription", () => {
     expect(mapSubscription(null)).toBeNull();
   });
 
-  // L2c — la ficha de cuenta también lee las terminadas (es donde vive el CTA
-  // para seguir con Extra), así que una clienta puede traer dos filas.
+  // La ficha lee también las terminadas, así que puede traer dos filas.
   it("prefiere la suscripción que paga sobre la terminada, venga en el orden que venga", () => {
     const variants = { name: "Intermedio", price_mxn: 999, programs: { name: "Fuerza", duration_months: null, billing_model: "rolling_monthly" } };
     const completed = {

@@ -7,37 +7,16 @@ import { agendarCellKey, sentKey, type NoticeCandidate, type NoticeTemplates } f
 import type { NoticeRule } from "@/lib/supabase/types";
 
 /**
- * Lecturas y escrituras del cron de mensajes automáticos (A4).
- *
- * Todo corre con **service-role**: el cron no tiene sesión de usuario (mismo
- * patrón que purge-messages). `automated_notices` además tiene RLS forzada sin
- * políticas, así que service-role es el ÚNICO acceso posible — ni siquiera un
- * admin puede leer el ledger.
- *
- * Sólo dos consultas para todo el padrón: el conjunto de celdas con bloque
- * "agendar" es diminuto y compartido, así que se lee una vez y las candidatas
- * se resuelven en memoria contra un Set.
- *
- * ⚠ SÓLO PARA EL CRON. Estas funciones escriben con service-role y NO verifican
- * quién llama: `insertNoticeMessage` escribe un mensaje a cualquier profile_id
- * que reciba. El único guardián es el Bearer CRON_SECRET de
- * app/api/cron/automated-messages. No importar desde server actions ni desde la
- * pantalla de admin (PR3): un profile_id venido de un formulario convertiría
- * esto en escritura arbitraria de mensajes. Por eso el módulo vive en
- * `lib/cron/` y no en `lib/admin/`, donde la regla del proyecto es que
- * service-role va detrás de requireAdmin().
+ * Lecturas y escrituras del cron de mensajes automáticos, con service-role (`automated_notices`
+ * no tiene políticas).
+ * ⚠ Sólo para el cron: no verifican quién llama, y `insertNoticeMessage` escribe a cualquier
+ * profile_id. Nunca importar desde server actions ni pantallas de admin.
  */
 
 /** Fallo de lectura que debe abortar la corrida en vez de fingir "nada que enviar". */
 export class NoticeQueryError extends Error {}
 
-// --- 1) Celdas con ventana de agenda -------------------------------------
-
-/**
- * Todas las celdas (serie, semana, día) que exponen un bloque "agendar" en un
- * día PUBLICADO. El filtro de publicación importa: un día sin publicar no lo ve
- * la clienta, así que el aviso no debe anunciar una ventana invisible.
- */
+/** Celdas (serie, semana, día) con bloque "agendar" en días publicados. */
 export async function getAgendarCells(): Promise<Set<string>> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
@@ -47,8 +26,7 @@ export async function getAgendarCells(): Promise<Set<string>> {
     .eq("program_days.published", true);
 
   if (error) {
-    // Se propaga en lugar de devolver vacío: un Set vacío se confundiría con
-    // "hoy no hay ninguna ventana abierta" y la corrida se reportaría sana.
+    // Se propaga: un Set vacío pasaría por "hoy no hay ventanas".
     console.error("[notice-queries] getAgendarCells:", error.message);
     throw new NoticeQueryError("No se pudieron leer las ventanas de agenda");
   }
@@ -66,15 +44,9 @@ export async function getAgendarCells(): Promise<Set<string>> {
   return cells;
 }
 
-// --- 2) Candidatas --------------------------------------------------------
-
 /**
- * Clientas con suscripción que concede acceso, con todo lo que las reglas
- * necesitan: periodo vigente, serie del mes ya resuelta, última actividad y si
- * tienen una llamada futura.
- *
- * `series_id` se resuelve aquí (puntero de contenido → variant_series_map)
- * para que la capa de reglas siga siendo pura: allí sólo se consultan Sets.
+ * Clientas con acceso y todo lo que las reglas necesitan; `series_id` se resuelve aquí para que
+ * las reglas sigan siendo puras.
  */
 export async function getNoticeCandidates(now: Date): Promise<NoticeCandidate[]> {
   const supabase = createServiceClient();
@@ -121,13 +93,8 @@ export async function getNoticeCandidates(now: Date): Promise<NoticeCandidate[]>
   );
   if (rows.length === 0) return [];
 
-  // Las variantes a consultar son los PELDAÑOS en los que están las clientes,
-  // no los que compraron: en cuanto una sube de nivel dejan de coincidir.
-  //
-  // Se resuelve POR FILA, no en un mapa por `profile_id`: la consulta no es
-  // `.single()`, así que un perfil con dos suscripciones en estado de acceso
-  // devuelve dos filas y un mapa las colapsaría en una — ambas resolverían
-  // contra el peldaño de la que sobreviviera.
+  // Las variantes son los peldaños que entrenan, no los comprados. Por fila y no por `profile_id`:
+  // un perfil puede tener dos suscripciones con acceso.
   const variantIds = new Set<string>();
   for (const r of rows) {
     const p = resolveContentPosition(r);
@@ -144,8 +111,7 @@ export async function getNoticeCandidates(now: Date): Promise<NoticeCandidate[]>
       null
     );
 
-    // Regla "una llamada futura no cancelada a la vez": la dueña es
-    // booking-helpers (A6). No se reimplementa aquí para que no puedan divergir.
+    // La regla de "una llamada a la vez" vive en booking-helpers.
     const bookings = (r.profiles!.bookings ?? []) as BookingLike[];
 
     const position = resolveContentPosition(r);
@@ -169,14 +135,7 @@ export async function getNoticeCandidates(now: Date): Promise<NoticeCandidate[]>
   });
 }
 
-/**
- * Mapa "<variant_id>|<ordinal>" → series_id, sólo de series PUBLICADAS.
- *
- * El filtro es explícito porque aquí no hay red: este módulo usa service-role,
- * que se salta RLS, así que la policy `program_series_read_published` no aplica.
- * Sin él se avisaría de una ventana de agenda que vive en una serie en
- * borrador — la cliente recibe el correo, entra y no ve nada.
- */
+/** "<variant_id>|<ordinal>" → series_id, sólo publicadas: con service-role no hay RLS que filtre. */
 async function getSeriesByVariantAndNumber(variantIds: string[]): Promise<Map<string, string>> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
@@ -187,8 +146,7 @@ async function getSeriesByVariantAndNumber(variantIds: string[]): Promise<Map<st
 
   const map = new Map<string, string>();
   if (error) {
-    // Un mapa vacío dejaría `series_id` nulo para TODAS las candidatas y
-    // apagaría la regla de agenda entera, con la corrida reportando 200 OK.
+    // Un mapa vacío apagaría la regla de agenda con la corrida en 200.
     console.error("[notice-queries] getSeriesByVariantAndNumber:", error.message);
     throw new NoticeQueryError("No se pudieron resolver las series del mes");
   }
@@ -206,17 +164,9 @@ async function getSeriesByVariantAndNumber(variantIds: string[]): Promise<Map<st
   return map;
 }
 
-// --- 3) Ledger de deduplicación ------------------------------------------
-
 /**
- * Claves ya enviadas para estas clientas, en el formato de `sentKey`.
- *
- * Acotado por `period_key`: el ledger crece ~2 filas por clienta y mes para
- * siempre, y PostgREST corta en 1000 filas. Sin el filtro, pasado ese punto el
- * conjunto volvería parcial en silencio. Se piden sólo las claves que hoy están
- * en evaluación, así que el tamaño depende del padrón, no del histórico.
- * (Aunque llegara incompleto, `claimNotice` sigue impidiendo el duplicado: este
- * pre-filtro sólo evita viajes de ida y vuelta inútiles.)
+ * Claves ya enviadas para estas clientas, acotadas a los `period_key` en evaluación: PostgREST
+ * corta en 1000 filas y el ledger crece siempre. `claimNotice` impide el duplicado igualmente.
  */
 /** `.in()` viaja en la URL del GET: se trocea para no rebasar su límite. */
 const IN_CHUNK = 100;
@@ -240,8 +190,7 @@ export async function getSentKeys(
 
     if (error) {
       console.error("[notice-queries] getSentKeys:", error.message);
-      // Devolver un set vacío haría creer que no se ha enviado nada y dispararía
-      // un reenvío masivo. Se propaga el fallo para que la corrida aborte.
+      // Un set vacío dispararía un reenvío masivo.
       throw new NoticeQueryError("No se pudo leer el ledger de avisos");
     }
 
@@ -253,12 +202,7 @@ export async function getSentKeys(
 }
 
 /**
- * Reclama el envío insertando la fila del ledger ANTES de enviar. Devuelve true
- * sólo si la fila entró de verdad; si el unique la rechaza, otra corrida ya lo
- * mandó y no se envía nada.
- *
- * El orden importa: si se enviara primero y el proceso cayera antes de
- * registrar, la siguiente corrida reenviaría. Así una caída cuesta un mensaje
+ * Reclama el envío insertando la fila del ledger ANTES de enviar: una caída cuesta un mensaje
  * perdido, nunca uno duplicado.
  */
 export type ClaimResult = "claimed" | "already_sent" | "error";
@@ -278,16 +222,13 @@ export async function claimNotice(
     .select("id");
 
   if (error) {
-    // Se distingue de "ya estaba enviado": un fallo de escritura contado como
-    // dedupe le reportaría a Aura un envío fallido como si fuera correcto.
+    // Distinto de "ya enviado": un fallo no debe reportarse como dedupe.
     console.error("[notice-queries] claimNotice:", error.message);
     return "error";
   }
   // ignoreDuplicates: sin filas devueltas significa que la clave ya existía.
   return (data ?? []).length > 0 ? "claimed" : "already_sent";
 }
-
-// --- 4) Plantillas --------------------------------------------------------
 
 /** Copia editable de cada regla, incluido su interruptor `is_active`. */
 export async function getNoticeTemplates(): Promise<NoticeTemplates | null> {
@@ -344,14 +285,7 @@ export async function insertNoticeMessage(params: {
   return true;
 }
 
-/**
- * Libera una clave reclamada cuando el mensaje in-app no se pudo escribir.
- *
- * Sin esto, un fallo puntual del insert quemaba la clave para siempre: la
- * reclamación ya estaba puesta y nada reintenta una clave reclamada, así que la
- * clienta no recibía ese aviso nunca. Reclamar-antes-de-enviar sigue evitando el
- * duplicado; esto sólo recupera el caso recuperable.
- */
+/** Libera una clave reclamada si el mensaje in-app no se escribió; si no, ese aviso no llegaría nunca. */
 export async function releaseNotice(
   profileId: string,
   rule: NoticeRule,
@@ -378,8 +312,7 @@ export async function getAdminSenderId(): Promise<string | null> {
     .limit(1)
     .maybeSingle();
   if (error) {
-    // Sin esto, un fallo de lectura era indistinguible de "no hay admin" y
-    // todos los avisos quedaban sin remitente, en silencio.
+    // Distinto de "no hay admin".
     console.error("[notice-queries] getAdminSenderId:", error.message);
     return null;
   }

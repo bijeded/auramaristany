@@ -1,7 +1,5 @@
-// How an exercise is measured in the editor. The whole state is `work_seconds`:
-// present = timed, absent = counted (see lib/content/sets-reps-label.ts, which
-// reads it on the portal side). `reps` survives a change to timed, so changing
-// back restores it.
+// Cómo se mide un ejercicio: con `work_seconds` es por tiempo; sin él, por repeticiones. `reps` se
+// conserva al pasar a tiempo, así que volver lo restaura.
 
 export const MIN_WORK_SECONDS = 1;
 export const MAX_WORK_SECONDS = 3600;
@@ -29,7 +27,7 @@ export function targetKind(ex: Pick<EditorExercise, "work_seconds">): TargetKind
   return ex.work_seconds != null ? "time" : "reps";
 }
 
-/** "45" repetitions become 45 seconds: that is how timed exercises used to be captured. */
+/** "45" repeticiones pasan a 45 segundos: así se capturaban antes los ejercicios por tiempo. */
 function secondsFromReps(reps: string): number {
   const value = reps.trim();
   const seconds = /^\d+$/.test(value) ? Number(value) : 0;

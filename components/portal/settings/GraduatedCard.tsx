@@ -1,12 +1,7 @@
 import Link from "next/link";
 import { extraCheckoutSlugForLevel } from "@/lib/portal/graduation";
 
-/**
- * Lo que ve una cliente que terminó su programa.
- *
- * Celebra el logro y le dice qué sigue, en el mismo sitio donde ya están su
- * cuenta, sus pagos y su historial: terminar no es quedarse fuera.
- */
+/** Lo que ve una cliente que terminó su programa: celebra el logro y dice qué sigue. */
 export function GraduatedCard({
   programName,
   rungLevel,

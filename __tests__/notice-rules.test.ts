@@ -15,10 +15,8 @@ import {
 } from "@/lib/cron/notice-rules";
 import { mexicoDay, storedDay } from "@/lib/calendar-day";
 
-// --- Fixtures -------------------------------------------------------------
-// Periodo que arranca en MIÉRCOLES 2026-07-01. Para esta clienta:
-//   día 1 = W1 miércoles · día 2 = W1 jueves · día 3 = W1 viernes
-//   día 15 = W3 miércoles (14 días = exactamente 2 semanas)
+// Periodo que arranca en MIÉRCOLES 2026-07-01:
+//   día 1 = W1 miércoles · día 2 = W1 jueves · día 3 = W1 viernes · día 15 = W3 miércoles
 const SERIES = "series-mes-1";
 const PERIOD_START = "2026-07-01T15:00:00Z";
 
@@ -112,14 +110,10 @@ describe("isFirstDayOfAgendarRun", () => {
     expect(isFirstDayOfAgendarRun(base, crossing, at("2026-07-08"))).toBe(false);
   });
 
-  // REGRESIÓN — el día 1 no tiene "ayer" dentro del periodo.
-  // `getCurrentDayKey` topa daysElapsed en 0 pero toma el día de la semana del
-  // calendario, así que la víspera del inicio devolvía (W1, ese día) — una celda
-  // que la clienta recorrerá al final de su semana 1. Si la ventana la incluía,
-  // el aviso del día 1 se suprimía y llegaba hasta el día 6 o 7.
+  // Regresión: el día 1 no tiene "ayer" dentro del periodo; resuelta contra la rejilla, la víspera
+  // caía en una celda de W1 y el aviso se retrasaba hasta el día 6 o 7 (regla 17).
   describe("frontera del día 1 (regresión)", () => {
-    // Ventana recomendada: W1 miércoles/jueves/viernes. Con ella, quien empezaba
-    // en jueves o viernes recibía el aviso hasta su día 7 o 6.
+    // Ventana recomendada: W1 miércoles/jueves/viernes.
     const win = new Set([
       agendarCellKey(SERIES, 1, "miercoles"),
       agendarCellKey(SERIES, 1, "jueves"),
@@ -127,8 +121,7 @@ describe("isFirstDayOfAgendarRun", () => {
     ]);
 
     it("dispara el día 1 cuando la ventana ya está abierta ese mismo día", () => {
-      // Arrange — periodo que arranca en MIÉRCOLES: su día 1 cae dentro de la
-      // ventana, y la víspera (martes) también está en la ventana.
+      // Arrange — periodo que arranca en miércoles: el día 1 y la víspera están en la ventana.
       const cand = { ...base, current_period_start: "2026-07-01T15:00:00Z" };
 
       // Act
@@ -186,16 +179,14 @@ describe("isFirstDayOfAgendarRun", () => {
   });
 
   it("NO vuelve a disparar cuando el día 29 recae en una celda de W4 ya visitada", () => {
-    // Arrange — week_number va topado a 4, así que el día 29 vuelve a (W4, mismo dow)
-    // que el día 22. Con la ventana en W4 miércoles, el día 22 es el primer día.
+    // Arrange — week_number se topa en 4: el día 29 vuelve a (W4, mismo día) como el 22.
     const w4 = new Set([agendarCellKey(SERIES, 4, "miercoles")]);
 
     // Act — 2026-07-22 = día 22 (W4 miércoles); 2026-07-29 = día 29 (W4 miércoles otra vez).
     const day22 = isFirstDayOfAgendarRun(base, w4, at("2026-07-22"));
     const day29 = isFirstDayOfAgendarRun(base, w4, at("2026-07-29"));
 
-    // Assert — el día 29 vuelve a parecer "primer día" (el día 28 es W4 martes, sin
-    // bloque), así que la protección real es la period_key, no esta función.
+    // Assert — el día 29 también parece "primer día": lo protege la period_key, no esta función.
     expect(day22).toBe(true);
     expect(day29).toBe(true);
     // …y ambas producen LA MISMA clave, por lo que el ledger absorbe la segunda.
@@ -205,12 +196,9 @@ describe("isFirstDayOfAgendarRun", () => {
 
 // --- period keys ----------------------------------------------------------
 describe("bookingPeriodKey", () => {
-  // La clave agrupa por SEMANA de la rejilla, no por celda: una racha contigua
-  // no es contigua para quien empieza a mitad de ella, y con la clave por celda
-  // esas clientas recibían dos avisos en cinco días por una sola ventana.
+  // Por semana, no por celda: quien empieza a mitad de una ventana la recorre en dos tramos.
   it("da la MISMA clave a los dos tramos de una racha partida por el inicio del periodo", () => {
-    // Arrange — ventana W1 mié-jue-vie; esta clienta empieza en VIERNES, así que
-    // la recorre en dos tramos: su día 1 (viernes) y su día 6 (miércoles).
+    // Arrange — empieza en viernes: recorre la ventana el día 1 (viernes) y el día 6 (miércoles).
     const viernes = { ...base, current_period_start: "2026-07-03T15:00:00Z" };
 
     // Act
@@ -285,9 +273,7 @@ describe("renderTemplate", () => {
     expect(renderTemplate("", "Ana")).toBe("");
   });
 
-  // SEGURIDAD — `full_name` lo edita la clienta en /portal/settings. Con
-  // reemplazo por cadena, `$&`, "$`", `$'` o `$1` los interpreta el motor de
-  // regex y corrompen el cuerpo que se guarda y se envía por correo.
+  // Seguridad: con reemplazo por cadena, `$&` o `$1` en un nombre corromperían el cuerpo.
   it.each([
     ["$`", "Hola $`:"],
     ["$&", "Hola $&:"],

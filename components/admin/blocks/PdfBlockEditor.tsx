@@ -1,4 +1,3 @@
-// components/admin/blocks/PdfBlockEditor.tsx
 "use client";
 import { useState } from "react";
 

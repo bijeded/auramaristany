@@ -36,8 +36,7 @@ export default async function PortalSettingsPage({
 
   const cancelState = data.subscription
     ? deriveCancellationState({
-        // keep: AccountSubscription.status is typed string (join-mapped); the DB constrains
-        // it to the SubscriptionStatus union and deriveCancellationState reads known values.
+        // keep: AccountSubscription.status is a string from the join; the DB constrains it to the union.
         status: data.subscription.status as SubscriptionStatus,
         cancelAtPeriodEnd: data.subscription.cancel_at_period_end,
         currentPeriodEnd: data.subscription.current_period_end,

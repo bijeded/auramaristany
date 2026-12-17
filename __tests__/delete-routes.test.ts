@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// Los tres DELETE con segmentos dinámicos. `params` llega como promesa: si un
-// handler lo lee sin `await`, cada filtro recibe `undefined`, y el guard de
-// "tiene suscripción activa" no encuentra filas y deja pasar el borrado.
+// `params` llega como promesa: leído sin `await`, el guard de suscripción activa no encuentra filas
+// y deja pasar el borrado.
 
 type Filter = [column: string, value: unknown];
 interface Query {

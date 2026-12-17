@@ -34,9 +34,7 @@ export interface SentMessageDetail {
 }
 
 export async function sendMessage(input: SendMessageInput): Promise<SendMessageResult> {
-  // Nota deliberada: usamos el cliente con contexto de usuario (no service-role).
-  // Las policies messages_admin_write / message_recipients_admin_write (migración 001)
-  // permiten la escritura del admin vía is_admin(), así que RLS hace de guard adicional.
+  // Cliente con sesión, no service-role: las policies de admin (migración 001) también protegen la escritura.
   const auth = await requireAdmin();
   if (!auth.ok) return { ok: false, error: auth.error };
   const { supabase, user } = auth;
@@ -61,8 +59,7 @@ export async function sendMessage(input: SendMessageInput): Promise<SendMessageR
   const { error: rErr } = await supabase.from("message_recipients").insert(recipRows);
   if (rErr) return { ok: false, error: logAndGeneric("sendMessage.recipients", rErr) };
 
-  // Emails best-effort — un fallo no revierte el mensaje in-app. El correo
-  // incluye el cuerpo del mensaje, no sólo el asunto.
+  // Correos best-effort: un fallo no revierte el mensaje in-app.
   const idSet = new Set(recipientIds);
   const emails = Array.from(new Set(rows.filter((r) => idSet.has(r.profile_id)).map((r) => r.email).filter(Boolean)));
   await sendNewMessageEmailBatch(
@@ -85,7 +82,6 @@ export async function getSentMessageDetail(messageId: string): Promise<SentMessa
     .eq("id", messageId)
     .maybeSingle();
   if (!msg) return null;
-  // msg is typed by the SDK; alias to m for cleaner access.
   const m = msg;
 
   const { data: recips } = await supabase
@@ -109,8 +105,7 @@ export async function getSentMessageDetail(messageId: string): Promise<SentMessa
   };
 }
 
-// Elimina un mensaje y sus filas de message_recipients (desaparece también de la
-// bandeja de los clientes). Borra las destinatarias primero por la FK (sin cascade).
+// Borra el mensaje y sus destinatarias (primero ellas: la FK no tiene cascade).
 export async function deleteMessage(messageId: string): Promise<{ ok: boolean; error?: string }> {
   const auth = await requireAdmin();
   if (!auth.ok) return { ok: false, error: auth.error };

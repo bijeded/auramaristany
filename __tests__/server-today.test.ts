@@ -28,8 +28,7 @@ describe("serverNow", () => {
   });
 
   it("ancla DEV_DATE al mediodía local, no a medianoche", () => {
-    // Arrange — medianoche UTC en una zona con offset negativo (México) cae en
-    // el día anterior; el mediodía evita esa deriva (misma razón que getTodayContent).
+    // Arrange — a medianoche UTC, México cae en el día anterior; el mediodía lo evita.
     process.env.DEV_DATE = "2026-03-15";
 
     // Act
@@ -78,16 +77,13 @@ describe("serverNow", () => {
     // Act
     const now = serverNow();
 
-    // Assert — degradar al reloj real es preferible a propagar NaN a los
-    // cálculos de día/semana de todo el portal.
+    // Assert — mejor el reloj real que propagar NaN.
     expect(Number.isNaN(now.getTime())).toBe(false);
     expect(now.getTime()).toBe(real.getTime());
   });
 
   it("IGNORA DEV_DATE en producción aunque esté definida", () => {
-    // Arrange — DEV_DATE es una env var normal: nada impide ponerla por error en
-    // Vercel. Ahí congelaría el "hoy" de toda la plataforma (contenido del día
-    // equivocado, log_date congelado y, con A4, period_keys que nunca avanzan).
+    // Arrange — DEV_DATE puesta por error en Vercel congelaría el "hoy" de toda la plataforma.
     process.env.DEV_DATE = "2020-01-01";
     process.env.VERCEL_ENV = "production";
     vi.useFakeTimers();

@@ -41,7 +41,7 @@ export function CardioZoneBlock({ zone }: { zone: CardioZone }) {
           >
             pulsaciones por minuto
           </div>
-          {/* Illustrative gauge: track spans 50%–100% of max HR, with the zone highlighted */}
+          {/* Track spans 50%–100% of max HR, with the zone highlighted. */}
           <div
             className="relative mx-auto mt-4 rounded-full overflow-hidden"
             style={{ height: 10, maxWidth: 240, background: "var(--blanco)" }}

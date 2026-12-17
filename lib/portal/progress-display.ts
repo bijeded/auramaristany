@@ -1,14 +1,6 @@
 /**
- * Cómo se le cuenta a una cliente dónde va.
- *
- * Un programa de plazo fijo tiene final, así que su progreso es una fracción:
- * "Mes 3 de 6", con barra. Uno rolling no lo tiene, y contar meses
- * transcurridos ("Mes 14") no le dice nada a nadie: lo que importa es en qué
- * peldaño está y en qué posición dentro de él ("Avanzado · Mes 2"). Por eso el
- * rolling se etiqueta con el puntero de contenido y el plazo fijo con
- * `months_elapsed`, que es el que mide de verdad lo que dura el programa.
- *
- * Funciones puras: no consultan la base de datos.
+ * Plazo fijo: fracción "Mes 3 de 6" según `months_elapsed`. Rolling: peldaño y posición del
+ * puntero ("Avanzado · Mes 2"), porque no tiene final.
  */
 
 export interface ContentProgressInput {
@@ -33,8 +25,7 @@ export interface ContentProgress {
 export function contentProgressLabel(input: ContentProgressInput): ContentProgress {
   const { billingModel, durationMonths, monthsElapsed } = input;
 
-  // Terminado es terminado: "Mes 6 de 6" es cierto pero no dice lo único que
-  // importa, y en rolling seguiría contando una posición que ya no avanza.
+  // Terminado se dice como tal, no "Mes 6 de 6".
   if (input.status === "completed") {
     return { text: "Programa completado", percent: 100 };
   }
@@ -53,12 +44,7 @@ export function contentProgressLabel(input: ContentProgressInput): ContentProgre
   };
 }
 
-/**
- * El aviso de repetición, o `null` si todavía no ha dado ninguna vuelta.
- *
- * Es persistente a propósito, no un aviso que se cierra: una cliente que
- * reconoce el contenido y no ve explicación concluye que la app está rota.
- */
+/** El aviso de repetición, o `null` sin vueltas. Persistente: sin explicación, repetir contenido parece un error. */
 export function repeatMarker(
   contentLoops: number,
   contentOrdinal: number

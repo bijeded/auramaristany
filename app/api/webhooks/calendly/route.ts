@@ -9,9 +9,7 @@ import {
   markBookingCanceled,
 } from "@/lib/content/booking-queries";
 
-// Webhook de Calendly (invitee.created / invitee.canceled) → mantiene el
-// ledger `bookings`. Máquina-a-máquina: el matcher de middleware ya excluye
-// /api/webhooks (MW-3), así que no paga getUser().
+// Webhook de Calendly → ledger `bookings`. El matcher del proxy excluye /api/webhooks.
 export async function POST(request: NextRequest) {
   const body = await request.text();
   const signature = request.headers.get("calendly-webhook-signature");
@@ -33,16 +31,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true });
     }
 
-    // Cancelación: update-only por invitee_uri, terminal, sin mapear email.
     if (event.eventType === "invitee.canceled") {
       await markBookingCanceled(event.inviteeUri);
       return NextResponse.json({ received: true });
     }
 
-    // Alta (invitee.created): mapear email → perfil y registrar la reserva.
     const profileId = await getProfileIdByEmail(event.email);
-    // El email del invitee no mapea a ningún perfil → ack sin escribir
-    // (brecha de mapeo aceptada; ver design.md).
+    // Email sin perfil: ack sin escribir.
     if (!profileId) {
       return NextResponse.json({ received: true });
     }
@@ -54,7 +49,7 @@ export async function POST(request: NextRequest) {
       scheduledAt: event.scheduledAt,
     });
   } catch (err) {
-    // Sólo el mensaje/código — el objeto de error podría incluir el email (PII).
+    // Sólo el mensaje: el objeto de error podría incluir el email.
     console.error("[calendly] Handler error:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json({ error: "Handler failed" }, { status: 500 });
   }

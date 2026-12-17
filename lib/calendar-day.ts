@@ -1,14 +1,10 @@
-// Qué día es para la plataforma. Único sitio que conoce la zona horaria y que
-// convierte un momento en un día (ADR 0007). Puro: sirve en servidor y cliente.
+// Único sitio que convierte un momento en un día de la plataforma (ADR 0007).
 
 export const PLATFORM_TIME_ZONE = "America/Mexico_City";
 
 /**
- * Un día de calendario, "YYYY-MM-DD".
- *
- * El tipo está marcado para que un timestamp no pase por fecha: ambos son texto
- * y cortarlo por la "T" da el día de UTC, que desde las 18:00 de México ya es
- * mañana. Sólo se obtiene con `mexicoDay`, `storedDay` o `addDays`.
+ * Día de calendario "YYYY-MM-DD". Marcado para que un timestamp no pase por fecha:
+ * sólo sale de `mexicoDay`, `storedDay` o `addDays`.
  */
 export type CalendarDay = string & { readonly __brand: "CalendarDay" };
 
@@ -28,11 +24,8 @@ export function mexicoDay(instant: Date | string): CalendarDay {
 }
 
 /**
- * Un valor de la base que YA es una fecha (`log_date`, `taken_at`,
- * `enrollment_date`). No convierte nada.
- *
- * ⚠ También `invoices.invoice_date`: la columna es timestamptz, pero guarda una
- * fecha a medianoche UTC. Con `mexicoDay` saldría el día anterior.
+ * Un valor de la base que ya es fecha (`log_date`, `taken_at`, `enrollment_date`).
+ * ⚠ También `invoices.invoice_date`: timestamptz a medianoche UTC; con `mexicoDay` daría el día anterior.
  */
 export function storedDay(value: string): CalendarDay {
   return value.slice(0, 10) as CalendarDay;

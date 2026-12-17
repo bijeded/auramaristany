@@ -4,15 +4,8 @@ import path from "node:path";
 import type { NoticeRule } from "@/lib/supabase/types";
 
 /**
- * Guarda de la regla 7 de CLAUDE.md: un union reflejado por un CHECK de la BD
- * se migra junto con él. NoticeRule está espejada en automated_notices.rule y
- * en automated_messages.rule; con una regla que el CHECK no conoce, el insert
- * falla en runtime.
- *
- * Es un `Record` y no una lista a propósito: un union de TS no existe en
- * runtime, y a una lista le puede faltar un valor sin que `tsc` diga nada. Al
- * `Record` no: una regla nueva obliga a añadirla aquí, y entonces el test exige
- * que esté en el CHECK.
+ * Regla 7: NoticeRule está espejada en el CHECK de automated_notices.rule y automated_messages.rule.
+ * `Record` y no lista: una regla nueva obliga a añadirla aquí, y entonces se exige en el CHECK.
  */
 const RULES: Record<NoticeRule, true> = {
   booking_reminder: true,

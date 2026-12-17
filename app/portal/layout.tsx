@@ -17,8 +17,7 @@ export default async function PortalLayout({
     data: { user },
   } = await supabase.auth.getUser();
   const unreadMessages = user ? await getUnreadCount(user.id) : 0;
-  // Una sola lectura para las dos preguntas de la cáscara: si hay un pago
-  // pendiente (banner) y en qué nivel está la cliente (qué pestañas ve).
+  // Una lectura para la cáscara: pago pendiente (banner) y nivel (pestañas).
   const { data: subRows, error: subsError } = user
     ? await supabase
         .from("subscriptions")
@@ -29,10 +28,8 @@ export default async function PortalLayout({
 
   const statuses = ((subRows ?? []) as { status: string }[]).map((s) => s.status);
   const pastDue = statuses.includes("past_due");
-  // Ante un fallo de lectura se pinta la barra normal y manda el middleware,
-  // que hace su propia lectura y ES la frontera. Pintar la reducida le quitaría
-  // "Hoy" y "Semana" a una cliente que paga y a la que el middleware sí deja
-  // entrar: se quedaría en una pantalla sin pestaña de vuelta.
+  // Si falla, barra normal: el proxy hace su propia lectura y es la frontera. La reducida le quitaría
+  // "Hoy" a una cliente que paga.
   if (subsError) console.error("[portal/layout] no se pudo leer el nivel", subsError);
   const graduated = derivePortalTier(statuses) === "graduated";
 

@@ -23,8 +23,7 @@ export default async function PortalTodayPage() {
     getTodayContent(user.id),
     getCurrentMonthPillars(user.id),
   ]);
-  // D12 — el encabezado sigue el reloj real; el contenido del día sigue su
-  // propia fecha (que en dev puede ser DEV_DATE).
+  // El encabezado sigue el reloj real; el contenido, su fecha (DEV_DATE en desarrollo).
   const dateLabel = weekdayLabel(mexicoDay(new Date()));
 
   if (!month) return <TodayView month={null} buttons={[]} dateLabel={dateLabel} />;

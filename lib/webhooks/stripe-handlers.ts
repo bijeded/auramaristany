@@ -15,13 +15,11 @@ import {
   sendSubscriptionEndedEmail,
 } from "@/lib/email/send";
 
-// Stripe API 2026+ moved the billing period onto subscription items.
-// The SubscriptionItem SDK type may not yet expose these fields, so read them defensively.
+// Stripe API 2026+ puts the billing period on subscription items.
 type ItemPeriod = { current_period_start?: number; current_period_end?: number };
 
 function readPeriod(subscription: Stripe.Subscription) {
-  // keep: Stripe SDK SubscriptionItem type doesn't expose current_period_* in TypeScript
-  // definitions (moved to item level in 2026+ API); reading defensively via local interface.
+  // keep: the SDK's SubscriptionItem type doesn't expose current_period_*.
   const item = subscription.items.data[0] as ItemPeriod | undefined;
   return {
     current_period_start: item?.current_period_start
@@ -33,7 +31,6 @@ function readPeriod(subscription: Stripe.Subscription) {
   };
 }
 
-// Pure function — testable without DB
 export function computeMonthsUpdate(
   currentMonthsElapsed: number,
   billingModel: string,
@@ -47,11 +44,7 @@ export function computeMonthsUpdate(
   return { newMonthsElapsed, shouldComplete };
 }
 
-/**
- * La fila de `invoices` de una factura de Stripe, sin la suscripción. Única
- * traducción: la usan el registro del primer invoice (`recordInvoice`) y el de
- * renovación (`record_invoice_and_advance`).
- */
+/** La fila de `invoices` de una factura de Stripe; la usan el primer registro y la renovación. */
 export function invoiceRecord(invoice: Stripe.Invoice) {
   return {
     stripe_invoice_id: invoice.id,
@@ -64,14 +57,11 @@ export function invoiceRecord(invoice: Stripe.Invoice) {
 
 type ServiceClient = ReturnType<typeof createServiceClient>;
 
-/** Código de Postgres para una violación de unicidad. */
 const UNIQUE_VIOLATION = "23505";
 
 /**
- * El id de nuestra fila para una suscripción de Stripe, o `null` si no existe.
- *
- * Lanza si no se pudo leer: "no existe" y "no lo sé" no son lo mismo, y sólo la
- * primera se puede contestar con un 200.
+ * Nuestro id para una suscripción de Stripe, o `null`. Lanza si no se pudo leer: sólo "no existe"
+ * se contesta con 200.
  */
 async function readSubscriptionId(
   supabase: ServiceClient,
@@ -89,10 +79,7 @@ async function readSubscriptionId(
   return data?.id ?? null;
 }
 
-/**
- * A quién se le da la bienvenida. Lanza si no se pudo leer: por "sin contacto",
- * la bienvenida se perdería sin dejar rastro.
- */
+/** A quién se le da la bienvenida. Lanza si no se pudo leer: con "sin contacto" se perdería. */
 async function getProfileContact(supabase: ServiceClient, profileId: string): Promise<{ email: string; name: string } | null> {
   const { data, error } = await supabase.from("profiles").select("email, full_name").eq("id", profileId).maybeSingle();
   if (error) {
@@ -140,9 +127,7 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
     return;
   }
 
-  // Stripe API 2026+ exposes the billing period on subscription items, not the
-  // Subscription object — retrieve la suscripción para la fecha de periodo y
-  // expandir latest_invoice (el primer invoice ya pagado en el checkout).
+  // El periodo está en los items: se pide la suscripción con `latest_invoice` expandido.
   let subscription: Stripe.Subscription;
   try {
     subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
@@ -154,11 +139,7 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
   }
   const { current_period_start, current_period_end } = readPeriod(subscription);
 
-  // Puntero de contenido inicial: la variante que compró, en la primera posición
-  // que EXISTE en su currículo (no un 1 fijo). Entrar directo a cualquier nivel
-  // es el caso normal —Aura evalúa fuera de la plataforma y manda a la cliente
-  // al peldaño que le toca— y no necesita ningún desfase: entrar en Intermedio y
-  // llegar a Intermedio son el mismo estado.
+  // Puntero inicial: la variante comprada, en la primera posición existente de su currículo.
   const curricula = await readCurriculum(supabase, [variant_id]);
   const startOrdinal = firstOrdinal(curricula.get(variant_id) ?? []);
   if (startOrdinal === null) {
@@ -182,10 +163,7 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
       content_loops: 0,
       stripe_subscription_id: stripeSubscriptionId,
       stripe_customer_id: stripeCustomerId,
-      // Los de Stripe AHORA, no los de una compra recién hecha: en un reintento
-      // pueden haber pasado horas, y los eventos de ese rato no encontraron fila
-      // que actualizar. Un `active` fijo le dejaría el acceso para siempre a
-      // quien ya se canceló.
+      // El estado actual de Stripe, no uno fijo: en un reintento pueden haber pasado horas.
       // keep: mismo mapeo que en handleSubscriptionUpdated.
       status: subscription.status as import("@/lib/supabase/types").SubscriptionStatus,
       cancel_at_period_end: subscription.cancel_at_period_end,
@@ -201,30 +179,19 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
   let subscriptionDbId = inserted?.id;
 
   if (error) {
-    // Ya pagó. Si esto se diera por hecho, Stripe no reenviaría el evento y se
-    // quedaría sin acceso para siempre. La única violación de unicidad posible
-    // es la de `stripe_subscription_id`: la fila ya existe y sólo falta
-    // asegurar su primer pago.
+    // Ya pagó: el único duplicado posible es `stripe_subscription_id`, así que la fila ya existe.
     if (error.code !== UNIQUE_VIOLATION) {
       console.error("[webhook] subscription insert error:", error);
       throw new Error(`subscription insert failed: ${error.message}`);
     }
     subscriptionDbId = (await readSubscriptionId(supabase, stripeSubscriptionId)) ?? undefined;
   } else if (contact && subscription.status !== "canceled") {
-    // ANTES de registrar el pago a propósito: si el registro falla, el reintento
-    // entra por "ya existe" y no manda nada. Después, ese fallo la perdería.
+    // Antes de registrar el pago: si el registro falla, el reintento entra por "ya existe" y no lo mandaría.
     await sendWelcomeEmail({ to: contact.email, name: contact.name });
   }
 
-  // G4: registrar el primer invoice AQUÍ (el evento que tiene la metadata y crea
-  // la sub), no en invoice.paid. Stripe emite invoice.paid ~1s ANTES que
-  // checkout.session.completed, así que el handler de invoice.paid no encuentra
-  // la fila todavía. recordInvoice es idempotente (upsert), de modo que el
-  // invoice.paid que llega en paralelo no duplica.
-  //
-  // SÓLO el primero. Si este evento se repite tarde, la última factura puede ser
-  // una renovación: registrada aquí parecería ya procesada, y su mes no se
-  // contaría nunca.
+  // El primer invoice se registra aquí: `invoice.paid` suele llegar antes y aún no encuentra la fila.
+  // Sólo el primero: una renovación registrada aquí no se contaría nunca.
   const latest = subscription.latest_invoice;
   if (
     latest &&
@@ -246,11 +213,8 @@ function getSubscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
 }
 
 export async function handleInvoicePaid(invoice: Stripe.Invoice) {
-  // First invoice (subscription_create): RED DE SEGURIDAD. Stripe normalmente emite
-  // invoice.paid ANTES que checkout.session.completed, así que la fila de la sub aún
-  // no existe y el registro primario del primer invoice lo hace handleCheckoutCompleted
-  // (que tiene la metadata). Aquí solo registramos si la sub YA existe (orden inverso),
-  // de forma idempotente. No encontrarla en este punto es esperado, no un error.
+  // Primer invoice: red de seguridad por si la suscripción ya existe. Normalmente lo registra el
+  // checkout, así que no encontrarla aquí es lo esperado.
   if (invoice.billing_reason === "subscription_create") {
     const subscriptionId = getSubscriptionIdFromInvoice(invoice);
     if (!subscriptionId) {
@@ -260,8 +224,6 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
     const supabase = createServiceClient();
     const subscriptionDbId = await readSubscriptionId(supabase, subscriptionId);
     if (subscriptionDbId) await recordInvoice(invoice, subscriptionDbId);
-    // else: la sub aún no existe; checkout.session.completed registrará el primer
-    // invoice. No se loguea como error para no generar falsas alarmas en cada alta.
     return;
   }
 
@@ -304,17 +266,8 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
   };
   const sub = rawSub as SubWithVariant;
 
-  // ¿YA ESTÁ REGISTRADA? Una repetida se cuenta abajo como un mes nuevo, y en
-  // el mes 5 de 6 eso programaba en Stripe el fin del plazo: la cliente perdía
-  // el mes 6 y quedaba registrada como baja. Cualquier repetida, no sólo la del
-  // mes 5. Aquí sólo se LEE; quien decide si una factura cuenta sigue siendo
-  // `record_invoice_and_advance`.
-  //
-  // Va DESPUÉS de leer la suscripción, y el orden importa: con dos copias a la
-  // vez, preguntar primero deja un hueco en el que la otra copia registra y
-  // avanza; ésta no habría visto la factura y leería el mes ya avanzado. En
-  // este orden, si se leyó el mes avanzado, la factura ya se ve: se escriben en
-  // la misma transacción.
+  // ¿Ya está registrada? Una repetida contaría como mes nuevo y podría terminar el plan antes.
+  // Va después de leer la suscripción: en el otro orden, una copia paralela podría avanzar entre ambas lecturas.
   const { data: recorded, error: lookupError } = await supabase
     .from("invoices")
     .select("id")
@@ -336,31 +289,15 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
     program?.duration_months ?? null
   );
 
-  // El avance se CALCULA aquí, con la lógica probada de `ladder.ts`, y se
-  // APLICA abajo en la misma transacción que registra la factura.
-  // Va antes de hablar con Stripe porque puede fallar: así un fallo de lectura
-  // no deja el fin programado sin `completed_at`, que se ve como una baja.
+  // Se calcula antes de hablar con Stripe: un fallo de lectura no deja el fin programado sin `completed_at`.
   const position = await nextContentPosition(supabase, sub, {
     billing_model: program?.billing_model ?? "rolling_monthly",
     duration_months: program?.duration_months ?? null,
   });
 
-  // L2c — el final de un plazo fijo. Los precios son mensuales
-  // recurrentes, así que sin esta llamada a una cliente de CuarentaMás se le
-  // cobraba el mes 7, el 8 y los siguientes contra un contenido que se acabó en
-  // el 6: cobrar por un servicio que no se presta.
-  //
-  // `cancel_at_period_end` y no una cancelación inmediata: el mes 6 ya está
-  // pagado y se juega entero. Y va ANTES de registrar la factura a propósito
-  // (regla 16) —es idempotente en Stripe, ponerla dos veces es un no-op—,
-  // porque puesta después un fallo aquí sería definitivo: el reintento
-  // encontraría la factura ya registrada, volvería sin hacer nada, y la
-  // cancelación no se programaría nunca. Por lo mismo es seguro salir arriba
-  // con una factura registrada: si le tocaba programar el fin, ya lo hizo.
-  // Ya programada: no se vuelve a llamar. Otra factura después de que el
-  // periodo acabara pegaría contra una suscripción ya cancelada, Stripe
-  // devolvería 400, el handler relanzaría y ese evento no podría volver a
-  // responder 200 nunca.
+  // Fin de un plazo fijo: sin esto se cobrarían los meses 7, 8… `cancel_at_period_end` porque el mes 6
+  // ya está pagado. Va antes de registrar la factura (regla 16), y sólo si no está ya programada:
+  // contra una suscripción cancelada, Stripe devolvería 400 en cada reintento.
   const alreadyScheduled = !!(sub as SubWithVariant & { completed_at?: string | null }).completed_at;
   if (shouldComplete && !alreadyScheduled) {
     try {
@@ -371,28 +308,9 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
     }
   }
 
-  // GUARDA DE IDEMPOTENCIA Y AVANCE, EN UNA SOLA TRANSACCIÓN (023, D16).
-  // Antes eran dos escrituras con su propio commit, y la guarda es "la factura
-  // se registró ahora": un fallo del avance dejaba la factura registrada y cada
-  // reintento de Stripe se paraba en la guarda — el mes cobrado sin avanzar,
-  // para siempre. Ahora, si el avance no se aplica, la factura tampoco queda.
-  //
-  // - `false`: otra copia la registró desde que se preguntó arriba. Nada que
-  //   contar.
-  // - error: no se escribió NADA (ni la factura). Se relanza, la ruta responde
-  //   500 y Stripe reintenta desde el estado actual. Incluye la guarda
-  //   optimista: dos `invoice.paid` DISTINTAS de la misma suscripción en
-  //   paralelo leerían el mismo `content_ordinal`; la segunda no encuentra la
-  //   fila como la leyó, y su reintento avanza un paso más desde la nueva.
-  //
-  // `program_variant_id` NO se pasa: es lo que compró y su vínculo con el
-  // precio de Stripe; el peldaño en el que entrena es `content_variant_id`.
-  // `p_complete` sella que la completion queda PROGRAMADA escribiendo
-  // `completed_at` y `cancel_at_period_end` juntos —`completed_at` a solas no
-  // significa "no habrá más cobros" y los lectores exigen las dos—. El `status`
-  // tampoco se pasa: es lo que retira el contenido, y escribirlo ahora le
-  // quitaría a la cliente el mes que acaba de pagar. Lo escribe el borrado, al
-  // terminar el periodo (Decisión 1, enmendada).
+  // Registra la factura y avanza en una sola transacción (migración 023): si el avance falla, la
+  // factura tampoco queda y Stripe reintenta. `false` = otra copia ya la registró.
+  // No se pasan `program_variant_id` (lo comprado) ni `status` (lo escribe el borrado al terminar el periodo).
   const record = invoiceRecord(invoice);
   // keep: rpc tipado en el CLIENTE, no en el método — `Functions` de types.ts
   // se queda vacío (regla 10) y sacar `supabase.rpc` lo desligaría de `this`.
@@ -427,22 +345,14 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
   }
 }
 
-/**
- * Registra el PRIMER invoice de una suscripción (checkout y la red de
- * seguridad de `subscription_create`). No avanza nada: el checkout ya siembra
- * `months_elapsed: 1` y el puntero inicial. Las renovaciones no pasan por aquí,
- * sino por `record_invoice_and_advance`, que registra y avanza en una sola
- * transacción.
- */
+/** Registra el primer invoice (checkout y red de seguridad). Las renovaciones van por `record_invoice_and_advance`. */
 async function recordInvoice(
   invoice: Stripe.Invoice,
   subscriptionDbId?: string
 ): Promise<void> {
   if (!subscriptionDbId) return;
   const supabase = createServiceClient();
-  // Idempotente: checkout.session.completed e invoice.paid pueden intentar registrar
-  // el mismo primer invoice; la constraint UNIQUE stripe_invoice_id + ignoreDuplicates
-  // evita duplicados y errores en la carrera de eventos (G4).
+  // Idempotente: checkout e invoice.paid pueden registrar el mismo primer invoice.
   const { error } = await supabase
     .from("invoices")
     .upsert(
@@ -451,25 +361,16 @@ async function recordInvoice(
     );
 
   if (error) {
-    // Se relanza a propósito: la ruta responde 500 y Stripe reintenta. El
-    // reintento es seguro porque el upsert es idempotente.
+    // Se relanza: Stripe reintenta, y el upsert es idempotente.
     console.error("[webhook] invoice upsert error:", error);
     throw new Error(`invoice upsert failed: ${error.message}`);
   }
 }
 
 /**
- * El currículo de una variante: sus posiciones tal como están AHORA.
- *
- * A diferencia de los lectores del portal, NO filtra por `program_series
- * .published`. Es deliberado: el puntero recorre el currículo que Aura ha
- * montado, y una serie sin publicar es un estado de edición transitorio, no un
- * hueco permanente. Saltársela dejaría a la cliente pasada de largo cuando Aura
- * publique; pararse en ella sólo deja el día vacío hasta que lo haga. La señal
- * de agotamiento de contenido del admin es la que avisa a tiempo.
- *
- * Lanza si no se pudo leer. Un currículo sin leer no es un currículo vacío: por
- * vacío, la posición se congela y la cliente paga un mes que repite.
+ * El currículo de una variante, tal como está ahora. No filtra `published`: una serie sin publicar
+ * es edición en curso, y saltarla dejaría atrás a la cliente. Lanza si no se pudo leer: vacío
+ * congelaría la posición.
  */
 async function readCurriculum(
   supabase: ServiceClient,
@@ -495,13 +396,8 @@ async function readCurriculum(
 }
 
 /**
- * La posición de contenido tras cobrar un mes.
- *
- * Lee el currículo EN ESTE MOMENTO —nunca un conteo guardado— para que publicar
- * una serie nueva no reordene a nadie: cada cliente avanza un paso desde donde
- * está. Devuelve `null` si la suscripción no tiene puntero ni variante que
- * sustituirlo, en cuyo caso el mes avanza igual y el contenido se queda como
- * estaba. Si algo no se pudo leer, lanza: todavía no se ha registrado nada.
+ * La posición tras cobrar un mes, con el currículo leído ahora. `null` sin puntero ni variante.
+ * Lanza si algo no se pudo leer.
  */
 async function nextContentPosition(
   supabase: ServiceClient,
@@ -551,9 +447,7 @@ async function nextContentPosition(
         ? "fixed_term_monthly"
         : "rolling_monthly",
     durationMonths: program.duration_months,
-    // El valor guardado, ANTES de contar esta factura: es la convención que
-    // espera `advanceLadderPosition` y de la que depende que una CuarentaMás vea
-    // su sexto mes en vez de congelarse en el quinto.
+    // El valor guardado, antes de contar esta factura (la convención de `advanceLadderPosition`).
     monthsElapsed: sub.months_elapsed,
   });
 }
@@ -584,23 +478,11 @@ async function readLocalSubscription(
 
 export async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
   const supabase = createServiceClient();
-  // Re-source the billing period from subscription items (Stripe API 2026+) so renewals stay fresh.
   const { current_period_start, current_period_end } = readPeriod(subscription);
 
-  // Terminar no se espeja como cancelar. Stripe emite `updated` con estado
-  // `canceled` A LA VEZ que el borrado, y el orden de entrega no está
-  // garantizado: si llega primero, la fila todavía está en `active` con
-  // `completed_at`, y copiar el estado a ciegas grabaría que se fue quien en
-  // realidad terminó —y le quitaría el portal graduado— hasta que llegase el
-  // borrado, o para siempre si no llega.
-  //
-  // La guarda es lo más estrecha posible a propósito: sólo bloquea el
-  // `canceled` sobre una fila que está terminando. Los demás estados se siguen
-  // espejando durante el último mes, que sigue siendo un mes normal.
-  //
-  // Un fallo de lectura o de escritura aquí NO lanza, a diferencia de los demás
-  // handlers: este evento es una foto, y reintentar una vieja podría pisar otra
-  // más nueva. Pendiente de decidir (D44).
+  // `canceled` puede llegar antes que el borrado: sobre una fila que está terminando no se copia,
+  // para no registrar como baja a quien terminó. Los fallos no lanzan: el evento es una foto, y
+  // reintentar uno viejo podría pisar otro más nuevo (D44).
   const { local } = await readLocalSubscription(supabase, subscription.id);
   const isCompleted =
     local?.status === "completed" ||
@@ -616,16 +498,10 @@ export async function handleSubscriptionUpdated(subscription: Stripe.Subscriptio
       ...(isCompleted
         ? {}
         : {
-            // keep: Stripe Subscription.Status includes statuses ("incomplete", "incomplete_expired")
-            // not in our SubscriptionStatus union; mapping via cast as the DB stores them as-is.
+            // keep: Stripe's status union is wider than ours; the DB stores the value as-is.
             status: subscription.status as import("@/lib/supabase/types").SubscriptionStatus,
           }),
-      // La bandera NO se baja mientras la fila lleve `completed_at`: es una de
-      // las dos señales de las que depende el veredicto del borrado, y
-      // espejarla a ciegas desde Stripe (un evento que la reporte en false, o
-      // una edición manual en el dashboard) volvería a partir en dos el estado
-      // que la derivación única existe para juntar — y grabaría que se fue
-      // quien terminó.
+      // La bandera no se baja mientras haya `completed_at`: el borrado depende de las dos señales.
       ...(local?.completed_at && !subscription.cancel_at_period_end
         ? {}
         : { cancel_at_period_end: subscription.cancel_at_period_end }),
@@ -640,12 +516,8 @@ export async function handleSubscriptionUpdated(subscription: Stripe.Subscriptio
 export async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
   const supabase = createServiceClient();
 
-  // L2c — hay DOS finales, y este handler es quien los distingue. Una
-  // suscripción que traía `completed_at` llegó aquí porque su plazo terminó y
-  // la cancelación estaba programada: eso es haber TERMINADO. Cualquier otra es
-  // una baja. Escribir `canceled` sin mirar —como antes— dejaba grabado que se
-  // fue quien en realidad acabó, y le quitaba el portal graduado. Sin poder leer
-  // la fila no se sabe cuál de los dos es: se lanza y Stripe reintenta.
+  // Dos finales: con el final programado es `completed`; si no, baja. Sin poder leer la fila se
+  // lanza, y Stripe reintenta.
   const { local, readError } = await readLocalSubscription(supabase, subscription.id);
   if (readError) {
     console.error("[webhook] subscription.deleted: read error", subscription.id, readError);
@@ -666,31 +538,22 @@ export async function handleSubscriptionDeleted(subscription: Stripe.Subscriptio
 
   const subRow = local ? { id: local.id, profile_id: local.profile_id } : null;
 
-  // Se relanza en vez de tragárselo. Mientras la migración 017 no esté
-  // aplicada, el CHECK de `status` rechaza `completed`: tragado, la fila se
-  // queda en `active` con la suscripción ya cancelada en Stripe y la cliente
-  // conserva TODO el contenido gratis y para siempre, sin que nada avise. Con
-  // el 500, Stripe reintenta y el handler es seguro ante reentregas.
+  // Se relanza: tragado, la fila quedaría `active` con la suscripción ya cancelada en Stripe.
   if (error) {
     console.error("[webhook] subscription.deleted error:", error);
     throw new Error(`subscription.deleted status write failed: ${error.message}`);
   }
 
-  // A9 — involuntary cancellation: dunning exhausted retries. Stripe tags why on
-  // the object itself. Voluntary deletions (cancellation_requested) already have
-  // a survey row from the portal flow, so we only auto-log payment failures here.
+  // Involuntary cancellation (dunning exhausted). Voluntary ones already have a survey row from the portal.
   const cancelReason = subscription.cancellation_details?.reason;
-  // Quien terminó no se da de baja, ni siquiera si el último cobro se disputó:
-  // graduada y "churn" a la vez sería un dato de baja falso.
+  // Quien terminó no cuenta como baja, aunque se disputara el último cobro.
   if (
     finalStatus !== "completed" &&
     (cancelReason === "payment_failed" || cancelReason === "payment_disputed") &&
     subRow
   ) {
     const row = subRow as { id: string; profile_id: string };
-    // Idempotent: Stripe can redeliver customer.subscription.deleted. A subscription
-    // is deleted once, so at most one involuntary row per subscription — skip if it
-    // already exists rather than double-logging churn.
+    // Idempotent: Stripe can redeliver this event; at most one involuntary row per subscription.
     const { data: existing } = await supabase
       .from("cancellation_surveys")
       .select("id")
@@ -708,10 +571,7 @@ export async function handleSubscriptionDeleted(subscription: Stripe.Subscriptio
     }
   }
 
-  // El correo de "tu suscripción terminó" lleva un CTA de Reactivar: mandárselo
-  // a quien acaba de COMPLETAR el programa es justo el marco que este cambio
-  // rechaza, y la invita a reactivar algo que la propia app le refusa. Su
-  // mensaje es el de la GraduatedCard.
+  // Quien completó no recibe el correo de "terminó", cuyo CTA es Reactivar.
   if (finalStatus !== "completed") {
     const contact = await getContactBySubscription(supabase, subscription.id);
     if (contact) await sendSubscriptionEndedEmail({ to: contact.email, name: contact.name });

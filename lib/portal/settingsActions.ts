@@ -14,10 +14,7 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 const GENERIC_ERROR = "No se pudo guardar. Intenta más tarde.";
 
 const cancelInputSchema = z.object({
-  // Derivado, no recopiado: la lista vive UNA vez en `CLIENT_FACING_REASONS`.
-  // Escrita a mano aquí era la tercera copia del mismo enum —modal, esquema y
-  // CHECK— y D19 tuvo que tocar las tres para agregar un motivo. `pago_fallido`
-  // y `prefiero_no_decir` se quedan fuera por construcción: no están en la lista de origen.
+  // Derivado de `CLIENT_FACING_REASONS` (regla 8).
   reason: z.enum(CLIENT_FACING_REASONS).optional(),
   detail: z.string().max(200).optional(),
 });
@@ -30,8 +27,7 @@ type OwnedSub = {
   cancel_at_period_end: boolean | null;
 };
 
-/** Resolve the caller's cancelable subscription from getUser() — never trust a
- *  client-sent id (INP-4/EDGE-5). Returns null if none is eligible. */
+/** The caller's cancelable subscription, from getUser(); never a client-sent id. */
 async function getOwnedCancelableSub(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string
@@ -43,16 +39,9 @@ async function getOwnedCancelableSub(
     .in("status", ELIGIBLE_STATUSES)
     .order("enrollment_date", { ascending: false });
 
-  // El filtro se hace aquí y NO en SQL con `completed_at is null`: esa columna
-  // a solas no prueba que haya una cancelación programada (L2b la escribía sin
-  // cancelar nada), y descartar por ella dejaba a una cliente con una fila
-  // vieja cobrando y sin forma de pararlo desde el portal. Se descarta sólo lo
-  // que de verdad está terminando, y así una CuarentaMás en su último mes no
-  // le secuestra la acción a una Extra que sí paga.
+  // No se filtra en SQL por `completed_at`, que solo no prueba que el final esté programado.
   const rows = (data as OwnedSub[] | null) ?? [];
-  // Se PREFIERE la que no está terminando, pero si no hay otra se devuelve la
-  // que sí: así las guardas de abajo llegan a ejecutarse y la cliente lee por
-  // qué no puede, en vez del genérico "no tienes ninguna suscripción".
+  // Se prefiere la que no termina; si no hay otra se devuelve igual, para que las guardas digan por qué no.
   const usable = rows.find(
     (r) => !isCompletionScheduled({ completedAt: r.completed_at, cancelAtPeriodEnd: r.cancel_at_period_end })
   );
@@ -79,10 +68,7 @@ export async function cancelSubscription(input: { reason?: string; detail?: stri
   const sub = await getOwnedCancelableSub(supabase, user.id);
   if (!sub) return { ok: false, error: "No tienes una suscripción activa que cancelar." };
 
-  // Simétrico al de `reactivateSubscription`: una suscripción que ya está
-  // terminando no se cancela. Su cancelación en Stripe ya está programada, así
-  // que lo único que añadiría es una fila de encuesta "voluntary" para una
-  // cliente que TERMINÓ en vez de irse — dato de baja falseado.
+  // Una suscripción que ya termina no se cancela: sólo falsearía una encuesta de baja.
   if (isCompletionScheduled({ completedAt: sub.completed_at, cancelAtPeriodEnd: sub.cancel_at_period_end })) {
     return { ok: false, error: "Tu programa ya está por terminar; no hay nada que cancelar." };
   }
@@ -98,20 +84,9 @@ export async function cancelSubscription(input: { reason?: string; detail?: stri
   // Optimistic local mirror; handleSubscriptionUpdated remains the source of truth.
   await supabase.from("subscriptions").update({ cancel_at_period_end: true }).eq("id", sub.id);
 
-  // Record the survey (best-effort telemetry). A failure here must not fail the
-  // cancellation, which already succeeded — so no orphan survey row can exist for
-  // a cancellation that didn't happen.
-  //
-  // OJO, ése es el precio de tragarse el error: si el valor no está en el CHECK
-  // de `cancellation_surveys.reason`, el insert se rechaza y la fila se pierde
-  // EN SILENCIO —ni el cliente, ni Aura, ni CI ven nada—. Por eso la migración
-  // que agrega un motivo va SIEMPRE antes que el código que lo nombra (D19,
-  // migración 019). No "arregles" esto propagando el error: lo correcto es no
-  // desplegar un valor que la base no acepta.
-  //
-  // D19 — sin razón, `prefiero_no_decir` y no "otro": confirmar sin elegir nada
-  // ES no querer decirlo. Guardarlo como "Otro" mezclaba a quien declinaba con
-  // quien daba un motivo fuera de la lista, y son respuestas opuestas.
+  // Encuesta best-effort: su fallo no deshace la cancelación. Se pierde en silencio si el motivo no
+  // está en el CHECK, así que la migración de un motivo nuevo va siempre antes que el código.
+  // Sin motivo se guarda `prefiero_no_decir`, no "otro".
   const { error: insertError } = await supabase.from("cancellation_surveys").insert({
     profile_id: user.id,
     subscription_id: sub.id,
@@ -133,11 +108,7 @@ export async function reactivateSubscription(): Promise<ActionResult> {
   const sub = await getOwnedCancelableSub(supabase, user.id);
   if (!sub) return { ok: false, error: GENERIC_ERROR };
 
-  // L2c — una suscripción con la completion ya programada NO se reactiva. Está
-  // en su último mes de plazo fijo: quitarle `cancel_at_period_end` en Stripe le
-  // cobraría un mes 7 contra un programa que no lo tiene. La pantalla ya no
-  // ofrece el botón, pero esconder un botón no es una comprobación: la acción es
-  // invocable por sí sola.
+  // Con el final programado no se reactiva (cobraría un mes 7). La pantalla no ofrece el botón, pero la acción es invocable.
   if (isCompletionScheduled({ completedAt: sub.completed_at, cancelAtPeriodEnd: sub.cancel_at_period_end })) {
     return { ok: false, error: "Tu programa ya terminó y no se puede reactivar." };
   }

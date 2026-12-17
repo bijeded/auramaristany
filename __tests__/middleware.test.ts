@@ -191,10 +191,7 @@ describe("getRedirectPath", () => {
   });
 });
 
-// L2c — portal graduado. Una cliente que TERMINÓ su programa conserva lo que
-// ganó (su cuenta, sus pagos, su historial y sus fotos) y pierde lo que estaba
-// pagando (contenido nuevo). Ni la echamos del portal ni le seguimos sirviendo
-// entrenamientos.
+// Una graduada conserva cuenta, pagos, historial y fotos, pero no contenido nuevo.
 describe("getRedirectPath — acceso graduado (status completed)", () => {
   const graduated = {
     hasSession: true,
@@ -228,9 +225,7 @@ describe("getRedirectPath — acceso graduado (status completed)", () => {
     }
   );
 
-  // La lista es de permitidos, no de prohibidos: una ruta de contenido nueva
-  // nace cerrada para la graduada en vez de quedar abierta hasta que alguien
-  // se acuerde de añadirla.
+  // Lista de permitidos: una ruta nueva nace cerrada.
   it("una ruta de portal futura y desconocida queda cerrada por defecto", () => {
     expect(getRedirectPath({ ...graduated, pathname: "/portal/nueva-seccion" })).toBe(
       "/portal/settings"
@@ -267,8 +262,6 @@ describe("getRedirectPath — acceso graduado (status completed)", () => {
     expect(getRedirectPath({ ...graduated, pathname: "/admin/clients" })).toBe("/portal/settings");
   });
 
-  // Quien paga no cambia en nada: el nivel graduado sólo se aplica cuando NO
-  // hay una suscripción que pague.
   it("quien paga no se ve afectada aunque arrastre una suscripción terminada", () => {
     expect(
       getRedirectPath({
@@ -310,17 +303,14 @@ describe("graduatedMayReachRoute", () => {
     expect(graduatedMayReachRoute("/portal/pilares/abc")).toBe(false);
   });
 
-  // Un prefijo permitido no puede convertirse en la llave de todo lo demás.
-  // Hoy Next no resuelve los segmentos de punto, así que esto no es explotable;
-  // la lista de permitidos no debería depender de que siga siendo así.
+  // La lista de permitidos no debe depender de cómo normalice Next.
   it("rechaza segmentos de punto y rutas escapadas en vez de confiar en el router", () => {
     expect(graduatedMayReachRoute("/portal/settings/../today")).toBe(false);
     expect(graduatedMayReachRoute("/portal/settings/../../admin/clients")).toBe(false);
     expect(graduatedMayReachRoute("/portal/%74oday")).toBe(false);
     expect(graduatedMayReachRoute("/portal/settings/..%2ftoday")).toBe(false);
     expect(graduatedMayReachRoute("/portal/%ZZ")).toBe(false);
-    // Con una sola pasada, `%252e%252e` se queda en `%2e%2e`: no parece un
-    // segmento de punto y colaba bajo un prefijo permitido.
+    // Con una sola pasada, `%252e%252e` quedaba en `%2e%2e` y colaba.
     expect(graduatedMayReachRoute("/portal/settings/%252e%252e/today")).toBe(false);
     expect(graduatedMayReachRoute("/portal/history/%2e%2e/today")).toBe(false);
   });
@@ -332,9 +322,7 @@ describe("graduatedMayReachRoute", () => {
 });
 
 describe("graduatedNavItems", () => {
-  // Se filtra por href, no por posición: con índices, reordenar la barra —el
-  // tipo de edición que más recibe— le devolvería "Hoy" a la graduada sin que
-  // ninguna prueba se enterara.
+  // Por href, no por posición: reordenar la barra devolvería "Hoy".
   it("deja sólo las pestañas que la graduada puede abrir", () => {
     const items = graduatedNavItems([
       { href: "/portal/today" },
@@ -356,9 +344,7 @@ describe("graduatedNavItems", () => {
 });
 
 describe("getRedirectPath — saneado de la ruta", () => {
-  // Una puerta que se abre escribiendo dos barras no debería existir: sin
-  // colapsarlas, `//portal/today` no empieza por "/portal" y se saltaba TODAS
-  // las reglas, no sólo la de la graduada.
+  // `//portal/today` no empieza por "/portal" y se saltaba todas las reglas.
   it("las barras repetidas no saltan las reglas", () => {
     expect(
       getRedirectPath({

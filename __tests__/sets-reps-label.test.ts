@@ -4,9 +4,7 @@ import { describeTarget, logTarget, repsPlaceholder } from "@/lib/content/sets-r
 const counted = (sets: number, reps: string) => ({ sets, reps });
 const timed = (work_seconds: number, reps = "12") => ({ sets: 3, reps, work_seconds });
 
-// A14 — Target volume names its units: "4 series × 12 repeticiones".
-// `sets` is a number; `reps` is free text authored by Aura, so the noun is
-// appended only when the value is actually a repetition count.
+// `reps` is free text: the noun is added only to an actual repetition count.
 describe("describeTarget — counted", () => {
   it.each([
     ["a fixed repetition count", 4, "12", "4 series × 12 repeticiones"],

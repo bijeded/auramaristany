@@ -7,12 +7,9 @@ import { Color } from "@tiptap/extension-color";
 import { Highlight } from "@tiptap/extension-highlight";
 import { sanitizeRichText } from "@/lib/admin/sanitize-html";
 
-// A8 regresión — pipeline real: el navegador normaliza hex → rgb() al serializar,
-// y el sanitizer debe dejar pasar esa forma (bug: portal sin colores).
-//
-// Cada editor se destruye al terminar su prueba: uno vivo deja un timer de
-// DOMObserver de ProseMirror que puede dispararse después de que jsdom se
-// desmonta ("document is not defined") y tumbar CI con todas las pruebas en verde.
+// Regresión: el navegador serializa el hex como rgb() y el sanitizer debe aceptarlo.
+// Cada editor se destruye al terminar: uno vivo deja un timer de ProseMirror que puede tumbar CI
+// después de que jsdom se desmonta.
 const editors: Editor[] = [];
 
 function makeEditor(content = "<p>hola mundo</p>") {

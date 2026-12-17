@@ -2,11 +2,7 @@
 import { useState } from "react";
 import Script from "next/script";
 
-/**
- * Embed inline de Calendly. Carga widget.js de Calendly y monta el widget
- * sobre el `data-url` (con el email del cliente pre-llenado). Muestra un
- * esqueleto hasta que el script está listo (sin spinner, según diseño).
- */
+/** Embed inline de Calendly con el email prellenado; esqueleto hasta que carga el script. */
 export function BookingEmbed({ calendlyUrl, email }: { calendlyUrl: string; email: string }) {
   const [ready, setReady] = useState(false);
 

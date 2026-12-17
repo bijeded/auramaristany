@@ -1,5 +1,4 @@
-// Qué enseña "Hoy". La única decisión de qué tiene contenido, en qué orden y con
-// qué nombre: las páginas y los enlaces la consultan, no la repiten.
+// Qué enseña "Hoy": la única decisión de qué tiene contenido, en qué orden y con qué nombre.
 import type { TodayContent } from "./queries";
 import type { PillarWithBlocks } from "./pillars";
 import { PILLARS, programHasPillars } from "./pillar-list";

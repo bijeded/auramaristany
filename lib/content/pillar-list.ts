@@ -1,11 +1,6 @@
-// Los pilares del mes: cuáles existen, en qué orden y qué programas los llevan.
-// Lo comparten el admin y el portal.
+// Los pilares del mes, en orden, y qué programas los llevan. Lo comparten admin y portal.
 
-/**
- * Las claves son las del CHECK de `program_series_pillars.pillar_key`
- * (migración 004). El orden de esta lista es EL orden de los pilares: la columna
- * `sort_order` existe, pero nada la escribe.
- */
+/** Las claves del CHECK de `program_series_pillars.pillar_key`. Esta lista fija el orden: nada escribe `sort_order`. */
 export const PILLARS = [
   { key: "alimentacion", name: "Alimentación con intención" },
   { key: "autoconocimiento", name: "Autoconocimiento" },

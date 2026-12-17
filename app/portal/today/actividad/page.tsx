@@ -18,8 +18,7 @@ export default async function ActivityPage() {
   if (!user) redirect("/auth/login");
 
   const content = await getTodayContent(user.id);
-  // Sin pilares, el entrenamiento vive en Hoy. Y si cambió el día y el nuevo no
-  // tiene actividad, "Ver el de hoy" refresca esta página y acaba también en Hoy.
+  // Sin pilares, el entrenamiento vive en Hoy; si el día cambió y no hay actividad, también.
   if (!hasActivity(content) || !programHasPillars(content.programSlug)) redirect(TODAY_PATH);
 
   return (

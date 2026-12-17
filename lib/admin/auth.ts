@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 
 export type AdminDecision = { ok: true } | { ok: false; error: string };
 
-// Decisión pura (testeable) separada del wiring de Supabase.
 export function decideAdminAccess(
   user: { id: string } | null,
   role: string | null | undefined

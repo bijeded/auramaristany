@@ -27,8 +27,7 @@ describe("middleware matcher", () => {
     expect(matches("/api/cron/purge-messages")).toBe(false);
   });
   it("excluye api/cron/automated-messages (A4)", () => {
-    // Sin sesión de usuario: si el middleware lo cubriera, el cron recibiría un
-    // redirect a /auth/login en vez de ejecutarse.
+    // Sin sesión: cubierto por el middleware, el cron recibiría un redirect.
     expect(matches("/api/cron/automated-messages")).toBe(false);
   });
   it("sigue cubriendo otras rutas api (p.ej. portal/progress)", () => {

@@ -1,14 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// ─── Fake Supabase ──────────────────────────────────────────────────
-// Registra TODA escritura, no sólo la que esperamos: el defecto que este test
-// vigila es precisamente que el orden se guarde a trozos, así que un `update`
-// por pregunta tiene que ser visible aquí para poder fallar.
+// Fake Supabase: registra toda escritura, para que un `update` por pregunta haga fallar el test.
 const calls: { op: string; table?: string; fn?: string; args?: unknown }[] = [];
 let rpcError: { code: string; message: string } | null = null;
 let adminOk = true;
-// Cuántas filas dice la base que tocó. `null` = "una por par", el caso sano;
-// los tests del desajuste lo fijan a mano.
+// Filas que dice tocar la base; `null` = una por par.
 let rpcRowsUpdated: number | null = null;
 
 const fakeSupabase = {
@@ -20,10 +16,7 @@ const fakeSupabase = {
       },
     }),
   }),
-  // Función normal, NO arrow, y comprueba su receptor a propósito. supabase-js
-  // lee `this.rest` dentro de rpc, así que sacar el método a una variable lo
-  // rompe en producción mientras compila y pasa los tests. Un fake con arrow
-  // function nunca puede fallar por eso: no mira `this`.
+  // Función normal, no arrow, y comprueba su receptor: supabase-js lee `this.rest` (regla 10).
   rpc(this: unknown, fn: string, args: unknown) {
     if (this !== fakeSupabase) {
       calls.push({ op: "rpc-sin-receptor", fn });
@@ -33,10 +26,7 @@ const fakeSupabase = {
       });
     }
     calls.push({ op: "rpc", fn, args });
-    // La función de la base deduce ella misma cuántas filas espera tocar y
-    // levanta si no coinciden, deshaciendo la llamada entera. El fake imita
-    // eso: desajuste ⇒ error, nunca "ok con conteo raro", porque ese estado no
-    // existe del otro lado.
+    // Como la función real: un desajuste es un error, nunca un "ok".
     const { payload } = args as { payload: unknown[] };
     const touched = rpcRowsUpdated ?? payload.length;
     if (rpcError) return Promise.resolve({ data: null, error: rpcError });
@@ -78,8 +68,7 @@ describe("reorderQuestions", () => {
     // Act
     const r = await reorderQuestions([A, B, C]);
 
-    // Assert — una escritura, no una por pregunta. Con el bucle anterior esto
-    // veía tres `update` y ningún `rpc`.
+    // Assert — una escritura, no una por pregunta.
     expect(r.error).toBeUndefined();
     expect(calls.filter((c) => c.op === "update")).toHaveLength(0);
     expect(calls.filter((c) => c.op === "rpc")).toHaveLength(1);
@@ -101,9 +90,7 @@ describe("reorderQuestions", () => {
     });
   });
 
-  // El smoke de D18 falló exactamente aquí: el action sacaba `supabase.rpc` a
-  // una variable, y supabase-js lee `this.rest` dentro del método. tsc, lint,
-  // 641 tests y el build pasaron; en el navegador daba 500.
+  // Sacar `supabase.rpc` a una variable compila y pasa los tests, y da 500 en el navegador.
   it("llama a rpc COMO MÉTODO del cliente, sin perder el receptor", async () => {
     // Act
     const r = await reorderQuestions([A, B]);
@@ -122,8 +109,6 @@ describe("reorderQuestions", () => {
     expect(calls).toHaveLength(0);
   });
 
-  // Un server action es un endpoint: lo que llega del navegador se valida aquí,
-  // no se confía por venir del propio componente.
   it("rechaza ids que no son uuid sin tocar la base", async () => {
     // Act
     const r = await reorderQuestions(["no-soy-un-uuid", B]);
@@ -160,11 +145,7 @@ describe("reorderQuestions", () => {
     expect(r.error).not.toContain("does not exist");
   });
 
-  // Sin esta comprobación la acción devolvía éxito aunque la escritura no
-  // hubiera tocado todo: la admin veía su orden nuevo pintado y al recargar
-  // volvía el viejo. Pasa si una pregunta se borró en otra pestaña, si va
-  // repetida, o si RLS la filtra. Vive DENTRO de la función para que el update
-  // se deshaga: "error" tiene que seguir significando "no se escribió nada".
+  // Si no tocó todas, falla dentro de la función y se deshace: "error" significa "no se escribió nada".
   it("si no se actualizaron todas las preguntas, falla en vez de mentir", async () => {
     // Arrange — se piden 3, la base sólo tocó 2
     rpcRowsUpdated = 2;
@@ -194,8 +175,7 @@ describe("reorderQuestions", () => {
     // Act
     const r = await reorderQuestions([A, B]);
 
-    // Assert — la autorización sigue siendo de requireAdmin; esta tarea cambia
-    // cómo se escribe, no quién puede escribir.
+    // Assert — la autorización sigue siendo de requireAdmin.
     expect(r.error).toBe("No autorizado.");
     expect(calls).toHaveLength(0);
   });

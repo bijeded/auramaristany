@@ -1,32 +1,11 @@
 // __tests__/day-clone.test.ts
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// ---------------------------------------------------------------------------
-// Fake in-memory DB
-// ---------------------------------------------------------------------------
 let dayRows: Record<string, unknown>[] = [];
 let blockRows: Record<string, unknown>[] = [];
 const inserts: { table: string; payload: unknown }[] = [];
 
-// ---------------------------------------------------------------------------
-// Fake Supabase client
-//
-// Encadenamiento real de cloneDay / cloneWeek (leído de lib/admin/dayActions.ts):
-//
-// cloneDay:
-//   1. .from("program_days").select(...).eq("id", src).single()
-//   2. .from("program_day_blocks").select(...).eq("day_id", src).order("sort_order")
-//   3. .from("program_days").select("id").eq("series_id",...).eq("week_number",...).eq("day_of_week",...).maybeSingle()
-//   4. .from("program_days").insert({...}).select("id").single()
-//   5. .from("program_day_blocks").insert(...)     (sin select final)
-//
-// cloneWeek:
-//   .from("program_days").select("id,day_of_week").eq("series_id",...).eq("week_number",...) → Promise<{data}>
-//
-// deleteDay (pre-existente):
-//   .from("program_day_blocks").delete().eq("day_id", ...)
-//   .from("program_days").delete().eq("id", ...)
-// ---------------------------------------------------------------------------
+// Fake Supabase client: reproduce las cadenas de cloneDay, cloneWeek y deleteDay en lib/admin/dayActions.ts.
 
 function makeClient() {
   return {
@@ -119,9 +98,6 @@ beforeEach(() => {
   inserts.length = 0;
 });
 
-// ---------------------------------------------------------------------------
-// Tests — deleteDay (pre-existente)
-// ---------------------------------------------------------------------------
 describe("deleteDay", () => {
   it("deletes blocks then the day without error", async () => {
     const res = await deleteDay("d1");
@@ -129,9 +105,6 @@ describe("deleteDay", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Tests — cloneDay
-// ---------------------------------------------------------------------------
 describe("cloneDay", () => {
   it("returns error when source day not found", async () => {
     // dayRows = [] → .eq("id", "missing").single() devuelve null
@@ -172,9 +145,6 @@ describe("cloneDay", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Tests — cloneWeek
-// ---------------------------------------------------------------------------
 describe("cloneWeek", () => {
   it("returns error when source week has no days", async () => {
     // dayRows = [] → .eq("series_id",...).eq("week_number",...) devuelve []

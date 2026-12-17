@@ -35,14 +35,13 @@ export async function savePillarBlocks(pillarId: string, blocks: SaveBlockInput[
   const rows = blocks.map((b, i) => ({
     block_type: b.block_type,
     sort_order: i,
-    // content is Record<string,unknown> at the interface boundary; cast to Json for the DB insert.
     content: (
       b.block_type === "text" && typeof (b.content as { html?: unknown }).html === "string"
         ? { ...b.content, html: sanitizeRichText((b.content as { html: string }).html) }
         : b.content
     ) as Json,
   }));
-  // Borrar e insertar en UNA llamada (021), ver saveBlocks (D2).
+  // Borrar e insertar en una llamada (migración 021), como `saveBlocks`.
   // keep: rpc tipado en el CLIENTE, no en el método (regla 10).
   const client = supabase as unknown as {
     rpc: (fn: string, args: { p_pillar_id: string; p_blocks: typeof rows }) => Promise<{ error: { message: string } | null }>;

@@ -4,7 +4,7 @@ import { PortalHeader } from "./PortalHeader";
 import { NO_ACTIVITIES_LABEL, TODAY_PATH } from "@/lib/content/today-screen";
 import type { WeekCalendarRow } from "@/lib/content/queries";
 
-// "YYYY-MM-DD" → "Lun 22 jul" (T12:00:00 evita el corrimiento de día en UTC)
+// "YYYY-MM-DD" → "Lun 22 jul" (T12:00:00 evita el corrimiento de día).
 function formatRowDate(isoDate: string): string {
   const date = new Date(`${isoDate}T12:00:00`);
   const str = date.toLocaleDateString("es-MX", {

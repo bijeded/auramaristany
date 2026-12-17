@@ -27,14 +27,10 @@ const fakeSupabase = {
     return Promise.resolve({ data: null, error: rpcError });
   },
   from: (table: string) => ({
-    // Encadenable como el builder de Supabase: .eq().eq().maybeSingle(),
-    // .in(...) y también await directo sobre la cadena.
+    // Encadenable como el builder de Supabase: .eq().eq().maybeSingle(), .in(...) y await directo.
     select: (_cols: string) => {
       const rowsFor = (mode: "eq" | "in", inIds: string[] | null): unknown[] => {
-        // Las variantes se leen con .eq(program_id).in(id) para comprobar que
-        // pertenecen al programa. El fake FILTRA de verdad por esos ids: si
-        // devolviera siempre la lista entera, una variante ajena al programa
-        // pasaría el chequeo y el test no distinguiría "pertenece" de "existe".
+        // El fake filtra de verdad por ids: si no, no distinguiría "pertenece" de "existe".
         if (table === "program_variants") {
           return ownedVariants.filter((v) => !inIds || inIds.includes(v.id));
         }
@@ -105,14 +101,8 @@ import { ADMIN_GENERIC_ERROR } from "@/lib/admin/errors";
 type MapRow = { program_variant_id: string; series_id: string; ordinal: number };
 
 /**
- * Ids con la MISMA forma que los del catálogo real (`supabase/migrations/001`),
- * que están sembrados a mano y NO son uuid RFC 4122: el 3er grupo no lleva
- * versión y el 4º no lleva variante.
- *
- * Antes estos fixtures eran uuid v4 canónicos y por eso pasaban `.uuid()`
- * mientras cada id real la fallaba: los tests eran más conformes que la
- * producción, así que validaban una entrada que no existe. Si estos valores se
- * "arreglan" a v4, la suite deja de cubrir el caso que rompió el admin.
+ * Ids con la forma de los del catálogo, que NO son uuid RFC 4122. No "arreglarlos" a v4: la suite
+ * dejaría de cubrir el caso que rompió el admin (regla 4).
  */
 const V1 = "00000000-0000-0000-0002-000000000001";
 const V2 = "00000000-0000-0000-0002-000000000002";
@@ -168,9 +158,7 @@ describe("createSeries", () => {
   });
 
   it("no inserta ni borra con llamadas sueltas", async () => {
-    // Insertar la serie y luego el mapeo por separado, compensando con un
-    // delete, podía dejar una serie SIN variante si ese delete también
-    // fallaba: invisible e imposible de borrar desde el editor (D34).
+    // Serie y mapeo en una llamada: por separado podía quedar una serie sin variante.
     await createSeries(PROG_ID, {
       title: "T",
       description: null,
@@ -205,8 +193,6 @@ describe("createSeries", () => {
       mappings: [],
     });
 
-    // Sin variante no tiene posición: no es que quede inalcanzable, es que no
-    // se puede representar en ningún currículo.
     expect(result.error).toBe("Elige al menos una variante para esta serie.");
     expect(calls).toHaveLength(0);
     expect(rpcCalls).toHaveLength(0);
@@ -229,13 +215,9 @@ describe("createSeries", () => {
       mappings: [{ variantId: V1, ordinal: 2 }],
     });
 
-    // Nombra la variante concreta: "alguna de las variantes elegidas" no le
-    // dice a Aura qué corregir.
     expect(result.error).toBe(
       "CuarentaMás Esencial Principiante ya tiene un Mes 2."
     );
-    // Discriminador explícito: el modal lo pinta inline en el campo Mes #, sin
-    // buscar texto dentro del mensaje.
     expect(result.field).toBe("ordinal");
     // Sin compensación a mano: la transacción ya deshizo el insert de la serie.
     expect(writes()).toHaveLength(0);
@@ -256,10 +238,7 @@ describe("createSeries", () => {
   });
 
   it("acepta los ids sembrados a mano del catálogo, que no son uuid RFC 4122", async () => {
-    // Regresión de un fallo REAL detectado en el Preview: `z.string().uuid()`
-    // exige bits de versión/variante y los ids del catálogo no los tienen, así
-    // que rechazaba TODA creación, edición y borrado en el admin. Este es un id
-    // copiado literalmente de la BD de producción.
+    // Regresión: un id real de producción, que `z.string().uuid()` rechazaba.
     const REAL = "00000000-0000-0000-0002-000000000010"; // Strong & Fit Avanzado
     ownedVariants = [{ id: REAL }];
 
@@ -285,9 +264,7 @@ describe("createSeries", () => {
   });
 
   it("rechaza una variante que no pertenece al programa, sin escribir nada", async () => {
-    // La variante existe, pero es de OTRO programa: nada en la BD lo impide
-    // (el índice único es por variante), así que el chequeo tiene que estar
-    // aquí. Si se colara, las clientes de ese programa verían contenido ajeno.
+    // Existe, pero es de otro programa: nada en la base lo impide.
     const AJENA = "00000000-0000-0000-0002-000000000099";
 
     const result = await createSeries(PROG_ID, {
@@ -330,8 +307,7 @@ describe("updateSeries", () => {
   });
 
   it("no borra, inserta ni actualiza con llamadas sueltas", async () => {
-    // Borrar e insertar por separado era lo que dejaba la serie con CERO
-    // variantes si el insert fallaba tras un delete ya confirmado (D13).
+    // Borrar e insertar por separado podía dejar la serie sin variantes.
     await updateSeries(SERIES_ID, PROG_ID, {
       title: "T",
       description: null,
@@ -417,8 +393,7 @@ describe("updateSeries", () => {
 
 describe("deleteSeries", () => {
   it("borra los días antes que la serie: program_days.series_id no tiene cascade", async () => {
-    // Sin esto Postgres devuelve 23503 y NINGUNA serie con días se puede
-    // borrar — que tras la migración 015 son todas.
+    // Sin borrar los días primero, Postgres da 23503.
     seriesDays = [{ id: "d1" }, { id: "d2" }];
 
     const result = await deleteSeries(SERIES_ID, PROG_ID);
@@ -434,8 +409,7 @@ describe("deleteSeries", () => {
   });
 
   it("borra SÓLO los registros de esos días, nunca todos", async () => {
-    // Un delete sin filtrar aquí borraría el historial de entrenamiento de
-    // todas las clientes de la plataforma.
+    // Un delete sin filtro borraría el historial de todas las clientes.
     seriesDays = [{ id: "d1" }, { id: "d2" }];
 
     await deleteSeries(SERIES_ID, PROG_ID);

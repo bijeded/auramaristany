@@ -62,7 +62,6 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
         ))}
       </div>
 
-      {/* RESUMEN */}
       {tab === "resumen" && (
         <div className="flex gap-4" style={{ alignItems: "stretch", flexWrap: "wrap" }}>
           <Card style={{ flex: 1, minWidth: 320 }}>
@@ -71,9 +70,7 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
             )}
             {detail.subscriptions.map((s, i) => {
               const charge = nextChargeCell(s);
-              // Insignia y motivo salen de UNA decisión, no de dos condiciones
-              // escritas aquí: `cancel_at_period_end` también lo traen la que
-              // termina su último mes y la que se graduó.
+              // Insignia y motivo de una sola decisión (`cancellationCell`).
               const cancellation = cancellationCell(s, s.cancellation_survey);
               return (
               <div key={s.id} style={{ marginBottom: i < detail.subscriptions.length - 1 ? 18 : 0 }}>
@@ -86,16 +83,11 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
                   )}
                 </div>
                 {[
-                  // Sólo se pregunta el motivo de quien se fue: la fila entera
-                  // desaparece para una suscripción viva.
                   ...(cancellation ? [["Motivo", cancellation.reason] as [string, string]] : []),
                   ["Fecha de inicio", dayLabel(storedDay(s.enrollment_date))],
-                  // El encabezado de arriba nombra la variante que PAGA; esta fila,
-                  // el nivel que ESTÁ HACIENDO, que puede haber subido desde entonces.
+                  // El nivel que hace, que puede no ser la variante que paga.
                   ["Progreso", subscriptionProgressLabel(s, { billing_model: s.billing_model, duration_months: s.duration_months })],
                   ...(s.content_loops > 0 ? [["Repeticiones", `${s.content_loops}ª vuelta al nivel`] as [string, string]] : []),
-                  // Misma pregunta que el listado, misma respuesta: la decisión
-                  // vive en `nextChargeCell`, no duplicada aquí.
                   [charge.label, charge.value] as [string, string],
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between" style={{ marginBottom: 10 }}>
@@ -130,7 +122,6 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
         </div>
       )}
 
-      {/* ONBOARDING */}
       {tab === "onboarding" && (
         <Card>
           {detail.onboarding.length === 0 && <p className="font-body" style={{ color: "var(--gris-texto)", fontSize: 14 }}>Sin respuestas de onboarding.</p>}
@@ -143,7 +134,6 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
         </Card>
       )}
 
-      {/* PROGRESO */}
       {tab === "progreso" && (
         <Card style={{ padding: 0, overflow: "hidden" }}>
           {detail.progress.length === 0 ? (
@@ -168,10 +158,8 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
         </Card>
       )}
 
-      {/* FOTOS */}
       {tab === "fotos" && <ClientPhotosTab clientId={detail.profile.id} photos={detail.photos} />}
 
-      {/* PAGOS */}
       {tab === "pagos" && (
         <Card style={{ padding: 0, overflow: "hidden" }}>
           {detail.payments.length === 0 ? (
@@ -201,7 +189,6 @@ export function ClientDetailTabs({ detail }: { detail: ClientDetail }) {
         </Card>
       )}
 
-      {/* MENSAJES */}
       {tab === "mensajes" && (
         <div>
           <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>

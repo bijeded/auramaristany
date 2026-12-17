@@ -17,25 +17,15 @@ import {
 import { sendNewMessageEmailBatch } from "@/lib/email/send";
 
 /**
- * Mensajes automáticos (A4). Corre a diario como Vercel Cron (ver vercel.json).
- *
- * Dos reglas: recordatorio de agenda (primer día de una ventana "agendar") y
- * aviso de inactividad (≥10 días sin registrar). La decisión completa vive en
- * lib/cron/notice-rules.ts (pura y testeada); esta ruta sólo autentica,
- * orquesta y reporta.
- *
- * ⚠ Es el primer camino del código que envía correo a todas las clientas sin
- * que nadie pulse un botón. De ahí las tres protecciones: `?dryRun=1`, un tope
- * por corrida y el interruptor `is_active` de cada plantilla.
+ * Mensajes automáticos, a diario por Vercel Cron. La decisión vive en `lib/cron/notice-rules.ts`;
+ * esta ruta autentica, orquesta y reporta.
+ * ⚠ Envía correo a todas las clientas sin intervención: `?dryRun=1`, un tope por corrida y el
+ * interruptor `is_active` de cada plantilla.
  */
 
 export const dynamic = "force-dynamic";
 
-/**
- * Vercel corta la ejecución por defecto muy pronto para un recorrido de todo el
- * padrón. Un corte a media pasada deja claves reclamadas cuyo mensaje nunca se
- * escribió, así que conviene margen de sobra.
- */
+/** Margen de sobra: un corte a mitad deja claves reclamadas sin mensaje. */
 export const maxDuration = 300;
 
 /** Comparación en tiempo constante para no filtrar el secreto byte a byte. */
@@ -53,8 +43,6 @@ export async function GET(request: Request) {
   }
 
   const dryRun = new URL(request.url).searchParams.get("dryRun") === "1";
-  // Una sola lectura del reloj: el momento, para saber si una llamada aún es
-  // futura, y su día, para las reglas.
   const now = serverNow();
   const today = mexicoDay(now);
   const maxPerRun = resolveMaxPerRun(process.env.AUTOMATED_MESSAGES_MAX_PER_RUN);
@@ -88,10 +76,7 @@ export async function GET(request: Request) {
     }
 
     if (dryRun) {
-      // Sólo agregados. El detalle por clienta incluiría `period_key`, que para
-      // la regla de inactividad ES su última fecha de actividad: datos de
-      // comportamiento ligados a un profile_id, y CRON_SECRET lo conocen más
-      // sistemas y personas que la service-role key.
+      // Sólo agregados: el `period_key` de inactividad es la última actividad de una clienta.
       return NextResponse.json({
         dryRun: true,
         candidates: candidates.length,
@@ -108,7 +93,7 @@ export async function GET(request: Request) {
     let failed = 0;
 
     for (const intent of intents) {
-      // Reclamar ANTES de enviar: si la fila no entra, otra corrida ya lo mandó.
+      // Reclamar antes de enviar.
       const claim = await claimNotice(intent.profile_id, intent.rule, intent.period_key);
       if (claim === "already_sent") {
         alreadySent += 1;
@@ -126,13 +111,11 @@ export async function GET(request: Request) {
         subject: intent.subject,
         body: intent.body,
       });
-      // El correo sólo acompaña al mensaje in-app: si el in-app no se pudo
-      // escribir, no se manda un correo que apunta a algo inexistente.
+      // Sin mensaje in-app no hay correo: apuntaría a algo inexistente.
       if (ok) {
         delivered.push({ email: intent.email, subject: intent.subject, body: intent.body });
       } else {
-        // Devolver la clave para que la próxima corrida reintente: un fallo
-        // puntual del insert no debe suprimir el aviso para siempre.
+        // Libera la clave para que la próxima corrida reintente.
         await releaseNotice(intent.profile_id, intent.rule, intent.period_key);
         failed += 1;
       }
@@ -143,9 +126,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       candidates: candidates.length,
       matched: intents.length,
-      // Mensajes in-app escritos. El correo es best-effort y sus fallos se
-      // absorben dentro de sendNewMessageEmailBatch, así que NO es "correos
-      // entregados".
+      // Mensajes in-app escritos, no correos entregados (el correo es best-effort).
       inAppSent: delivered.length,
       claimed,
       skippedAlreadySent: alreadySent,
@@ -153,7 +134,6 @@ export async function GET(request: Request) {
       byRule: countByRule(intents.map((i) => i.rule)),
     });
   } catch (e) {
-    // Una lectura rota no debe reportarse como una corrida sana y vacía.
     if (e instanceof NoticeQueryError) {
       console.error("[cron/automated-messages]", e.message);
       return NextResponse.json({ error: e.message }, { status: 500 });

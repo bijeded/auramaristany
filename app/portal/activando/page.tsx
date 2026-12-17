@@ -48,11 +48,9 @@ export default function ActivandoPage() {
           .eq("id", user.id)
           .single();
 
-        // rawProfile typed by client's DB type; profile.onboarding_completed is boolean.
         const profile = rawProfile;
 
-        // Carga completa: la barra del portal ya precargó "Hoy" cuando aún
-        // redirigía a "Sin suscripción", y el router seguiría ese redirect.
+        // Carga completa: el router guardó el redirect a "Sin suscripción".
         loadPage(
           profile?.onboarding_completed ? "/portal/today" : "/onboarding/questionnaire"
         );

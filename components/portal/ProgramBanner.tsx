@@ -14,8 +14,7 @@ export function ProgramBanner({
 }) {
   const weekNumber = currentDayKey.week_number;
   const programName = PROGRAM_NAMES[programSlug] ?? programSlug;
-  // El mismo avance que enseña Perfil. Sin un final contra el cual medir (Extra,
-  // Strong & Fit), la barra sigue las semanas del mes.
+  // El avance de Perfil; sin final (Extra, Strong & Fit), sigue las semanas del mes.
   const barPercent = progress.percent ?? (weekNumber / 4) * 100;
 
   return (
@@ -46,8 +45,7 @@ export function ProgramBanner({
               · Semana {weekNumber}
             </span>
           </p>
-          {/* Persistente mientras dure la vuelta, no un aviso que se cierra:
-              reconocer el contenido sin explicación se lee como un error. */}
+          {/* Persistente mientras dure la vuelta. */}
           {repeatLabel && (
             <p
               className="font-body mt-1"

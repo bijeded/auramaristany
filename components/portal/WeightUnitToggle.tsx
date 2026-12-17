@@ -2,8 +2,7 @@
 
 import type { WeightUnit } from "@/hooks/useProgressForm";
 
-// Selector kg/lb compartido por el entrenamiento del día y Desempeño (D29). Una sola copia:
-// `className` es sólo para colocarlo en el layout, nunca para sus dimensiones.
+// Selector kg/lb del entrenamiento y de Desempeño. `className` sólo para colocarlo, nunca para su tamaño.
 export function WeightUnitToggle({
   unit,
   onChange,
@@ -17,8 +16,7 @@ export function WeightUnitToggle({
     <div
       role="group"
       aria-label="Unidad de peso"
-      // shrink-0: junto a una etiqueta larga, el flex lo encogía por debajo de
-      // sus dos botones de 44px y `overflow: hidden` recortaba "lb".
+      // shrink-0: encogido junto a una etiqueta larga, `overflow: hidden` recortaba "lb".
       className={`inline-flex shrink-0 rounded-full ${className}`.trim()}
       style={{ border: "1.5px solid var(--gris-linea)", overflow: "hidden" }}
     >

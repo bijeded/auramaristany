@@ -137,7 +137,6 @@ function MetricInputs({
         {showWeight && <WeightUnitToggle unit={unit} onChange={onSetUnit} />}
       </div>
 
-      {/* Column headers */}
       <div className="grid mb-1" style={{ gridTemplateColumns: gridCols, gap: "6px" }}>
         <div />
         {showReps && (
@@ -152,7 +151,6 @@ function MetricInputs({
         )}
       </div>
 
-      {/* One row per series */}
       {state.series.map((sv, i) => (
         <div key={i} className="grid items-center mb-1" style={{ gridTemplateColumns: gridCols, gap: "6px" }}>
           <p className="font-body" style={{ fontSize: 12, fontWeight: 600, color: "var(--gris-texto)" }}>
@@ -245,7 +243,6 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
                 boxShadow: "var(--shadow-card)",
               }}
             >
-              {/* Exercise header */}
               <div className="flex items-center gap-3 min-w-0">
                   <div
                     className="flex-shrink-0 flex items-center justify-center rounded-lg font-head"
@@ -273,7 +270,6 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
                   </p>
               </div>
 
-              {/* Badges */}
               <div className="flex gap-2 flex-wrap mt-2">
                 <span
                   className="font-body rounded-full px-3 py-1"
@@ -282,8 +278,7 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
                     fontWeight: 600,
                     background: "var(--lavanda-tint)",
                     color: "var(--lavanda-dark)",
-                    // reps is authored free text: wrap it, and allow the flex
-                    // child to shrink or overflow-wrap stays inert.
+                    // Free text: wrap it, and let the flex child shrink or overflow-wrap is inert.
                     overflowWrap: "break-word",
                     minWidth: 0,
                   }}
@@ -315,7 +310,6 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
                 </span>
               </div>
 
-              {/* Coach notes */}
               {ex.notes && (
                 <p
                   className="font-body mt-2"
@@ -325,12 +319,10 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
                 </p>
               )}
 
-              {/* Demo video */}
               {!done && ex.video_url && (
                 <ExerciseVideoDemo videoUrl={ex.video_url} name={ex.name} />
               )}
 
-              {/* Metric inputs — one row per series */}
               {!done && (
                 <MetricInputs
                   exercise={ex}
@@ -341,7 +333,6 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
                 />
               )}
 
-              {/* A3 — explicit "Hecho" toggle button (≥48px tap target) */}
               <button
                 type="button"
                 onClick={() => onUpdateCompleted(ex.id, !done)}
@@ -366,7 +357,6 @@ export function ExerciseListBlock({ content, formState, weightUnits, onUpdateCom
         })}
       </div>
 
-      {/* Celebration banner */}
       {allDone && (
         <div
           className="mt-4 rounded-xl p-4 text-center"

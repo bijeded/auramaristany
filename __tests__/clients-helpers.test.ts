@@ -89,9 +89,7 @@ describe("filterClients", () => {
     });
   });
 
-  // D22 — cuatro status que la base acepta y que ningún filtro alcanzaba: esas
-  // clientes sólo se veían con la lista sin filtrar. Cada opción es un solo
-  // status, sin plegarlo en "Activas" ni en "Canceladas".
+  // Status que ningún filtro alcanzaba; cada opción es un solo status.
   describe("filtros de un solo status", () => {
     const trialing = { ...base, profile_id: "s1", status: "trialing" as const };
     const paused = { ...base, profile_id: "s2", status: "paused" as const };
@@ -121,9 +119,7 @@ describe("filterClients", () => {
     });
   });
 
-  // Todo status que la base acepta tiene al menos un filtro que lo alcanza. El
-  // `satisfies` hace que `tsc` rompa este archivo si la unión de `types.ts` crece:
-  // el status nuevo tiene que aparecer aquí antes de que una fila desaparezca.
+  // El `satisfies` rompe `tsc` si la unión de `types.ts` crece sin un filtro para el status nuevo.
   it("cada status que la base acepta lo alcanza algún filtro", () => {
     const ALL = {
       active: true,
@@ -145,11 +141,7 @@ describe("filterClients", () => {
     expect(unreachable).toEqual([]);
   });
 
-  // D17 — las dos cohortes que siguen ACTIVAS y entrenando, y que por eso no se
-  // distinguían de "Activas": la que termina su plazo y la que se va por su
-  // cuenta. Aura hace lo contrario con cada una (ofrecerle Extra / intentar
-  // retenerla), así que tienen filtro propio. La pertenencia se decide con la
-  // misma derivación que usa el dashboard, no leyendo las banderas a mano.
+  // Cohortes aún activas, decididas con la misma derivación que el dashboard.
   describe("cohortes que están terminando", () => {
     const ultimoMes = {
       ...base, profile_id: "e1", status: "active" as const,
@@ -162,8 +154,7 @@ describe("filterClients", () => {
     const viva = { ...base, profile_id: "e3", status: "active" as const };
     const yaCompletada = { ...base, profile_id: "e4", status: "completed" as const, completed_at: "2026-06-01T00:00:00Z", cancel_at_period_end: true };
     const yaCancelada = { ...base, profile_id: "e5", status: "canceled" as const, cancel_at_period_end: true };
-    // `completed_at` a solas no prueba nada: L2b lo escribía sin cancelar nada
-    // en Stripe, así que una fila vieja lo trae puesto y sigue cobrando.
+    // `completed_at` a solas no prueba nada: filas viejas lo traen y siguen cobrando.
     const marcaHuerfana = { ...base, profile_id: "e6", status: "active" as const, completed_at: "2026-07-01T00:00:00Z", cancel_at_period_end: false };
     const set = [ultimoMes, enCancelacion, viva, yaCompletada, yaCancelada, marcaHuerfana];
 
@@ -182,13 +173,8 @@ describe("filterClients", () => {
       expect(r.map((x) => x.profile_id)).toEqual(["e1", "e2", "e3", "e6"]);
     });
 
-    // El guard de `status === "active"` es CARGA, no cinturón y tirantes:
-    // `deriveCancellationState` sólo cortocircuita en `completed` antes de
-    // `isCompletionScheduled`, así que con las dos señales puestas devuelve
-    // "completing" para CUALQUIER otro status —trialing, past_due, canceled,
-    // unpaid, incomplete, paused— sin consultar ELIGIBLE_STATUSES. Sin estas dos
-    // pruebas el guard se puede borrar por "redundante" y los 49 tests siguen
-    // verdes; con ellas, borrarlo se cae.
+    // Sin estas dos pruebas el guard de `status === "active"` parecería redundante: con las dos señales,
+    // `deriveCancellationState` devuelve "completing" para cualquier status.
     it("una trialing que termina NO entra en 'Último mes' (sólo active)", () => {
       const trialingTerminando = {
         ...base, profile_id: "t1", status: "trialing" as const,
@@ -276,9 +262,7 @@ describe("canDeleteClient", () => {
     expect(canDeleteClient([{ status: "unpaid" }]).ok).toBe(false);
   });
 
-  // L2c — una terminada ya no cobra: su cancelación en Stripe está programada a
-  // fin de periodo. Tratarla como viva dejaría a la clienta imposible de borrar
-  // para siempre, porque `completed` es terminal y nunca pasa a `canceled`.
+  // `completed` es terminal: tratarla viva impediría borrar a la cliente para siempre.
   it("permite borrar si la única suscripción terminó", () => {
     expect(canDeleteClient([{ status: "completed" }])).toEqual({ ok: true });
     expect(canDeleteClient([{ status: "completed" }, { status: "canceled" }]).ok).toBe(true);
@@ -288,16 +272,12 @@ describe("canDeleteClient", () => {
     expect(canDeleteClient([{ status: "completed" }, { status: "active" }]).ok).toBe(false);
   });
 
-  // El mismo defecto que L2c arregló para `completed`, con el valor que el tipo
-  // estrecho hacía invisible: `incomplete_expired` murió sin cobrar nunca y es
-  // final. Contándola viva, el guard pedía "cancélala en Stripe" cuando no hay
-  // nada que cancelar, y la cliente quedaba imposible de borrar para siempre.
+  // `incomplete_expired` murió sin cobrar y es final: el mismo caso que `completed`.
   it("permite borrar si la suscripción expiró sin llegar a cobrar", () => {
     expect(canDeleteClient([{ status: "incomplete_expired" }])).toEqual({ ok: true });
   });
 
-  // Las otras dos que la base permite NO son terminales: pueden volver a cobrar,
-  // así que siguen bloqueando el borrado y hay algo real que cancelar en Stripe.
+  // Pueden volver a cobrar: hay algo real que cancelar en Stripe.
   it.each(["paused", "incomplete"] as const)("%s sigue bloqueando el borrado", (status) => {
     expect(canDeleteClient([{ status }]).ok).toBe(false);
   });
@@ -306,12 +286,7 @@ describe("canDeleteClient", () => {
 import { clientsToCSV, statusBadge } from "@/lib/admin/clients-helpers";
 import { parseStatusFilter, STATUS_FILTERS, parseProgramFilter, buildClientFilterQuery } from "@/lib/admin/clients-helpers";
 
-// La base acepta NUEVE status desde la migración 017 —se ensanchó a propósito,
-// para que espejar a Stripe no fuera rechazado— y la UI sólo modelaba seis. Los
-// tres de más (`incomplete`, `incomplete_expired`, `paused`) los escribe
-// `handleSubscriptionUpdated` tal cual. `STATUS_BADGE` se indexaba sin salida y
-// `badge.label` reventaba: no la fila, la TABLA entera. Basta con que Aura le dé
-// a "pausar" en el dashboard de Stripe para quedarse sin listado de clientes.
+// La base acepta nueve status; un mapa sin fallback dejó el listado entero en blanco con un `paused`.
 describe("statusBadge", () => {
   it("los tres status que la base permite y la UI no modelaba tienen etiqueta", () => {
     expect(statusBadge("paused").label).toBe("Pausada");
@@ -328,8 +303,6 @@ describe("statusBadge", () => {
     expect(statusBadge("completed").label).toBe("Completada");
   });
 
-  // El CHECK puede volver a ensancharse sin que nadie se acuerde de esta tabla,
-  // así que un status desconocido tiene que pintarse, no reventar.
   it("un status que nadie previó se pinta con su propio nombre, sin tirar la tabla", () => {
     const badge = statusBadge("algo_que_stripe_invente_en_2027");
     expect(badge.label).toBe("algo_que_stripe_invente_en_2027");
@@ -346,9 +319,7 @@ describe("clientsToCSV", () => {
     expect(lines[1]).toBe("Ana López,ana@example.com,CuarentaMás,Base,Activa,2026-01-01,2026-07-15");
   });
 
-  // Lo que Aura ve en la tabla tiene que poder exportarlo. Se exporta la fecha
-  // CRUDA y no "hace 21 días": la etiqueta relativa se congela en el momento de
-  // exportar y al día siguiente miente, y una hoja de cálculo ordena por fecha.
+  // La fecha cruda: la etiqueta relativa caduca y una hoja de cálculo ordena por fecha.
   it("exporta la fecha cruda de último acceso, no la etiqueta relativa", () => {
     const csv = clientsToCSV([{ ...base, last_activity_date: "2026-06-24" }]);
     expect(csv.split("\n")[1].split(",")[6]).toBe("2026-06-24");
@@ -371,9 +342,7 @@ describe("clientsToCSV", () => {
     expect(csv.split("\n")[1]).toContain("Completada");
   });
 
-  // El mismo agujero que en el badge, con consecuencia más callada: aquí no
-  // revienta, deja la columna Estado VACÍA (csvCell recibe undefined y join lo
-  // convierte en cadena vacía), así que el CSV sale plausible y equivocado.
+  // Sin fallback, la columna Estado quedaba vacía y el CSV salía plausible y equivocado.
   it("un status que la base permite pero la UI no modelaba no deja la celda vacía", () => {
     const csv = clientsToCSV([{ ...base, status: "paused" }]);
     const estado = csv.split("\n")[1].split(",")[4];
@@ -382,11 +351,7 @@ describe("clientsToCSV", () => {
 });
 
 
-// Encontrado en la revisión visual de L2c: el listado de admin seguía
-// anunciando "Próximo cobro · 29 sep 2026 · $999" para una cliente en estado
-// Completada, cuya suscripción ya estaba cancelada en Stripe. La ficha de
-// detalle sí lo trataba bien; la tabla tenía su propia copia de la misma
-// decisión. Ahora las dos preguntan aquí.
+// El listado anunciaba "Próximo cobro" de suscripciones ya canceladas en Stripe.
 describe("nextChargeCell", () => {
   const sub = {
     status: "active" as const,
@@ -432,10 +397,7 @@ describe("nextChargeCell", () => {
     expect(nextChargeCell({ ...sub, current_period_end: null }).value).toBe("—");
   });
 
-  // El mismo defecto, con otro estado: una cancelada conserva su
-  // `current_period_end`, así que sin enumerar los que SÍ cobran seguía
-  // anunciando el fantasma que este arreglo viene a quitar. Se cubre estado por
-  // estado justo porque así fue como se coló la primera vez.
+  // Estado por estado: una cancelada conserva su `current_period_end`.
   it.each(["active", "trialing", "past_due"] as const)("%s sí anuncia cobro", (status) => {
     expect(nextChargeCell({ ...sub, status }).kind).toBe("charge");
   });
@@ -446,14 +408,8 @@ describe("nextChargeCell", () => {
     expect(cell.value).not.toContain("$");
   });
 
-  // D17 — `completed_at` ya viaja en la fila (lo necesitan los filtros nuevos),
-  // y esta celda sigue sin mirarlo A PROPÓSITO. A solas no prueba nada: una fila
-  // vieja de L2b lo trae puesto sin que exista cancelación en Stripe, así que
-  // callar el cobro por esa marca sería mentirle a Aura justo sobre el cobro. El
-  // caso que traería ya lo cubre `cancel_at_period_end`.
-  // Se liga a una variable antes de pasarla —como hacen los llamadores reales,
-  // que le entregan una `ClientListRow` entera— justo para que `completed_at`
-  // llegue de verdad a la función sin tener que declararlo en su firma.
+  // `completed_at` a solas no silencia el cobro. Se pasa en una variable para que llegue a la función
+  // sin declararlo en su firma, como hacen los llamadores reales.
   it("una marca de completado huérfana NO silencia el cobro", () => {
     const conMarcaHuerfana = { ...sub, completed_at: "2026-07-01T00:00:00Z", cancel_at_period_end: false };
     expect(nextChargeCell(conMarcaHuerfana)).toEqual({
@@ -474,9 +430,7 @@ describe("nextChargeCell", () => {
 });
 
 
-// D17 — las tarjetas del dashboard enlazan aquí con ?status=…, así que el valor
-// entra por la URL y NO se puede meter tal cual en el estado: `StatusFilter` es
-// una unión cerrada y cualquiera puede teclear lo que quiera en la barra.
+// El valor entra por la URL: cualquiera puede escribir lo que quiera.
 describe("parseStatusFilter", () => {
   it("acepta cada etiqueta válida, incluidas las dos nuevas", () => {
     for (const f of STATUS_FILTERS) {
@@ -508,8 +462,7 @@ describe("parseStatusFilter", () => {
   });
 });
 
-// D24 — el programa también entra por la URL. Sus nombres salen de los datos, no
-// de una constante, así que la lista válida la pone quien llama.
+// Los nombres salen de los datos: la lista válida la da quien llama.
 describe("parseProgramFilter", () => {
   const programs = ["Todas", "CuarentaMás", "Fuerza & Movilidad"];
 
@@ -560,11 +513,8 @@ describe("buildClientFilterQuery", () => {
   });
 });
 
-// El riesgo entero de esta tarjeta cabe en una frase: `cancel_at_period_end`
-// vale true para TRES poblaciones distintas —la que se va, la que está en su
-// último mes pagado y la que ya se graduó— y sólo la primera es una baja.
-// Confundirlas pintaría "Cancelada" sobre el mejor desenlace de Aura (ADR 0003,
-// ADR 0004), así que cada una de las tres tiene su propia prueba negativa.
+// `cancel_at_period_end` lo traen tres poblaciones y sólo una es baja: cada una tiene su prueba
+// negativa (ADR 0003, 0004).
 describe("cancellationCell", () => {
   const churned = {
     status: "canceled" as const,
@@ -620,8 +570,7 @@ describe("cancellationCell", () => {
     expect(cell!.reason).toContain("Me mudé de ciudad");
   });
 
-  // Declinar es una RESPUESTA. Colapsarla con "no hay encuesta" perdería el
-  // único dato que la cliente sí dio.
+  // Declinar es una respuesta, distinta de no haber contestado.
   it("'prefiero no decir' no es lo mismo que no haber contestado", () => {
     const declined = cancellationCell(churned, { reason: "prefiero_no_decir", detail: null })!.reason;
     const missing = cancellationCell(churned, null)!.reason;
@@ -636,17 +585,11 @@ describe("cancellationCell", () => {
     expect(cell.badge).toEqual(statusBadge("canceled"));
   });
 
-  // Regla 8 un nivel más allá: si el CHECK de la base gana un motivo antes que
-  // la unión, la fila enseña el valor crudo en vez de quedarse en blanco.
   it("un motivo que el código todavía no conoce se enseña crudo", () => {
     expect(cancellationCell(churned, { reason: "se_mudo", detail: null })!.reason).toBe("se_mudo");
   });
 
-  // Regla 18. El `detail` se guarda con `sanitizePlainText`, que escapa
-  // entidades, y React escapa otra vez al pintar: sin decodificar en medio,
-  // Aura lee `&quot;` en la pantalla. La prueba parte del valor TAL COMO QUEDA
-  // GUARDADO, no de texto limpio, porque partiendo de texto limpio pasa igual
-  // con el defecto puesto.
+  // Regla 18. Parte del valor tal como queda guardado: con texto limpio pasaría igual con el defecto.
   it("lo que la cliente escribió se lee como lo escribió, no en entidades", () => {
     const stored = sanitizePlainText('Me mudé & ya no me "convence"');
     const cell = cancellationCell(churned, { reason: "otro", detail: stored })!;

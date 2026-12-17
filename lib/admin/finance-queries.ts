@@ -70,20 +70,9 @@ export async function getPaidInvoices(monthsBack = 12): Promise<FinanceInvoiceRo
 }
 
 /**
- * Ingreso histórico por variante — TODA la vida del negocio, sin corte de fecha.
- *
- * Consulta aparte y no un `getPaidInvoices(null)`: esa función tiene un solo
- * consumidor ("Ingresos por mes") que necesita exactamente 12 meses, y volver
- * opcional su ventana le daría dos significados a la misma función y dos
- * llamadas que jamás deben separarse. Una cifra de dinero declara su alcance
- * (regla 14); un corte nullable lo esconde.
- *
- * Se agrega en memoria y no con una función de Postgres a propósito: un RPC
- * obligaría a poblar `Database["public"]["Functions"]`, que la regla 10 prohíbe
- * — cambia la resolución de embeds de PostgREST al `Relationships: []` que se
- * mantiene a mano y rompe `tsc` en TODOS los joins del repo. Revisar si el
- * volumen de invoices llega a hacer medible el viaje de ida y vuelta; queda
- * aislado detrás de esta función, así que el cambio sería local.
+ * Ingreso histórico por variante, sin corte de fecha. Consulta propia y no una ventana opcional en
+ * `getPaidInvoices`: una cifra de dinero declara su alcance (regla 14). Se agrega en memoria porque
+ * un RPC exigiría poblar `Functions` (regla 10).
  */
 export async function getRevenueByVariantAllTime(): Promise<FinanceVariantInvoiceRow[]> {
   const supabase = await createClient();
@@ -95,10 +84,7 @@ export async function getRevenueByVariantAllTime(): Promise<FinanceVariantInvoic
     .select("amount_paid, subscriptions(program_variants!program_variant_id(name))")
     .eq("status", "paid");
 
-  // Por eso se lee `error` y no sólo `data`: el modo de falla de la regla 9 es
-  // un error de PostgREST, no un resultado vacío. Mirando sólo `data`, una
-  // regresión del embed se vería como "todavía no hay ingresos" — la tarjeta en
-  // blanco y ni una línea en el log.
+  // Se lee `error`: un embed roto (regla 9) da error, no vacío, y pasaría por "sin ingresos".
   if (error) {
     logAndGeneric("getRevenueByVariantAllTime", error);
     return [];
@@ -111,27 +97,15 @@ export async function getRevenueByVariantAllTime(): Promise<FinanceVariantInvoic
   };
   return ((data ?? []) as Raw[]).map((r) => ({
     amount_paid: r.amount_paid,
-    // Etiqueta y no "—": esta fila lleva barra propia y agrupa las invoices
-    // huérfanas. Un guion se lee como el nombre de una variante.
+    // Etiqueta y no "—": esta fila agrupa las invoices huérfanas.
     variant_name: r.subscriptions?.program_variants?.name ?? "Sin variante",
   }));
 }
 
 /**
- * Todas las suscripciones que alguna vez existieron, con su variante y su
- * estado — la materia prima de "Cancelaciones por variante".
- *
- * SIN filtro de estado, y eso es lo que hay que no "arreglar": el numerador y
- * el denominador de la tasa salen los dos de este mismo conjunto, y el reparto
- * lo hace `groupChurnByVariant`, que está probado. Filtrar por `canceled` aquí
- * dejaría a la carta sin denominador; filtrar por cualquier otra cosa movería
- * una definición que vive en la spec a un lugar que ninguna prueba mira.
- *
- * Lee `subscriptions` y no `cancellation_surveys` a propósito: la variante es
- * columna directa de esta tabla, así que la población está completa —cuenta a
- * quien se fue haya contestado la encuesta o no—, mientras que
- * `cancellation_surveys.subscription_id` es `on delete set null` y pierde la
- * variante en cuanto se borra un cliente.
+ * Todas las suscripciones que existieron, sin filtro: numerador y denominador salen de aquí y los
+ * reparte `groupChurnByVariant`. De `subscriptions` y no de las encuestas, que pierden la variante
+ * al borrarse un cliente.
  */
 export async function getChurnByVariantAllTime(): Promise<ChurnSubRow[]> {
   const supabase = await createClient();
@@ -141,10 +115,7 @@ export async function getChurnByVariantAllTime(): Promise<ChurnSubRow[]> {
     // desambiguar PostgREST devuelve un error, no filas (regla 9).
     .select("status, program_variants!program_variant_id(name)");
 
-  // Se lee `error`, no sólo `data`: el modo de falla de la regla 9 es un error,
-  // no un resultado vacío, y mirando sólo `data` una regresión del embed se
-  // vería como "nadie se ha ido nunca" — la tarjeta más tranquilizadora posible
-  // y ni una línea en el log.
+  // Se lee `error`: un embed roto (regla 9) pasaría por "nadie se ha ido".
   if (error) {
     logAndGeneric("getChurnByVariantAllTime", error);
     return [];
@@ -157,24 +128,14 @@ export async function getChurnByVariantAllTime(): Promise<ChurnSubRow[]> {
   };
   return ((data ?? []) as Raw[]).map((r) => ({
     status: r.status,
-    // Etiqueta y no "—": una suscripción sin variante lleva barra propia, y un
-    // guion se lee como el nombre de una variante.
+    // Etiqueta y no "—": un guion se leería como el nombre de una variante.
     variant_name: r.program_variants?.name ?? "Sin variante",
   }));
 }
 
 /**
- * Motivos de baja, histórico completo — la materia prima de "Razones de
- * cancelación".
- *
- * Sin join: la carta agrupa por motivo y nada más. Y SIN leer `detail`, que es
- * texto libre del cliente: un agregado no tiene dónde ponerlo, enseñar
- * respuestas sueltas en un dashboard sería exhibir las palabras de una persona
- * como si fueran una estadística, y la columna puede traer texto con forma de
- * HTML (regla 18) — no traerla es no tener que cuidarla.
- *
- * Cliente RLS-aware, sin service-role: la migración 011 ya le da `select` al
- * admin vía `is_admin()`, y la ruta entra por `requireAdminPage()`.
+ * Motivos de baja, histórico completo. Sin `detail`: es texto libre de la cliente y un agregado no
+ * tiene dónde ponerlo.
  */
 export async function getCancellationReasonsAllTime(): Promise<ReasonSurveyRow[]> {
   const supabase = await createClient();

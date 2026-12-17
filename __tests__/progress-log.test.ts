@@ -48,8 +48,7 @@ describe("upsertProgressLog", () => {
       // The date the form was opened for, never the server's date at save time.
       log_date: "2020-02-29",
     });
-    // Save bug regression: must write to the real DB column `notes`,
-    // not the non-existent `general_notes`.
+    // Regression: the DB column is `notes`, not `general_notes`.
     const payload = upsertCalls[0].payload as Record<string, unknown>;
     expect(payload.notes).toBe("Listo");
     expect(payload).not.toHaveProperty("general_notes");

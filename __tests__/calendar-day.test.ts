@@ -20,8 +20,7 @@ describe("mexicoDay", () => {
     expect(mexicoDay("2027-01-01T05:59:00Z")).toBe("2026-12-31");
   });
 
-  // Hasta octubre de 2022 hubo horario de verano (UTC-5): un desfase fijo de
-  // seis horas daría el 4 de julio.
+  // Hasta octubre de 2022 hubo horario de verano: un desfase fijo de seis horas daría el 4 de julio.
   it("respeta el horario de verano de fechas anteriores a 2022", () => {
     expect(mexicoDay("2022-07-05T05:30:00Z")).toBe("2022-07-05");
   });

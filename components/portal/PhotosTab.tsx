@@ -65,7 +65,6 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
 
   return (
     <>
-      {/* Encabezado: contador de uso + botón subir */}
       <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
         <span className="font-body" style={{ fontSize: 13, color: "var(--gris-texto)" }}>
           Fotos de progreso
@@ -83,7 +82,6 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
         </span>
       </div>
 
-      {/* Botón subir */}
       <button
         onClick={() => fileRef.current?.click()}
         disabled={photos.length >= MAX_PHOTOS}
@@ -105,7 +103,6 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
         }}
       />
 
-      {/* Filtro por mes */}
       {months.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pb-1" style={{ marginBottom: 16 }}>
           {[["todas", "Todas"], ...months.map((m) => [m, monthLabel(m)] as [string, string])].map(
@@ -128,7 +125,6 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
         </div>
       )}
 
-      {/* Grid o empty */}
       {visible.length === 0 ? (
         <div className="font-body" style={{ textAlign: "center", padding: "40px 10px", fontSize: 14, color: "var(--gris-texto)" }}>
           Aún no tienes fotos de progreso. Sube tu primera para empezar.
@@ -151,7 +147,7 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
         </div>
       )}
 
-      {/* Modal de confirmación de subida (comentario) */}
+      {/* Confirmación de subida, con comentario */}
       {pendingFile && (
         <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(26,26,26,.6)", display: "flex", alignItems: "flex-end" }}>
           <div className="w-full rounded-t-2xl" style={{ background: "#fff", padding: 20, maxWidth: 640, margin: "0 auto" }}>
@@ -187,7 +183,6 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
         </div>
       )}
 
-      {/* Visor (lightbox) */}
       {viewIdx !== null && visible[viewIdx] && (
         <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(26,26,26,.92)", display: "flex", flexDirection: "column" }}>
           <div className="flex items-center justify-between" style={{ padding: 16 }}>

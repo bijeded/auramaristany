@@ -1,21 +1,9 @@
 /**
- * El currículo de una variante: las series mapeadas a ella, cada una en su
- * posición (`variant_series_map.ordinal`). La posición vive en el mapeo, no en
- * la serie, así que una misma serie puede ser el Mes 1 de una variante y el
- * Mes 4 de otra.
- *
- * Estas funciones son puras: no consultan la base de datos. Reciben el
- * currículo ya leído y responden dónde está y hacia dónde sigue una cliente.
+ * El currículo de una variante. La posición vive en el mapeo (`variant_series_map.ordinal`),
+ * no en la serie: una misma serie puede ser Mes 1 de una variante y Mes 4 de otra.
  */
 
-/**
- * Una posición del currículo de una variante.
- *
- * Precondición: dentro de un mismo currículo `ordinal` es único. Lo garantiza
- * `unique(program_variant_id, ordinal)` en la base de datos, NO estas funciones
- * — si alguna vez se construyen estas entradas desde otra fuente, la unicidad
- * es una suposición, no una validación.
- */
+/** Una posición del currículo. `ordinal` es único por una constraint de la base, no por estas funciones. */
 export interface CurriculumEntry {
   ordinal: number;
   series_id: string;
@@ -34,28 +22,14 @@ function lowestOrdinal(
   return lowest;
 }
 
-/**
- * La primera posición del currículo, o `null` si no hay ninguna.
- *
- * No se asume que sea 1: es la más baja de las que existen.
- */
+/** La primera posición existente (no necesariamente 1), o `null`. */
 export function firstOrdinal(entries: CurriculumEntry[]): number | null {
   return lowestOrdinal(entries, () => true);
 }
 
 /**
- * La posición siguiente a `current`: la **más baja de las que existen por
- * encima**, o `null` si no hay ninguna (fin del currículo).
- *
- * ⚠ Deliberadamente NO es `current + 1`. `unique(program_variant_id, ordinal)`
- * impide posiciones duplicadas pero no huecos, y borrar un mapeo intermedio
- * deja 1,2,4,5,6. Con `current + 1` la posición 3 no existe, el lector concluye
- * "se acabó el nivel" y adelanta a la cliente al siguiente nivel meses antes.
- * Con esta regla un hueco es sólo una rareza de numeración.
- *
- * Que `current` exista o no en el currículo es indiferente: si Aura borró el
- * mapeo donde estaba una cliente, ésta avanza a la siguiente que sí existe en
- * lugar de quedarse encallada.
+ * La posición existente más baja por encima de `current`, o `null` al final. No es `current + 1`:
+ * borrar un mapeo deja huecos (1,2,4…), y tomarlos por el final adelantaría a la cliente de nivel.
  */
 export function nextOrdinal(
   entries: CurriculumEntry[],

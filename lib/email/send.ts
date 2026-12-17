@@ -13,11 +13,8 @@ export interface SendResult {
 }
 
 /**
- * "nombre: mensaje" de un error de correo, para el log y para quien llama.
- *
- * Resend devuelve sus rechazos como un objeto plano, no como un `Error`, así
- * que `String(error)` daría "[object Object]". Las direcciones se tapan porque
- * el mensaje puede citar la de la destinataria, y nunca debe llegar a los logs.
+ * "nombre: mensaje" de un error de correo. Resend devuelve sus rechazos como objeto plano, y las
+ * direcciones se tapan: nunca deben llegar a los logs.
  */
 function describeEmailError(e: unknown): string {
   const { name, message } = (typeof e === "object" && e !== null ? e : { message: String(e) }) as {
@@ -42,7 +39,7 @@ async function safeSend(to: string, subject: string, element: React.ReactElement
     if (!resend) return { ok: false, error: "email disabled" };
     const html = await render(element);
     const { error } = await resend.emails.send({ from: fromAddress(), to, subject, html });
-    // Un rechazo (llave o remitente inválidos, cuota) no lanza: llega aquí.
+    // Un rechazo no lanza: llega aquí.
     if (error) return logFailedSend(error);
     return { ok: true };
   } catch (e) {
@@ -72,19 +69,11 @@ export function sendSubscriptionEndedEmail({ to, name }: { to: string; name: str
 export interface MessageEmailRecipient {
   email: string;
   subject: string;
-  /** Texto plano ya personalizado (A4 sustituye {nombre} antes de llegar aquí). */
+  /** Texto plano ya personalizado. */
   body: string;
 }
 
-/**
- * Broadcast best-effort: trocea en lotes de 100 (límite del batch endpoint de
- * Resend).
- *
- * El HTML se renderiza **por destinataria** en lugar de una sola vez: los
- * mensajes automáticos (A4) llevan el cuerpo personalizado, así que no hay un
- * HTML común que reutilizar. `resend.batch.send` acepta un `html` por objeto,
- * de modo que el troceado en 100 se conserva intacto.
- */
+/** Best-effort, en lotes de 100 (límite de Resend). HTML por destinataria: el cuerpo puede venir personalizado. */
 export async function sendNewMessageEmailBatch(recipients: MessageEmailRecipient[]): Promise<void> {
   const resend = getResend();
   if (!resend || recipients.length === 0) return;

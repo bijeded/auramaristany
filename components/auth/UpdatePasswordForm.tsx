@@ -42,8 +42,7 @@ export function UpdatePasswordForm({ tokenHash }: { tokenHash: string | null }) 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [linkInvalid, setLinkInvalid] = useState(!tokenHash);
-  // La sesión del enlace, una vez comprobado. Comprobarlo lo gasta, así que un
-  // segundo intento de contraseña reutiliza ésta en vez de volver a pedirla.
+  // La sesión del enlace ya comprobado. Comprobarlo lo gasta, así que un segundo intento la reutiliza.
   const [verifiedClient, setVerifiedClient] = useState<ReturnType<typeof createLinkClient> | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -79,15 +78,13 @@ export function UpdatePasswordForm({ tokenHash }: { tokenHash: string | null }) 
       return;
     }
 
-    // Ya con la contraseña guardada, el navegador entra como la persona del
-    // enlace. Si eso falla, la contraseña nueva sirve para iniciar sesión.
+    // Con la contraseña guardada se entra como la persona del enlace; si falla, ya puede iniciar sesión.
     const { data } = await linkClient.auth.getSession();
     const signedIn = data.session
       ? !(await createClient().auth.setSession(data.session)).error
       : false;
 
-    // Carga completa: pudo cambiar de persona en este navegador. El proxy lleva
-    // a cada quien a su inicio.
+    // Carga completa: pudo cambiar la persona de este navegador.
     loadPage(signedIn ? "/portal/today" : "/auth/login");
   }
 

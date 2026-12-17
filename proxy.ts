@@ -53,10 +53,7 @@ export async function proxy(request: NextRequest) {
     }
 
     if (role === "client") {
-      // Se leen TODAS las filas que dan portal, no una sola: quien termina
-      // CuarentaMás y compra Extra tiene dos a la vez, y un `.maybeSingle()`
-      // sobre dos filas devuelve error —no filas—, que la dejaría fuera del
-      // portal entero justo después de pagar.
+      // Todas las filas que dan portal: quien terminó y compró otra tiene dos, y `.maybeSingle()` daría error.
       const { data: subs } = await supabase
         .from("subscriptions")
         .select("status")
@@ -100,11 +97,8 @@ export async function proxy(request: NextRequest) {
   return supabaseResponse;
 }
 
-// Excluye api/webhooks y api/cron (MW-3): son endpoints máquina-a-máquina
-// (Stripe / Vercel Cron) que no deben pagar getUser()+query a profiles ni
-// arriesgar un redirect. NOTA: Next.js exige que `config.matcher` sea un
-// literal inline analizable estáticamente — no puede referenciar una constante,
-// o el matcher se ignora. El test lee `config.matcher[0]` como fuente única.
+// Excluye api/webhooks y api/cron: son máquina a máquina. ⚠ El matcher debe ser un literal inline
+// (regla 19); el test lee `config.matcher[0]`.
 export const config = {
   matcher: [
     "/((?!_next/static|_next/image|favicon.ico|api/webhooks|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",

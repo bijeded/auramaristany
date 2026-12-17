@@ -1,4 +1,3 @@
-// components/admin/blocks/ImageBlockEditor.tsx
 "use client";
 import { useState } from "react";
 

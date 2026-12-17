@@ -18,8 +18,7 @@ export default async function PillarPage({
 
   if (!user) redirect("/auth/login");
 
-  // Por clave y contra SU mes: un enlace guardado nunca abre el pilar de otro
-  // mes ni de otro programa.
+  // Por clave y contra su mes: un enlace guardado nunca abre el pilar de otro mes.
   const { pillarKey } = await params;
   const pillars = activePillars(await getCurrentMonthPillars(user.id));
   const pillar = pillars.find((p) => p.pillar_key === pillarKey);
