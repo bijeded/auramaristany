@@ -35,25 +35,25 @@ const days = [1, 2, 3, 4].flatMap((w) => DOWS.map((d) => ({ id: `${w}-${d}`, wee
 beforeEach(() => {
   calls = [];
   tables = {
-    profiles: { id: "sofia" },
+    profiles: { id: "paulina" },
     subscriptions: {
-      id: "sub", program_variant_id: "v1",
-      current_period_start: "2026-11-20T12:00:00+00:00", current_period_end: "2026-12-20T12:00:00+00:00",
+      id: "sub", program_variant_id: "v1", months_elapsed: 2,
+      current_period_start: "2026-11-21T12:00:00+00:00", current_period_end: "2026-12-21T12:00:00+00:00",
     },
     variant_series_map: { series_id: "s1" },
     program_days: days,
     program_day_blocks: days.map((d) => ({
       day_id: d.id, sort_order: 0,
-      content: { exercises: [{ id: `e-${d.id}-a`, sets: 2, reps: "10", metrics: ["reps_done"] }, { id: `e-${d.id}-b`, sets: 2, reps: "10", metrics: ["reps_done"] }] },
+      content: { exercises: [{ id: `e-${d.id}-a`, name: "A", sets: 2, reps: "10", metrics: ["reps_done"] }, { id: `e-${d.id}-b`, name: "B", sets: 2, reps: "10", metrics: ["reps_done"] }] },
     })),
   };
 });
 
 describe("refreshHistory", () => {
-  it("escribe sólo en progress_logs, y sólo lo de Sofía en los días pasados del periodo", async () => {
+  it("escribe sólo en progress_logs, y sólo lo de Paulina en los días pasados de sus dos meses", async () => {
     const count = await refreshHistory(fake, today);
 
-    expect(count).toBeGreaterThan(10);
+    expect(count).toBeGreaterThan(20);
     expect(new Set(writes().map((c) => c.table))).toEqual(new Set(["progress_logs"]));
 
     const [upsert, remove] = writes();
@@ -61,15 +61,22 @@ describe("refreshHistory", () => {
     expect(rows).toHaveLength(count);
     expect(options).toEqual({ onConflict: "profile_id,program_day_id,log_date" });
     for (const r of rows) {
-      expect(r).toMatchObject({ profile_id: "sofia", subscription_id: "sub" });
-      expect(r.log_date >= "2026-11-20" && r.log_date < "2026-12-16").toBe(true);
+      expect(r).toMatchObject({ profile_id: "paulina", subscription_id: "sub" });
+      expect(r.log_date >= "2026-10-21" && r.log_date < "2026-12-16").toBe(true);
     }
+    // Los dos meses tienen registros, y cada mes pide su propia serie.
+    expect(rows.some((r) => r.log_date < "2026-11-21")).toBe(true);
+    expect(rows.some((r) => r.log_date >= "2026-11-21")).toBe(true);
+    const ordinals = calls
+      .filter((c) => c.table === "variant_series_map")
+      .map((c) => c.steps.find(([m, a]) => m === "eq" && a[0] === "ordinal")![1][1]);
+    expect(ordinals).toEqual([1, 2]);
 
     // Lo anterior se quita DESPUÉS de escribir lo nuevo, y sin tocar hoy.
     expect(remove.steps.map(([m, a]) => [m, ...a])).toEqual([
       ["delete"],
-      ["eq", "profile_id", "sofia"],
-      ["gte", "log_date", "2026-11-20"],
+      ["eq", "profile_id", "paulina"],
+      ["gte", "log_date", "2026-10-21"],
       ["lt", "log_date", "2026-12-16"],
       ["not", "id", "in", `(${rows.map((_, i) => `log-${i}`).join(",")})`],
     ]);
@@ -78,7 +85,7 @@ describe("refreshHistory", () => {
   it("no toma como repeticiones lo que un ejercicio por tiempo guardaba en reps", async () => {
     tables.program_day_blocks = days.map((d) => ({
       day_id: d.id, sort_order: 0,
-      content: { exercises: [{ id: `e-${d.id}`, sets: 1, reps: "45", work_seconds: 45, metrics: ["reps_done"] }] },
+      content: { exercises: [{ id: `e-${d.id}`, name: "A", sets: 1, reps: "45", work_seconds: 45, metrics: ["reps_done"] }] },
     }));
 
     await refreshHistory(fake, today);
@@ -90,10 +97,10 @@ describe("refreshHistory", () => {
   });
 
   it.each([
-    ["el Mes 1 no tiene días", { program_days: [] }, /Mes 1/],
-    ["el Mes 1 no está publicado", { variant_series_map: null }, /Mes 1/],
-    ["Sofía no existe", { profiles: null }, /sofia\.ramirez@test\.aura\.mx/],
-    ["Sofía no tiene suscripción vigente", { subscriptions: null }, /suscripción/],
+    ["un mes no tiene días", { program_days: [] }, /Mes 1/],
+    ["un mes no está publicado", { variant_series_map: null }, /Mes 1/],
+    ["Paulina no existe", { profiles: null }, /pau\.escobar@test\.aura\.mx/],
+    ["Paulina no tiene suscripción vigente", { subscriptions: null }, /suscripción/],
   ])("si %s, lo dice y no cambia nada", async (_label, override, message) => {
     Object.assign(tables, override);
 

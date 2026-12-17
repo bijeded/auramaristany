@@ -5,9 +5,9 @@
  *
  * Opciones:
  *   --dry-run       Sólo imprime la tabla de clientes; no toca nada.
- *   --history-only  Sólo rehace el historial de Sofía con el Mes 1 que haya ahora.
+ *   --history-only  Sólo rehace el historial de Paulina con el contenido que haya ahora.
  *                   No borra usuarios ni toca Stripe. Es lo que se corre después de
- *                   capturar o cambiar ese mes.
+ *                   capturar o cambiar sus meses (Mes 1 y 2 de Integral Avanzado).
  *
  * Qué hace sin opciones:
  *   - Borra usuarios de auth y TODOS los datos de usuario (perfiles, subs, invoices,
@@ -42,8 +42,8 @@ import { createClient } from '@supabase/supabase-js'
 import type { CancellationReason } from '../lib/supabase/types'
 import Stripe from 'stripe'
 import { STRIPE_BACKED, SEED_METADATA, isSeedCustomer, stripeSeedParams } from './stripe-seed'
-import { seedAnchor, seedMode } from './history-seed'
-import { HISTORY_CLIENT, planMonthOneHistory, refreshHistory } from './history-db'
+import { addMonths, seedAnchor, seedMode } from './history-seed'
+import { HISTORY_CLIENT, planClientHistory, refreshHistory } from './history-db'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -106,17 +106,6 @@ async function emptyBucket(bucket: string) {
 }
 
 // ── Fechas ──────────────────────────────────────────────────────────────────
-
-/** Suma meses en UTC sin desbordar de mes (31 ene + 1 mes = 28/29 feb). */
-function addMonths(date: Date, n: number): Date {
-  const d = new Date(date.getTime())
-  const day = d.getUTCDate()
-  d.setUTCDate(1)
-  d.setUTCMonth(d.getUTCMonth() + n)
-  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
-  d.setUTCDate(Math.min(day, lastDay))
-  return d
-}
 
 function addDays(date: Date, n: number): Date {
   const d = new Date(date.getTime())
@@ -625,16 +614,17 @@ async function main() {
     }
 
     if (c.email === HISTORY_CLIENT) {
-      const logs = await planMonthOneHistory(supabase, { variantId: c.variantId, periodStart, periodEnd, today: TODAY })
+      const { logs, emptyMonths } = await planClientHistory(supabase, { variantId: c.variantId, months: c.monthsElapsed, periodStart, periodEnd, today: TODAY })
       if (logs.length) {
         const { error: logErr } = await supabase
           .from('progress_logs')
           .insert(logs.map((l) => ({ ...l, profile_id: userId, subscription_id: subRow.id })))
         if (logErr) throw logErr
       }
-      process.stdout.write(logs.length
-        ? ` (historial: ${logs.length} días)`
-        : ' (sin historial: el Mes 1 no tiene entrenamientos; captúralo y corre --history-only)')
+      process.stdout.write(` (historial: ${logs.length} días)`)
+      if (emptyMonths.length) {
+        process.stdout.write(` (sin entrenamientos en Mes ${emptyMonths.join(', Mes ')}; captúralos y corre --history-only)`)
+      }
     }
 
     process.stdout.write(' ✓\n')
