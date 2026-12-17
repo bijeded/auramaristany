@@ -67,20 +67,24 @@ The printed client table SHALL mark every Stripe-backed client and the flow it c
 - **WHEN** the seed completes
 - **THEN** the table shows, for each Stripe-backed client, that it is Stripe-backed and whether it exercises cancel or reactivate
 
-### Requirement: Month-1 history follows the portal's day grid
-The seed SHALL give Sofía Ramírez (`sofia.ramirez@test.aura.mx`) an active month-1 subscription whose period started 25 days before the run date. For each past date in that period (from `current_period_start` up to but excluding today), any log written SHALL reference the Mes 1 program day that the portal resolves for that date, and SHALL carry that date as its `log_date`. No log SHALL be dated before `current_period_start`, on today, or after today.
+### Requirement: Seeded history follows the portal's day grid
+The seed SHALL give Paulina Escobar (`pau.escobar@test.aura.mx`) an active subscription in month 2 of CuarentaMás Integral Avanzado whose current period started 24 days before the run date, and a workout history covering Mes 1 and the past days of Mes 2. No other client SHALL have seeded history. For each past date from her enrollment up to but excluding today, any log written SHALL reference the program day that the portal resolves for that date, taken from the month (Mes 1 or Mes 2) whose period contains it, and SHALL carry that date as its `log_date`. No log SHALL be dated before her enrollment, on today, or after today.
 
 #### Scenario: Log matches the portal's cell for its date
-- **WHEN** the seed has run and a log for Sofía is dated D
-- **THEN** its program day is the Mes 1 day at week `floor((D - current_period_start)/7) + 1` and D's weekday, which is the day `/portal/today` would have shown on D
+- **WHEN** the seed has run and a log for Paulina is dated D, inside a month whose period started on S
+- **THEN** its program day is that month's day at week `floor((D - S)/7) + 1` (never above 4) and D's weekday, which is the day `/portal/today` would have shown on D
 
-#### Scenario: Week 4 dates do not wrap
-- **WHEN** a date is 21–24 days after `current_period_start`
-- **THEN** its log references a week-4 day, never week 1 or a previous period
+#### Scenario: Last days of a period do not wrap
+- **WHEN** a date is 21 or more days after the start of its period
+- **THEN** its log references a week-4 day, never week 1 or another month
 
 #### Scenario: Today is not pre-logged
-- **WHEN** Sofía opens `/portal/today` after a seed run
+- **WHEN** Paulina opens `/portal/today` after a seed run
 - **THEN** today's workout has no existing log
+
+#### Scenario: Only Paulina has history
+- **WHEN** the seed has run
+- **THEN** no other client, Sofía Ramírez included, has a progress log
 
 ### Requirement: Rest days and missing content are never logged
 The seed SHALL NOT write a log for a Sunday, for a cell with no published program day, or for a program day with no `exercise_list` exercises.
@@ -92,43 +96,47 @@ The seed SHALL NOT write a log for a Sunday, for a cell with no published progra
 ### Requirement: Logged content comes from the captured program
 Each exercise entry in a log SHALL be keyed by an exercise id that exists in that day's `exercise_list` blocks at seed time. It SHALL hold at most as many series as the exercise prescribes sets, and SHALL fill only the metrics the exercise declares. The seed SHALL NOT write to any catalog table.
 
-#### Scenario: Aura edits Mes 1 and the seed is re-run
-- **WHEN** Aura renames or replaces an exercise in Mes 1 and the seed runs again
-- **THEN** Sofía's history shows the current exercise and no entry references the removed one
+#### Scenario: Aura edits a month and the seed is re-run
+- **WHEN** Aura renames or replaces an exercise in Mes 1 or Mes 2 and the seed runs again
+- **THEN** Paulina's history shows the current exercise and no entry references the removed one
 
-#### Scenario: Mes 1 is empty
-- **WHEN** Mes 1 has no workouts and the seed runs
-- **THEN** the demo is seeded, Sofía has no history, and the output says so and names `--history-only`
+#### Scenario: A month is empty
+- **WHEN** Mes 1 or Mes 2 has no workouts and the seed runs
+- **THEN** the demo is seeded, Paulina has no history for that month, and the output names the month and `--history-only`
 
 #### Scenario: Metrics respect the exercise
 - **WHEN** an exercise declares only `reps_done`
 - **THEN** its logged series carry no `weight_kg`
 
-### Requirement: History reads as a realistic first month
-Of Sofía's loggable days, the seed SHALL leave 2 or 3 unlogged (skipped) and SHALL log 1 or 2 as partial (not every exercise completed). All remaining loggable days SHALL be fully completed. For each exercise logged in more than one week, the logged values SHALL NOT decrease from its first logged week to its last. The outcome SHALL be the same on every run relative to the period start.
+### Requirement: History reads as realistic months
+Of Paulina's loggable days in each month, the seed SHALL leave 2 or 3 unlogged (skipped) and SHALL log 1 or 2 as partial (not every exercise completed). All remaining loggable days SHALL be fully completed. For each exercise logged in more than one week of a month, the logged values SHALL NOT decrease from its first logged week to its last. Logged repetitions SHALL stay inside what the exercise prescribes, and bodyweight or band exercises SHALL carry no weight. The outcome SHALL be the same on every run relative to the period start.
 
 #### Scenario: Performance chart shows a trend
-- **WHEN** Sofía opens Desempeño for an exercise that is logged in several weeks
+- **WHEN** Paulina opens Desempeño for an exercise that is logged in several weeks
 - **THEN** the chart shows several points and the last is not lower than the first
 
 #### Scenario: Historial shows a mix of outcomes
-- **WHEN** Sofía opens Historial
-- **THEN** the entries include fully completed days, at least one partial day, and gaps where days were skipped
+- **WHEN** Paulina opens Historial
+- **THEN** the entries cover both months and include fully completed days, at least one partial day, and gaps where days were skipped
+
+#### Scenario: Notes match the workout
+- **WHEN** a seeded log carries a personal note tied to an exercise
+- **THEN** that day is fully completed and includes that exercise, whatever weekday the seed ran on
 
 ### Requirement: History can be rebuilt without reseeding
-With `--history-only`, the seed SHALL rebuild Sofía's history from the Mes 1 content that exists at that moment and SHALL change nothing else: no user, subscription, message, catalog row or Stripe object. It SHALL replace her logs dated from `current_period_start` up to but excluding today, and SHALL leave today's log and those of earlier periods as they are. No log SHALL be dated on or after `current_period_end`.
+With `--history-only`, the seed SHALL rebuild Paulina's history from the Mes 1 and Mes 2 content that exists at that moment and SHALL change nothing else: no user, subscription, message, catalog row or Stripe object. It SHALL replace her logs dated from the start of her Mes 1 up to but excluding today, and SHALL leave today's log as it is. No log SHALL be dated on or after `current_period_end`.
 
-#### Scenario: Mes 1 was written after the demo was seeded
-- **WHEN** Aura finishes Mes 1 and the seed runs with `--history-only`
-- **THEN** Sofía has a history that follows those workouts, and every other client, message and subscription is as it was
+#### Scenario: A month was written after the demo was seeded
+- **WHEN** Aura finishes or changes one of her months and the seed runs with `--history-only`
+- **THEN** Paulina has a history that follows those workouts, and every other client, message and subscription is as it was
 
 #### Scenario: Run twice
 - **WHEN** it runs twice on the same day with the same content
-- **THEN** Sofía's history is the same after both runs
+- **THEN** Paulina's history is the same after both runs
 
 #### Scenario: Nothing to build from
-- **WHEN** Mes 1 has no published workouts for the past days of her period
-- **THEN** it says so, exits non-zero, and her existing logs are unchanged
+- **WHEN** one of her months has no published workouts for its past days
+- **THEN** it names the month, exits non-zero, and her existing logs are unchanged
 
 #### Scenario: The period has ended
 - **WHEN** it runs after her `current_period_end`
@@ -147,12 +155,12 @@ The seed SHALL take Mexico City's current day as its run date. Every billing per
 
 #### Scenario: Seed run in the evening
 - **WHEN** the seed runs on 4 June at 20:00 Mexico City time
-- **THEN** its run date is 4 June, and Sofía's period starts 25 days before 4 June
+- **THEN** its run date is 4 June, and Paulina's current period starts 24 days before 4 June
 
 #### Scenario: Seeded dates match the portal
 - **WHEN** a seeded client opens her settings after a seed run
 - **THEN** the renewal date shown is the date the seed printed for her period end
 
 #### Scenario: Seeded history matches the portal's grid
-- **WHEN** the seed has run and a log for Sofía is dated D
+- **WHEN** the seed has run and a log for Paulina is dated D
 - **THEN** its program day is the one `/portal/today` would have shown on D under the Mexico City calendar

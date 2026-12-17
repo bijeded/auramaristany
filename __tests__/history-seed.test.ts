@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planHistory, seedAnchor, seedMode, type SeedDay } from "../scripts/history-seed";
+import { monthPeriods, planHistory, seedAnchor, seedMode, type SeedDay } from "../scripts/history-seed";
 import { getCurrentDayKey, type DayOfWeek } from "../lib/content/access";
 import { mexicoDay, storedDay } from "../lib/calendar-day";
 
@@ -7,13 +7,14 @@ const DOWS: DayOfWeek[] = ["lunes", "martes", "miercoles", "jueves", "viernes", 
 
 const ex = (id: string, overrides: Partial<SeedDay["exercises"][number]> = {}) => ({
   id,
+  name: id,
   sets: 3,
   reps: "10-12",
   metrics: ["reps_done", "weight_kg"],
   ...overrides,
 });
 
-/** Un Mes 1 completo, 4x7, con dos ejercicios por día (el domingo también). */
+/** Un mes completo, 4x7, con dos ejercicios por día (el domingo también). */
 function fullGrid(): SeedDay[] {
   const days: SeedDay[] = [];
   for (let w = 1; w <= 4; w++) {
@@ -202,5 +203,78 @@ describe("planHistory", () => {
       expect(points[points.length - 1].kg).toBeGreaterThan(points[0].kg - 1e-9);
     }
     expect(multiWeek).toBeGreaterThan(0);
+  });
+
+  const seriesOf = (rows: ReturnType<typeof planHistory>, id: string) =>
+    rows.filter((r) => r.exercises_done[id]).map((r) => r.exercises_done[id].series!);
+
+  it.each([
+    ["10 a 12", [12, 11, 10]],
+    ["10-12", [12, 11, 10]],
+    ["15", [15, 15, 15]],
+    ["", [10, 10, 10]],
+  ])("logs reps inside the prescription %j", (reps, expected) => {
+    // Arrange
+    const days = fullGrid().map((d) => ({ ...d, exercises: [ex("e", { reps })] }));
+    // Act
+    const rows = planHistory({ periodStart, today, days }).filter((r) => r.program_day_id.endsWith("-lunes"));
+    // Assert
+    expect(rows.length).toBeGreaterThan(0);
+    for (const s of seriesOf(rows, "e")) expect(s.map((x) => x.reps_done)).toEqual(expected);
+  });
+
+  it("uses the exercise's own weights, and none for bodyweight or band work", () => {
+    // Arrange
+    const days = fullGrid().map((d) => ({
+      ...d,
+      exercises: [ex("hip", { name: "Hip Thrust con Banda y Mancuerna" }), ex("push", { name: "Push Up Tradicional" })],
+    }));
+    // Act
+    const rows = planHistory({ periodStart, today, days });
+    // Assert
+    const hip = seriesOf(rows, "hip").map((s) => s[0].weight_kg);
+    expect(hip[0]).toBe(16);
+    expect(hip[hip.length - 1]).toBe(20);
+    for (const s of seriesOf(rows, "push")) {
+      expect(s[0].weight_kg).toBeNull();
+      expect(s[0].reps_done).toBeGreaterThan(0);
+    }
+  });
+
+  it("puts each note once, on a completed day of its month that has its exercise", () => {
+    for (let shift = 0; shift < 7; shift++) {
+      // Arrange
+      const t = addDays(today, shift);
+      const days = fullGrid().map((d) => ({
+        ...d,
+        exercises: [ex("bulgara", { name: "Sentadilla Búlgara Contralateral" }), ex("otro")],
+      }));
+      // Act
+      const input = { periodStart: addDays(t, -25), today: t, days };
+      const first = planHistory({ ...input, month: 1 });
+      const second = planHistory({ ...input, month: 2 });
+      // Assert
+      expect(first.filter((r) => r.notes)).toEqual([]);
+      const noted = second.filter((r) => r.notes);
+      expect(noted).toHaveLength(1);
+      expect(noted[0].notes).toMatch(/búlgara/);
+      expect(noted[0].completed).toBe(true);
+      expect(noted[0].program_day_id.startsWith("d-1-")).toBe(true);
+    }
+  });
+});
+
+describe("monthPeriods", () => {
+  it("lays the past months back to back and ends with the current period", () => {
+    // Arrange
+    const periodStart = new Date("2026-11-21T12:00:00Z");
+    const periodEnd = new Date("2026-12-21T12:00:00Z");
+    // Act
+    const periods = monthPeriods({ periodStart, periodEnd, months: 2 });
+    // Assert
+    expect(periods).toEqual([
+      { month: 1, periodStart: new Date("2026-10-21T12:00:00Z"), periodEnd: periodStart },
+      { month: 2, periodStart, periodEnd },
+    ]);
   });
 });
