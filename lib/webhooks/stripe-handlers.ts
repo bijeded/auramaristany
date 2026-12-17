@@ -345,7 +345,7 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
     duration_months: program?.duration_months ?? null,
   });
 
-  // L2c — el final de un plazo fijo. Los diez precios son mensuales
+  // L2c — el final de un plazo fijo. Los precios son mensuales
   // recurrentes, así que sin esta llamada a una cliente de CuarentaMás se le
   // cobraba el mes 7, el 8 y los siguientes contra un contenido que se acabó en
   // el 6: cobrar por un servicio que no se presta.

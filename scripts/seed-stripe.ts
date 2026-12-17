@@ -14,6 +14,7 @@ const variants = [
   { id: "00000000-0000-0000-0002-000000000003", slug: "cuarenta-mas-esencial-intermedio", name: "CuarentaMás Esencial Intermedio" },
   { id: "00000000-0000-0000-0002-000000000004", slug: "cuarenta-mas-integral-intermedio", name: "CuarentaMás Integral Intermedio" },
   { id: "00000000-0000-0000-0002-000000000005", slug: "cuarenta-mas-integral-avanzado", name: "CuarentaMás Integral Avanzado" },
+  { id: "00000000-0000-0000-0002-000000000011", slug: "cuarenta-mas-esencial-avanzado", name: "CuarentaMás Esencial Avanzado" },
   { id: "00000000-0000-0000-0002-000000000006", slug: "cuarenta-mas-extra-intermedio",  name: "CuarentaMás Extra Intermedio" },
   { id: "00000000-0000-0000-0002-000000000007", slug: "cuarenta-mas-extra-avanzado",    name: "CuarentaMás Extra Avanzado" },
   { id: "00000000-0000-0000-0002-000000000008", slug: "strong-fit-principiante",        name: "Strong & Fit Principiante" },

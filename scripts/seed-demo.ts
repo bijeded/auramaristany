@@ -15,7 +15,8 @@
  *     archivos en storage (avatars, progress).
  *   - NO toca el catálogo (programs, variants, series, días, bloques, onboarding_questions,
  *     automated_messages).
- *   - Re-crea admin + 32 clientes repartidos en las 10 variantes, cubriendo TODOS los
+ *   - Re-crea admin + 32 clientes repartidos en todas las variantes menos CuarentaMás
+ *     Esencial Avanzado (la más nueva, sin clientes demo), cubriendo TODOS los
  *     estados de suscripción expresables (los 9 del CHECK de `subscriptions.status` más
  *     los dos derivados: gracia y último mes de plazo fijo) y los 7 motivos de baja.
  *
@@ -233,7 +234,8 @@ type ClientDef = {
 
 /**
  * 32 clientes. Reglas de reparto:
- *   - 3 por variante (las 10 variantes cubiertas) + 2 casos sueltos.
+ *   - 3 por variante + 2 casos sueltos. CuarentaMás Esencial Avanzado no tiene
+ *     clientes demo.
  *   - CuarentaMás y CuarentaMás Extra: sólo nombres de mujer (es su público).
  *   - Strong & Fit: mujeres y hombres, todos con nombres en español.
  *   - La mayoría activas; el resto reparte los estados menos comunes.

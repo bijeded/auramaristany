@@ -794,7 +794,7 @@ describe("handleSubscriptionDeleted (A9 — involuntary logging)", () => {
 // L2c — un plazo fijo termina de verdad.
 //
 // Hasta ahora `shouldComplete` escribía una fecha y nada más: no tocaba el
-// estado y no cancelaba en Stripe. Como los diez precios son mensuales
+// estado y no cancelaba en Stripe. Como los precios son mensuales
 // recurrentes, a una cliente de CuarentaMás se le cobraba el mes 7, el 8 y los
 // siguientes contra un contenido que se acabó en el 6.
 // ---------------------------------------------------------------------------
