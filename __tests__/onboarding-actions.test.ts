@@ -109,6 +109,33 @@ describe("reorderQuestions", () => {
     expect(calls).toHaveLength(0);
   });
 
+  // Regla 4: los ids sembrados a mano no son RFC 4122 y aun así son válidos.
+  it("acepta un id sembrado a mano", async () => {
+    // Arrange
+    const seeded = "00000000-0000-0000-0002-000000000010";
+
+    // Act
+    const r = await reorderQuestions([seeded, A]);
+
+    // Assert
+    expect(r.error).toBeUndefined();
+    expect(calls.find((c) => c.op === "rpc")?.args).toEqual({
+      payload: [
+        { id: seeded, sort_order: 0 },
+        { id: A, sort_order: 1 },
+      ],
+    });
+  });
+
+  it("rechaza un id sembrado mal formado sin tocar la base", async () => {
+    // Act — le falta un dígito al último grupo
+    const r = await reorderQuestions(["00000000-0000-0000-0002-00000000001", A]);
+
+    // Assert
+    expect(r.error).toBeTruthy();
+    expect(calls).toHaveLength(0);
+  });
+
   it("rechaza ids que no son uuid sin tocar la base", async () => {
     // Act
     const r = await reorderQuestions(["no-soy-un-uuid", B]);
