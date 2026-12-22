@@ -48,7 +48,7 @@ Scope discipline: the approved plan is the deliverable. Don't quietly narrow, wi
 
 ## Review
 
-Two reviewers, and they are not interchangeable. The hand-written `code-reviewer`/`security-reviewer` subagents were retired 2026-08-01; these replace them.
+Two reviewers, and they are not interchangeable.
 
 **`/security-review` — the assistant runs it, unattended.** Any change whose proposal declared a **sensitive surface** (auth, RLS, service-role, webhooks, money, migrations) gets it before the PR is opened, without asking and without stopping. Findings are addressed or explicitly dismissed with a reason in the PR body.
 
@@ -137,8 +137,6 @@ npm run build               # production build
 > **Local checkout** needs webhook forwarding in another terminal:
 > `stripe listen --forward-to localhost:3000/api/webhooks/stripe`
 > (the signing secret it prints must match `STRIPE_WEBHOOK_SECRET` in `.env.local`). Without this, `checkout.session.completed` never arrives and `/portal/activando` times out — not a bug.
-
-**Green baseline (2026-12-15):** tsc PASS · lint clean · tests green · build OK.
 
 ## Project structure
 
@@ -273,7 +271,7 @@ npm ci  →  npx tsc --noEmit  →  npm run lint  →  npm run test:run  →  np
 
 Also **gitleaks** (secret scan, **blocking**, early) and **npm audit** (non-blocking early warning; high/critical advisories are a blocker in the pre-launch verification pass, not on the PR).
 
-⚠ **Every CI command reads only the repo.** The database, Stripe, Vercel config and real data are outside the gate — which is why rules 7–11 exist and why runtime verification is a separate step. CI runs on `pull_request` only, so nothing gates a direct push to `main` — which is why that rule is absolute rather than a precaution.
+⚠ **Every CI command reads only the repo.** The database, Stripe, Vercel config and real data are outside the gate — which is why rules 7–11 exist and why runtime verification is a separate step. CI runs on `pull_request` only; branch protection is what blocks a direct push to `main` (see Git & PR).
 
 ---
 
