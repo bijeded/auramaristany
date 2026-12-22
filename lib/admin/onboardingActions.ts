@@ -5,9 +5,10 @@ import { z } from "zod";
 import { validateQuestion, reindexOrder, type QuestionInput } from "./onboarding-helpers";
 import { requireAdmin } from "./auth";
 import { logAndGeneric, ADMIN_GENERIC_ERROR } from "./errors";
+import { uuidLike } from "@/lib/validation/uuid-like";
 
 // El mismo tope que la función de la base (migración 018).
-const REORDER_IDS = z.array(z.string().uuid()).max(200);
+const REORDER_IDS = z.array(uuidLike).max(200);
 
 function revalidate() {
   revalidatePath("/admin/onboarding-settings");
