@@ -6,6 +6,7 @@ import { isAuthSessionMissingError, type AuthError } from "@supabase/supabase-js
 import { createClient } from "@/lib/supabase/client";
 import { createLinkClient } from "@/lib/supabase/link-client";
 import { loadPage } from "@/lib/load-page";
+import { isLinkRejected } from "@/lib/auth/link-rejected";
 import { newPasswordError } from "@/lib/auth/password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,11 +30,6 @@ const SESSION_LOST = [
 
 function isSessionLost(error: AuthError): boolean {
   return isAuthSessionMissingError(error) || SESSION_LOST.includes(error.code ?? "");
-}
-
-/** Supabase dijo que no al enlace. Sin red (0), con límite (429) o caído (5xx), reintentar puede servir. */
-function isLinkRejected({ status = 0 }: AuthError): boolean {
-  return status >= 400 && status < 500 && status !== 429;
 }
 
 export function UpdatePasswordForm({ tokenHash }: { tokenHash: string | null }) {

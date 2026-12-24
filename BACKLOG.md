@@ -3,7 +3,7 @@
 Living list of **pending** work. **Each item has a stable ID** to launch it directly into the OpenSpec loop.
 
 ```
-/openspec-propose "D46 — explain a confirmation opened in another browser"   # scope already clear
+/openspec-propose "D47 — 404 and error pages"                                   # scope already clear
 /openspec-explore "L9 — admin UI for prices"                                    # still needs defining
 ```
 
@@ -17,7 +17,7 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 
 | Step | Items | Waiting on |
 |:--:|---|---|
-| **1** | Fixes before launch, in this order: **D46** → **D47** → **D36** | — |
+| **1** | Fixes before launch, in this order: **D47** → **D36** | — |
 | **2** | **L4** smoke test with Aura | Step 1 |
 | **3** | **L6** demo data cleanup | L4 |
 | **4** | **L11** turn the automated rules on, one at a time | L6 |
@@ -28,9 +28,6 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 ---
 
 ## 1 · Fixes Before Launch
-
-### D46 · Confirming the account in another browser gives no explanation — `S`
-The confirmation link only signs her in on the browser where she registered. Opened elsewhere (registers on the computer, opens the email on the phone), the account is confirmed, but she lands on `/auth/login?error=callback_failed` and the page shows nothing about it. Show a message saying the account is confirmed and she can sign in, or use a `token_hash` link as the password reset does.
 
 ### D47 · 404 and error pages — `S`
 `app/` has no `not-found.tsx`, `error.tsx` or `global-error.tsx`, so clients see Next's default pages. A closed or misspelled checkout address already leads to the default 404. Add pages with Aura's design, copy in Spanish, and a way back.
@@ -45,7 +42,6 @@ The confirmation link only signs her in on the browser where she registered. Ope
 ### L4 · E2E smoke test with Aura — `S`
 Real registration → email confirmation → onboarding → test checkout (`4242 4242 4242 4242`) → portal, plus an admin login. Onboarding through to the portal has not been tested on the live site yet.
 - Pay on the live site, never on `localhost` (see L8 §7).
-- Until D46 ships, open the confirmation email in the browser used to register.
 
 ### L6 · Demo data cleanup — `S` · gates L11
 Delete only client data (auth users, profiles, subscriptions, invoices, progress, messages, photos), keeping the admin and the catalog.
@@ -80,7 +76,9 @@ The full pass before opening to real clients. Runs **once**, not per PR. Classif
 - Every variable in `CLAUDE.md` → "Environment variables" is set in Vercel Production with its **live** value, and `DEV_DATE` is absent. A changed variable only applies after a redeploy.
 - `npm audit` has no high or critical findings. Document the ones with no fix as NOTES.
 - CI is green on the current `main` commit, and gitleaks has scanned the **full history** at least once (the per-PR scan only sees new commits).
-- **Supabase email template:** the link in Authentication → Email Templates → "Reset password" is still `{{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}`. It lives outside the repo; with the default link, nobody can reset a password.
+- **Supabase email templates:** two links in Authentication → Email Templates live outside the repo:
+  - "Reset password": `{{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}`. With the default link, nobody can reset a password.
+  - "Confirm signup": `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&redirect_to={{ .RedirectTo }}`. With the default link, an account can only be confirmed smoothly in the browser that registered.
 - **Admin password:** a new, strong one that isn't written in any file.
 
 **2 · Performance + accessibility**
