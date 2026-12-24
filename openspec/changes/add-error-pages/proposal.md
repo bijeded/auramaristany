@@ -34,6 +34,7 @@ Found while planning: if the database fails while the checkout loads, the client
 - Other pages that treat a failed read as "it doesn't exist": a message, a day in the history, and a client or program in the admin. They are added to D48 in `BACKLOG.md`. Their notice says "no encontramos", which is also true when the read fails.
 - Keeping the menu for a misspelled address inside the portal or the admin, such as `/portal/hoyy`. It shows the general page, which leads back.
 - Changing the address of Aura's website to `https://auramaristany.com`, which happens at launch.
+- Next's own page for when the server can't run the app at all (see design, Risks).
 - Loading states.
 
 ## Capabilities

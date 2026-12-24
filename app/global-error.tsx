@@ -9,6 +9,8 @@ export default function GlobalError({ retry }: ErrorPageProps) {
   return (
     <html lang="es" className={fontVariables}>
       <body>
+        {/* Aquí no hay `metadata`: sin esto, la pestaña muestra la dirección. */}
+        <title>Aura Maristany — Portal</title>
         <ErrorMessage retry={retry} fullScreen />
       </body>
     </html>

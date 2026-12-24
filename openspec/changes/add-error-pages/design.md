@@ -59,5 +59,6 @@ It reads the program with `maybeSingle()`: no row means it isn't available; an e
 
 - **`next dev` covers these pages with its own error window** → they are checked on a production build.
 - **No page fails by itself today, except the checkout with D4** → the others are checked with a temporary page that throws an error, deleted before the commit.
+- **If the server can't run the app at all, Next serves a fixed page of its own, in English,** and `global-error.tsx` doesn't replace it (found during the checks) → accepted: replacing it needs a `pages/` folder beside `app/`, and it doesn't cover failures of our pages or layouts.
 - **The root `error.tsx` can also appear when Supabase is down**, and going back leads to a sign-in that won't work either → trying again is the first button.
 - **Failures are still invisible to us until someone reports them** → error tracking is L8 §3.

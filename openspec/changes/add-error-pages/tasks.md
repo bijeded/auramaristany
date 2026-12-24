@@ -21,10 +21,10 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all pass.
-- [ ] 5.2 Runtime check on a production build against a disposable local Supabase with this repo's migrations, in the built-in browser. Without a session: an unknown address, and an unknown and a closed checkout, all with status 404; the checkout with the database failing, then "Intentar de nuevo" with it working. As a client with a subscription and as an admin: an item that doesn't exist, with the menu; and going back leads to their home.
-- [ ] 5.3 In the same build, add a temporary page that throws an error in the portal, in the admin and outside both, and check the notice, the menu, the retry and that the error's text doesn't appear. Open the generated `global-error` page too. Delete the temporary pages and verify with `git status` that nothing is left.
-- [ ] 5.4 Check every page at desktop size and at 375px. Verify no overflow and that the fonts are Oswald and Hind.
+- [x] 5.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all pass.
+- [x] 5.2 Runtime check on a production build against a disposable local Supabase with this repo's migrations, in the built-in browser. Without a session: an unknown address, and an unknown and a closed checkout, all with status 404; the checkout with the database failing, then "Intentar de nuevo" with it working. As a client with a subscription and as an admin: an item that doesn't exist, with the menu; and going back leads to their home.
+- [x] 5.3 In the same build, add a temporary page that throws an error in the portal, in the admin and outside both, and check the notice, the menu, the retry and that the error's text doesn't appear. Make the root layout fail in a temporary build to check `global-error`. Undo it all and verify with `git status` that nothing is left.
+- [x] 5.4 Check every page at desktop size and at 375px. Verify no overflow and that the fonts are Oswald and Hind.
 
 ## 6. PR handoff
 
