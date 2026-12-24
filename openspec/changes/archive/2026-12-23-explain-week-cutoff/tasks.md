@@ -20,7 +20,7 @@
 
 ## 4. PR handoff
 
-- [ ] 4.1 Open the PR `feat(portal): explain why the week list stops at the renewal date` from `task/explain-week-cutoff`. The body gives the silent-defect flag (**yes: cancellation state**) and says that `/code-review` ran. Squash-merge on green CI and verify that Production deployed it.
+- [x] 4.1 Open the PR `feat(portal): explain why the week list stops at the renewal date` from `task/explain-week-cutoff`. The body gives the silent-defect flag (**yes: cancellation state**) and says that `/code-review` ran. Squash-merge on green CI and verify that Production deployed it.
 
 ## Workflow follow-up
 
