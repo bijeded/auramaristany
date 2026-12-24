@@ -234,7 +234,8 @@ interface WeekDayRow {
 
 /**
  * Filas del calendario de 7 días (/portal/semana), recortado al periodo. Sólo títulos: los días
- * futuros no son navegables. No filtra `program_days.published`: el calendario muestra días sin publicar.
+ * futuros no son navegables. No filtra `program_days.published`: RLS oculta los días sin publicar, que
+ * salen como "Sin actividades".
  */
 export async function getWeekCalendar(
   userId: string

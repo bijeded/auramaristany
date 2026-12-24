@@ -74,9 +74,11 @@ describe("WeekView", () => {
     expect(screen.getByText(NOTE).closest("a, button")).toBeNull();
   });
 
-  it("sin nota, no queda un párrafo vacío", () => {
+  it("sin nota, el único párrafo es el subtítulo", () => {
     const { container } = withNote([row("Pierna", true)], null);
-    expect([...container.querySelectorAll("p")].filter((p) => !p.textContent)).toHaveLength(0);
+    expect([...container.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+      expect.stringMatching(/^Recuerda revisar/),
+    ]);
   });
 
   it("sin mes publicado, sólo el aviso de la nueva serie", () => {

@@ -16,7 +16,7 @@
 
 - [x] 3.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all pass.
 - [x] 3.2 In the built-in browser, at 375px and at desktop size, open `/portal/semana` on a local server with a throwaway local database built from the migrations, never the demo: the login page sends passwords to whichever Supabase project the app points at. With `DEV_DATE=2026-12-24` and four made-up clients, verify the text, the date and that the note wraps cleanly: renews on 27 December (3 days, renewal note); cancelled, ends on 28 December at 19:00 in Mexico City (4 days); finishing, ends on 29 December (5 days); renews on 6 January (8 days, no note).
-- [ ] 3.3 Run `/code-review`. Verify that each finding is fixed, or dismissed with a reason in the PR body.
+- [x] 3.3 Run `/code-review`. Verify that each finding is fixed, or dismissed with a reason in the PR body.
 
 ## 4. PR handoff
 
