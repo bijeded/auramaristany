@@ -37,7 +37,7 @@ Tests go in `__tests__/webhooks.test.ts`. Each new test is run on the current co
 
 ## 6. PR handoff
 
-- [ ] 6.1 Open the PR `fix(webhooks): save Stripe's current subscription and retry on failure` from `task/sync-subscription-from-stripe`. The body gives the evidence from 5.3, the review results, the silent-defect flag (**yes: subscription status and cancellation state**), and that real delivery through Resend was not checked. Squash-merge on green CI and verify that Production deployed it.
+- [x] 6.1 Open the PR `fix(webhooks): save Stripe's current subscription and retry on failure` from `task/sync-subscription-from-stripe`. The body gives the evidence from 5.3, the review results, the silent-defect flag (**yes: subscription status and cancellation state**), and that real delivery through Resend was not checked. Squash-merge on green CI and verify that Production deployed it.
 
 ## Workflow follow-up
 
