@@ -24,10 +24,10 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all pass.
-- [ ] 5.2 Runtime check against a disposable local Supabase with this repo's migrations, email confirmation on, the new template link and a local mailbox. In the built-in browser, with separate sessions: register from a checkout and confirm in another browser; open the link twice before confirming; reuse it; request another link and confirm with it; confirm while another account is signed in. Then use the old template link in another browser. Verify each result against the spec.
-- [ ] 5.3 In the built-in browser, check every state of the screen at desktop size and at 375px. Verify no overflow and no console errors.
-- [ ] 5.4 Run `/security-review` (auth). Verify that each finding is fixed, or dismissed with a reason in the PR body.
+- [x] 5.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all pass.
+- [x] 5.2 Runtime check against a disposable local Supabase with this repo's migrations, email confirmation on, the new template link and a local mailbox. In the built-in browser, with separate sessions: register from a checkout and confirm in another browser; open the link twice before confirming; reuse it; request another link and confirm with it; confirm while another account is signed in. Then use the old template link in another browser. Verify each result against the spec.
+- [x] 5.3 In the built-in browser, check every state of the screen at desktop size and at 375px. Verify no overflow and no console errors.
+- [x] 5.4 Run `/security-review` (auth). Verify that each finding is fixed, or dismissed with a reason in the PR body.
 
 ## 6. PR handoff
 
