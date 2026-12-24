@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, Dumbbell, CheckCircle2, Loader2 } from "lucide-react";
+import { dayLabel } from "@/lib/content/access";
 import type { TodayContent, DayBlock } from "@/lib/content/queries";
 import { TextBlock } from "./blocks/TextBlock";
 import { YoutubeBlock } from "./blocks/YoutubeBlock";
@@ -14,16 +15,6 @@ import { PortalHeader } from "./PortalHeader";
 import { ProgramBanner } from "./ProgramBanner";
 import { useProgressForm } from "@/hooks/useProgressForm";
 import type { ExerciseSeriesEntry, SaveStatus, WeightUnit } from "@/hooks/useProgressForm";
-
-const DAY_LABELS: Record<string, string> = {
-  lunes: "Lunes",
-  martes: "Martes",
-  miercoles: "Miércoles",
-  jueves: "Jueves",
-  viernes: "Viernes",
-  sabado: "Sábado",
-  domingo: "Domingo",
-};
 
 function DayHeader({
   title,
@@ -48,7 +39,7 @@ function DayHeader({
           textTransform: "uppercase",
         }}
       >
-        Hoy · {DAY_LABELS[dayOfWeek] ?? dayOfWeek}
+        Hoy · {dayLabel(dayOfWeek)}
       </p>
       <h1
         className="font-head mb-3"

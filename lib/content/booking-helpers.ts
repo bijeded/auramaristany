@@ -31,8 +31,3 @@ export function nextScheduledDate(bookings: BookingLike[], now: Date): string | 
 export function dayHasAgendarBlock(blocks: { block_type: string }[]): boolean {
   return blocks.some((b) => b.block_type === "agendar");
 }
-
-/** Escapa `\`, `%` y `_` para usar un valor de terceros como patrón literal en `ilike` (regla 5). */
-export function escapeLikePattern(value: string): string {
-  return value.replace(/([\\%_])/g, "\\$1");
-}

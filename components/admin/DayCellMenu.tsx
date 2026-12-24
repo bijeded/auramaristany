@@ -31,13 +31,13 @@ export function DayCellMenu({ dayId, seriesId }: { dayId: string; seriesId: stri
     const week = Number(prompt("Semana destino (1-4)?"));
     const dow = prompt(`Día destino (${DOWS.join(", ")})?`);
     if (!week || !dow || !DOWS.includes(dow)) return;
-    const { error } = await cloneDay(dayId, { seriesId, weekNumber: week, dayOfWeek: dow }, false);
-    if (error) {
-      if (confirm(error + ". ¿Sobrescribir?")) {
-        const retry = await cloneDay(dayId, { seriesId, weekNumber: week, dayOfWeek: dow }, true);
-        if (retry.error) { alert("Error: " + retry.error); return; }
-      } else return;
+    const target = { seriesId, weekNumber: week, dayOfWeek: dow };
+    let res = await cloneDay(dayId, target, false);
+    if (res.occupied) {
+      if (!confirm(res.error + ". ¿Sobrescribir?")) return;
+      res = await cloneDay(dayId, target, true);
     }
+    if (res.error) { alert("Error: " + res.error); return; }
     router.refresh();
   }
 

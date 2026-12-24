@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { BookingStatus } from "@/lib/supabase/types";
 import {
-  escapeLikePattern,
   hasFutureCall,
   nextScheduledDate,
   type BookingLike,
@@ -40,51 +39,80 @@ export async function getUserBookings(userId: string): Promise<BookingLike[]> {
 }
 
 /**
- * El profile_id del email de Calendly (service-role), o null: el webhook confirma sin escribir.
- * ⚠ El email viene de terceros: se escapa antes de `ilike` (regla 5).
+ * Un fallo de base se lanza para que Calendly reintente (regla 16). Sólo el código: el mensaje de Postgres
+ * puede traer el email.
  */
-export async function getProfileIdByEmail(email: string): Promise<string | null> {
-  const supabase = createServiceClient();
-  const escaped = escapeLikePattern(email);
-  const { data } = await supabase
-    .from("profiles")
-    .select("id")
-    .ilike("email", escaped)
-    .maybeSingle();
-  return (data as { id: string } | null)?.id ?? null;
+function bookingFailure(step: string, error: { code?: string }): Error {
+  return new Error(`${step} failed (${error.code ?? "unknown"})`);
 }
 
 /**
- * Upsert idempotente de una reserva (Calendly reentrega eventos), con service-role.
- * ⚠ Sólo tras verificar la firma. La cancelación va por `markBookingCanceled`, así una fila cancelada es terminal.
+ * El profile_id del email de Calendly (service-role), o null: el webhook confirma sin escribir.
+ * ⚠ El email viene de terceros: `.eq` y no `ilike` (regla 5). Supabase Auth guarda los emails en minúsculas.
  */
-export async function upsertBookingFromWebhook(params: {
+export async function getProfileIdByEmail(email: string): Promise<string | null> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("email", email.toLowerCase())
+    .maybeSingle();
+  if (error) throw bookingFailure("profile lookup", error);
+  return data?.id ?? null;
+}
+
+interface WebhookBooking {
   profileId: string;
   calendlyInviteeUri: string;
   calendlyEventUri: string | null;
   scheduledAt: string;
-}): Promise<void> {
+}
+
+const toBookingRow = (b: WebhookBooking, status: BookingStatus) => ({
+  profile_id: b.profileId,
+  calendly_invitee_uri: b.calendlyInviteeUri,
+  calendly_event_uri: b.calendlyEventUri,
+  scheduled_at: b.scheduledAt,
+  status,
+});
+
+/**
+ * Alta de una reserva, con service-role. Si la fila ya existe no la toca: así una entrega repetida es inocua y
+ * una cancelación es terminal aunque el alta llegue después (ADR 0001).
+ * ⚠ Sólo tras verificar la firma.
+ */
+export async function createBookingFromWebhook(booking: WebhookBooking): Promise<void> {
   const supabase = createServiceClient();
-  await supabase.from("bookings").upsert(
-    {
-      profile_id: params.profileId,
-      calendly_invitee_uri: params.calendlyInviteeUri,
-      calendly_event_uri: params.calendlyEventUri,
-      scheduled_at: params.scheduledAt,
-      status: "active",
-    },
-    { onConflict: "calendly_invitee_uri" }
-  );
+  const { error } = await supabase
+    .from("bookings")
+    .upsert(toBookingRow(booking, "active"), { onConflict: "calendly_invitee_uri", ignoreDuplicates: true });
+  if (error) throw bookingFailure("booking insert", error);
 }
 
 /**
- * Marca una reserva como cancelada. Sólo update: idempotente y sin crear filas si no hubo alta.
+ * Cancela la reserva. `false` si no existe.
  * ⚠ Sólo tras verificar la firma.
  */
-export async function markBookingCanceled(calendlyInviteeUri: string): Promise<void> {
+export async function cancelBooking(calendlyInviteeUri: string): Promise<boolean> {
   const supabase = createServiceClient();
-  await supabase
+  const { data, error } = await supabase
     .from("bookings")
     .update({ status: "canceled" satisfies BookingStatus })
-    .eq("calendly_invitee_uri", calendlyInviteeUri);
+    .eq("calendly_invitee_uri", calendlyInviteeUri)
+    .select("id");
+  if (error) throw bookingFailure("booking cancel", error);
+  return data.length > 0;
+}
+
+/**
+ * Registra ya cancelada una reserva cuya alta no se guardó, para que el alta reintentada no la active.
+ * Aquí sí actualiza si la fila apareció entretanto.
+ * ⚠ Sólo tras verificar la firma.
+ */
+export async function recordCanceledBooking(booking: WebhookBooking): Promise<void> {
+  const supabase = createServiceClient();
+  const { error } = await supabase
+    .from("bookings")
+    .upsert(toBookingRow(booking, "canceled"), { onConflict: "calendly_invitee_uri" });
+  if (error) throw bookingFailure("booking cancel insert", error);
 }
