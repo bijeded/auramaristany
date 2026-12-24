@@ -35,7 +35,7 @@ Groups 1 to 4 are independent; any of them can be dropped.
 
 ## 6. PR handoff
 
-- [ ] 6.1 Open the PR `fix: stop failed database calls from losing content, clients and bookings` from `task/protect-deletes-and-bookings`. The body gives the evidence from 5.2 and the silent-defect flag (**yes: booking status, reads behind RLS**). Squash-merge on green CI and verify that Production deployed it.
+- [x] 6.1 Open the PR `fix: stop failed database calls from losing content, clients and bookings` from `task/protect-deletes-and-bookings`. The body gives the evidence from 5.2 and the silent-defect flag (**yes: booking status, reads behind RLS**). Squash-merge on green CI and verify that Production deployed it.
 
 ## Workflow follow-up
 
