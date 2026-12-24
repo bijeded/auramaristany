@@ -23,9 +23,10 @@ const updatedRows = vi.fn((): { data: unknown[]; error: unknown } => ({
   error: null,
 }));
 const updateEqChain: Record<string, unknown> = {};
+const updateGuardMock = vi.fn((..._args: unknown[]) => updateEqChain);
 Object.assign(updateEqChain, {
   error: null,
-  eq: () => updateEqChain,
+  eq: updateGuardMock,
   select: () => updatedRows(),
   maybeSingle: deletedRowMaybeSingle,
 });
@@ -38,6 +39,8 @@ const updateMock = vi.fn((_payload: Record<string, unknown>) => ({ eq: updateEqM
 const selectEqSingleMock = vi.fn(() => ({ data: null }));
 // Chainable select: any number of .eq(), terminating in .single() or .maybeSingle().
 const selectMaybeSingleMock = vi.fn((): { data: unknown } => ({ data: null }));
+// Los motivos `pago_fallido` que ya tiene la suscripción.
+const involuntaryRows = vi.fn((): { data: unknown[] | null; error: unknown } => ({ data: [], error: null }));
 /** `.single()` como el cliente real: sin fila da error (PGRST116), no `null`. */
 function singleRow(
   read: () => unknown = selectEqSingleMock
@@ -52,8 +55,10 @@ const selectChain: {
   eq: () => typeof selectChain;
   single: () => ReturnType<typeof singleRow>;
   maybeSingle: typeof selectMaybeSingleMock;
+  limit: () => ReturnType<typeof involuntaryRows>;
 } = {
   eq: () => selectChain,
+  limit: () => involuntaryRows(),
   single: () => singleRow(),
   maybeSingle: selectMaybeSingleMock,
 };
@@ -187,10 +192,17 @@ import {
   handleSubscriptionUpdated,
   handleInvoicePaid,
   handleSubscriptionDeleted,
+  handlePaymentFailed,
   invoiceRecord,
 } from "@/lib/webhooks/stripe-handlers";
-import { sendSubscriptionEndedEmail, sendWelcomeEmail } from "@/lib/email/send";
+import { sendPaymentFailedEmail, sendSubscriptionEndedEmail, sendWelcomeEmail } from "@/lib/email/send";
 import type Stripe from "stripe";
+
+/** El evento `updated` cuando Stripe sigue teniendo la suscripción como la describe el evento. */
+function receiveUpdated(subscription: Record<string, unknown>) {
+  retrieveMock.mockResolvedValue(subscription);
+  return handleSubscriptionUpdated(subscription as unknown as Stripe.Subscription);
+}
 
 describe("invoiceRecord", () => {
   // Una sola traducción para los dos caminos que registran facturas.
@@ -715,9 +727,9 @@ describe("handleSubscriptionUpdated", () => {
       items: {
         data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }],
       },
-    } as unknown as Stripe.Subscription;
+    };
 
-    await handleSubscriptionUpdated(subscription);
+    await receiveUpdated(subscription);
 
     expect(updateMock).toHaveBeenCalledTimes(1);
     const payload = updateMock.mock.calls[0][0];
@@ -777,7 +789,7 @@ describe("handleSubscriptionDeleted (A9 — involuntary logging)", () => {
   });
 
   it("is idempotent: does NOT insert a second pago_fallido row on redelivery", async () => {
-    selectMaybeSingleMock.mockReturnValue({ data: { id: "existing-row" } });
+    involuntaryRows.mockReturnValueOnce({ data: [{ id: "existing-row" }], error: null });
     await handleSubscriptionDeleted(deletedEvent("payment_failed"));
     expect(insertMock).not.toHaveBeenCalled();
   });
@@ -1064,9 +1076,7 @@ describe("handleSubscriptionDeleted — terminar no es irse", () => {
       data: { id: "db-sub-1", profile_id: "p-1", status: "active", completed_at: null, cancel_at_period_end: false },
       error: null,
     });
-    // El correo depende de resolver el contacto por la suscripción.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    selectEqSingleMock.mockReturnValue({ data: { profiles: { email: "ana@example.com", full_name: "Ana" } } } as any);
+    profileRow.mockReturnValue({ data: { email: "ana@example.com", full_name: "Ana" }, error: null });
 
     await handleSubscriptionDeleted(deletedEvent());
 
@@ -1132,12 +1142,12 @@ describe("handleSubscriptionUpdated — no degrada una terminada", () => {
       error: null,
     });
 
-    await handleSubscriptionUpdated({
+    await receiveUpdated({
       id: "sub_123",
       status: "canceled",
       cancel_at_period_end: true,
       items: { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] },
-    } as unknown as Stripe.Subscription);
+    });
 
     const payload = updateMock.mock.calls[0]?.[0];
     expect(payload?.status).toBeUndefined();
@@ -1152,12 +1162,12 @@ describe("handleSubscriptionUpdated — no degrada una terminada", () => {
       error: null,
     });
 
-    await handleSubscriptionUpdated({
+    await receiveUpdated({
       id: "sub_123",
       status: "canceled",
       cancel_at_period_end: true,
       items: { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] },
-    } as unknown as Stripe.Subscription);
+    });
 
     expect(updateMock.mock.calls[0][0].status).toBeUndefined();
   });
@@ -1169,12 +1179,12 @@ describe("handleSubscriptionUpdated — no degrada una terminada", () => {
       error: null,
     });
 
-    await handleSubscriptionUpdated({
+    await receiveUpdated({
       id: "sub_123",
       status: "past_due",
       cancel_at_period_end: true,
       items: { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] },
-    } as unknown as Stripe.Subscription);
+    });
 
     expect(updateMock.mock.calls[0][0].status).toBe("past_due");
   });
@@ -1185,12 +1195,12 @@ describe("handleSubscriptionUpdated — no degrada una terminada", () => {
       error: null,
     });
 
-    await handleSubscriptionUpdated({
+    await receiveUpdated({
       id: "sub_123",
       status: "past_due",
       cancel_at_period_end: false,
       items: { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] },
-    } as unknown as Stripe.Subscription);
+    });
 
     expect(updateMock.mock.calls[0][0].status).toBe("past_due");
   });
@@ -1216,12 +1226,12 @@ describe("handleSubscriptionUpdated — no parte en dos el estado del final", ()
       error: null,
     });
 
-    await handleSubscriptionUpdated({
+    await receiveUpdated({
       id: "sub_123",
       status: "active",
       cancel_at_period_end: false,
       items: { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] },
-    } as unknown as Stripe.Subscription);
+    });
 
     expect(updateMock.mock.calls[0][0].cancel_at_period_end).toBeUndefined();
   });
@@ -1232,12 +1242,12 @@ describe("handleSubscriptionUpdated — no parte en dos el estado del final", ()
       error: null,
     });
 
-    await handleSubscriptionUpdated({
+    await receiveUpdated({
       id: "sub_123",
       status: "active",
       cancel_at_period_end: false,
       items: { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] },
-    } as unknown as Stripe.Subscription);
+    });
 
     expect(updateMock.mock.calls[0][0].cancel_at_period_end).toBe(false);
   });
@@ -1493,19 +1503,265 @@ describe("si la base de datos falla, el evento falla y Stripe reintenta", () => 
       expect(updateMock).not.toHaveBeenCalled();
       expect(sendSubscriptionEndedEmail).not.toHaveBeenCalled();
     });
+  });
+});
 
-    // `updated` copia una foto: reintentar una vieja podría pisar una nueva (D44).
-    it("`updated` sigue escribiendo aunque no pueda leer la fila", async () => {
-      subLookupRow.mockReturnValueOnce(dbDown);
+// El evento sólo avisa: lo que se guarda es lo que Stripe tiene ahora. Así un reintento tardío no deshace nada.
+describe("la suscripción guardada sigue a Stripe, no al evento", () => {
+  const dbDown = { data: null, error: { message: "timeout", code: "57014" } };
+  const period = { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] };
 
-      await handleSubscriptionUpdated({
-        id: "sub_123",
-        status: "active",
-        cancel_at_period_end: false,
-        items: { data: [{ current_period_start: 1749340800, current_period_end: 1751932800 }] },
-      } as unknown as Stripe.Subscription);
+  function localRow(overrides: Record<string, unknown> = {}) {
+    return {
+      data: {
+        id: "db-sub-1", profile_id: "p-1", status: "active",
+        completed_at: null, cancel_at_period_end: false, ...overrides,
+      },
+      error: null,
+    };
+  }
 
-      expect(updateMock).toHaveBeenCalledTimes(1);
+  function subscription(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "sub_123", status: "active", cancel_at_period_end: false, items: period, ...overrides,
+    } as unknown as Stripe.Subscription;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updateEqMock.mockImplementation(() => ({
+      error: null,
+      eq: updateGuardMock,
+      select: () => ({ maybeSingle: deletedRowMaybeSingle }),
+    }));
+    subLookupRow.mockReturnValue(localRow());
+    updatedRows.mockReturnValue({ data: [{ id: "db-sub-1" }], error: null });
+    retrieveMock.mockResolvedValue(subscription());
+    profileRow.mockReturnValue({ data: { email: "ana@example.com", full_name: "Ana" }, error: null });
+  });
+
+  describe("`updated`", () => {
+    it("un `past_due` viejo no pisa a quien ya pagó", async () => {
+      await handleSubscriptionUpdated(subscription({ status: "past_due" }));
+
+      expect(retrieveMock).toHaveBeenCalledWith("sub_123");
+      expect(updateMock.mock.calls[0][0].status).toBe("active");
+    });
+
+    it("una baja vieja no deshace la reactivación", async () => {
+      await handleSubscriptionUpdated(subscription({ cancel_at_period_end: true }));
+
+      expect(updateMock.mock.calls[0][0].cancel_at_period_end).toBe(false);
+    });
+
+    // El caso sin evento siguiente: `canceled` es definitivo en Stripe.
+    it("no se pudo leer la fila: no degrada un plan terminado, y el reintento tampoco", async () => {
+      const canceled = subscription({ status: "canceled", cancel_at_period_end: true });
+      retrieveMock.mockResolvedValue(canceled);
+      subLookupRow.mockReturnValueOnce(dbDown).mockReturnValue(
+        localRow({ status: "completed", completed_at: "2026-07-01T00:00:00Z", cancel_at_period_end: true })
+      );
+
+      await expect(handleSubscriptionUpdated(canceled)).rejects.toThrow();
+      expect(updateMock).not.toHaveBeenCalled();
+
+      await handleSubscriptionUpdated(canceled);
+      expect(updateMock.mock.calls[0][0].status).toBeUndefined();
+    });
+
+    it("Stripe no contesta: falla sin guardar nada", async () => {
+      retrieveMock.mockRejectedValue(new Error("Stripe down"));
+
+      await expect(handleSubscriptionUpdated(subscription())).rejects.toThrow("Stripe down");
+      expect(updateMock).not.toHaveBeenCalled();
+    });
+
+    it("no se pudo guardar: falla para que Stripe reintente", async () => {
+      updatedRows.mockReturnValue(dbDown as unknown as ReturnType<typeof updatedRows>);
+
+      await expect(handleSubscriptionUpdated(subscription())).rejects.toThrow();
+    });
+
+    // Lo normal en un cobro fallido: `updated` y `payment_failed` llegan juntos y uno pierde.
+    it("si otro evento cambió el estado, vuelve a leer y guarda en la misma petición", async () => {
+      updatedRows.mockReturnValueOnce({ data: [], error: null });
+      subLookupRow.mockReturnValueOnce(localRow()).mockReturnValue(localRow({ status: "past_due" }));
+
+      await handleSubscriptionUpdated(subscription());
+
+      expect(retrieveMock).toHaveBeenCalledTimes(2);
+      expect(updateGuardMock.mock.calls).toEqual([["status", "active"], ["status", "past_due"]]);
+    });
+
+    it("si el estado no deja de cambiar, falla para que Stripe reintente", async () => {
+      updatedRows.mockReturnValue({ data: [], error: null });
+
+      await expect(handleSubscriptionUpdated(subscription())).rejects.toThrow();
+      expect(updateGuardMock).toHaveBeenCalledWith("status", "active");
+    });
+
+    // Al revés, un final guardado entre las dos lecturas pasaría el filtro.
+    it("lee la fila antes de preguntar a Stripe", async () => {
+      await handleSubscriptionUpdated(subscription());
+
+      expect(subLookupRow.mock.invocationCallOrder[0]).toBeLessThan(
+        retrieveMock.mock.invocationCallOrder[0]
+      );
+    });
+
+    it("la suscripción no existe aquí: contesta bien sin preguntar a Stripe", async () => {
+      subLookupRow.mockReturnValue({ data: null, error: null });
+
+      await handleSubscriptionUpdated(subscription());
+
+      expect(retrieveMock).not.toHaveBeenCalled();
+      expect(updateMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("`payment_failed`", () => {
+    const failedInvoice = {
+      id: "in_1",
+      parent: { type: "subscription_details", subscription_details: { subscription: "sub_123" } },
+    } as unknown as Stripe.Invoice;
+
+    it.each(["past_due", "unpaid"])("sigue debiendo (%s): guarda ese estado y avisa una vez", async (status) => {
+      retrieveMock.mockResolvedValue(subscription({ status }));
+
+      await handlePaymentFailed(failedInvoice);
+
+      expect(updateMock.mock.calls[0][0].status).toBe(status);
+      expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(1);
+      expect(sendPaymentFailedEmail).toHaveBeenCalledWith({ to: "ana@example.com", name: "Ana" });
+    });
+
+    // Un `past_due` fijo devolvía el acceso a una suscripción ya cancelada.
+    it.each(["active", "canceled"])("ya no debe (%s): guarda ese estado y no avisa", async (status) => {
+      retrieveMock.mockResolvedValue(subscription({ status }));
+
+      await handlePaymentFailed(failedInvoice);
+
+      expect(updateMock.mock.calls[0][0].status).toBe(status);
+      expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+    });
+
+    it("un plan terminado sigue terminado", async () => {
+      subLookupRow.mockReturnValue(
+        localRow({ status: "completed", completed_at: "2026-07-01T00:00:00Z", cancel_at_period_end: true })
+      );
+      retrieveMock.mockResolvedValue(subscription({ status: "canceled", cancel_at_period_end: true }));
+
+      await handlePaymentFailed(failedInvoice);
+
+      expect(updateMock.mock.calls[0][0].status).toBeUndefined();
+      expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+    });
+
+    it("no se pudo guardar: falla sin avisar, y el reintento avisa una vez", async () => {
+      retrieveMock.mockResolvedValue(subscription({ status: "past_due" }));
+      updatedRows.mockReturnValueOnce(dbDown as unknown as ReturnType<typeof updatedRows>);
+
+      await expect(handlePaymentFailed(failedInvoice)).rejects.toThrow();
+      expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+
+      await handlePaymentFailed(failedInvoice);
+      expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("choca con `updated`, que llega a la vez: avisa sin esperar al reintento de Stripe", async () => {
+      retrieveMock.mockResolvedValue(subscription({ status: "past_due" }));
+      updatedRows.mockReturnValueOnce({ data: [], error: null });
+
+      await handlePaymentFailed(failedInvoice);
+
+      expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("no se pudo leer el contacto: falla, y el reintento avisa una vez", async () => {
+      retrieveMock.mockResolvedValue(subscription({ status: "past_due" }));
+      profileRow.mockReturnValueOnce(dbDown);
+
+      await expect(handlePaymentFailed(failedInvoice)).rejects.toThrow();
+      expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+
+      await handlePaymentFailed(failedInvoice);
+      expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("sin correo no hay a quién avisar: contesta bien", async () => {
+      retrieveMock.mockResolvedValue(subscription({ status: "past_due" }));
+      profileRow.mockReturnValue({ data: { email: null, full_name: "Ana" }, error: null });
+
+      await handlePaymentFailed(failedInvoice);
+
+      expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+    });
+
+    it("la suscripción no existe aquí: contesta bien, sin guardar ni avisar", async () => {
+      subLookupRow.mockReturnValue({ data: null, error: null });
+
+      await handlePaymentFailed(failedInvoice);
+
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("`deleted` por falta de pago", () => {
+    const deleted = {
+      id: "sub_123",
+      cancellation_details: { reason: "payment_failed" },
+    } as unknown as Stripe.Subscription;
+    const insertResult = (error: unknown) => ({ error }) as unknown as ReturnType<typeof insertMock>;
+
+    it("no se pudo comprobar el motivo: falla sin guardar otro ni avisar", async () => {
+      involuntaryRows.mockReturnValueOnce(dbDown);
+
+      await expect(handleSubscriptionDeleted(deleted)).rejects.toThrow();
+
+      expect(insertMock).not.toHaveBeenCalled();
+      expect(sendSubscriptionEndedEmail).not.toHaveBeenCalled();
+    });
+
+    it("no se pudo guardar el motivo: falla sin avisar, y el reintento lo guarda y avisa una vez", async () => {
+      insertMock.mockReturnValueOnce(insertResult(dbDown.error));
+
+      await expect(handleSubscriptionDeleted(deleted)).rejects.toThrow();
+      expect(sendSubscriptionEndedEmail).not.toHaveBeenCalled();
+
+      insertMock.mockReturnValueOnce(insertResult(null));
+      await handleSubscriptionDeleted(deleted);
+      expect(insertMock).toHaveBeenCalledTimes(2);
+      expect(sendSubscriptionEndedEmail).toHaveBeenCalledTimes(1);
+    });
+
+    // `maybeSingle()` da error con dos filas: fallaría en todos los reintentos.
+    it("ya tiene dos motivos: contesta bien y no añade otro", async () => {
+      involuntaryRows.mockReturnValueOnce({ data: [{ id: "a" }], error: null });
+      selectMaybeSingleMock.mockReturnValueOnce({ data: null, error: { code: "PGRST116" } } as { data: unknown });
+
+      await handleSubscriptionDeleted(deleted);
+
+      expect(insertMock).not.toHaveBeenCalled();
+    });
+
+    it("no se pudo leer el contacto: falla, y el reintento avisa una vez", async () => {
+      profileRow.mockReturnValueOnce(dbDown);
+
+      await expect(handleSubscriptionDeleted(deleted)).rejects.toThrow();
+      expect(sendSubscriptionEndedEmail).not.toHaveBeenCalled();
+
+      await handleSubscriptionDeleted(deleted);
+      expect(sendSubscriptionEndedEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("la suscripción no existe aquí: contesta bien, sin motivo ni correo", async () => {
+      subLookupRow.mockReturnValue({ data: null, error: null });
+
+      await handleSubscriptionDeleted(deleted);
+
+      expect(insertMock).not.toHaveBeenCalled();
+      expect(sendSubscriptionEndedEmail).not.toHaveBeenCalled();
     });
   });
 });

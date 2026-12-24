@@ -3,7 +3,7 @@
 Living list of **pending** work. **Each item has a stable ID** to launch it directly into the OpenSpec loop.
 
 ```
-/openspec-propose "D44 — retry the two Stripe events that ignore DB failures"   # scope already clear
+/openspec-propose "D46 — explain a confirmation opened in another browser"   # scope already clear
 /openspec-explore "L9 — admin UI for prices"                                    # still needs defining
 ```
 
@@ -17,7 +17,7 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 
 | Step | Items | Waiting on |
 |:--:|---|---|
-| **1** | Fixes before launch, in this order: **D44** → **D46** → **D47** → **D36** | — |
+| **1** | Fixes before launch, in this order: **D46** → **D47** → **D36** | — |
 | **2** | **L4** smoke test with Aura | Step 1 |
 | **3** | **L6** demo data cleanup | L4 |
 | **4** | **L11** turn the automated rules on, one at a time | L6 |
@@ -28,12 +28,6 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 ---
 
 ## 1 · Fixes Before Launch
-
-### D44 · Two Stripe events still ignore database failures — `S` · sensitive surface
-`handleSubscriptionUpdated` and `handlePaymentFailed` (`lib/webhooks/stripe-handlers.ts`) log a failed read or write and answer 200, so the period, the status or `cancel_at_period_end` can stay out of date until the next event.
-- **The case with no next event:** `updated` arrives with status `canceled` after a finished plan was stored as `completed`, and its read fails. It overwrites `completed` with `canceled`, and she loses the graduate access for good. `canceled` is final in Stripe, so this case can safely throw.
-- **Why they can't all just throw:** each event carries a snapshot, and retrying an old one could undo a newer one (a client who already paid going back to `past_due`). Probable fix: fetch the current subscription from Stripe instead of trusting the event, then throw on failure.
-- **Same file, also ignoring failures:** the automatic `pago_fallido` record when a subscription ends (can be lost or duplicated), and `getContactBySubscription` (the "subscription ended" and "payment failed" emails can be skipped).
 
 ### D46 · Confirming the account in another browser gives no explanation — `S`
 The confirmation link only signs her in on the browser where she registered. Opened elsewhere (registers on the computer, opens the email on the phone), the account is confirmed, but she lands on `/auth/login?error=callback_failed` and the page shows nothing about it. Show a message saying the account is confirmed and she can sign in, or use a `token_hash` link as the password reset does.

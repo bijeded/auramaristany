@@ -9,6 +9,7 @@ import {
 } from "@/lib/content/ladder";
 import { firstOrdinal, type CurriculumEntry } from "@/lib/content/curriculum";
 import { isCompletionScheduled } from "@/lib/portal/cancellation";
+import type { SubscriptionStatus } from "@/lib/supabase/types";
 import {
   sendWelcomeEmail,
   sendPaymentFailedEmail,
@@ -79,7 +80,7 @@ async function readSubscriptionId(
   return data?.id ?? null;
 }
 
-/** A quién se le da la bienvenida. Lanza si no se pudo leer: con "sin contacto" se perdería. */
+/** A quién se le escribe. Lanza si no se pudo leer: tomarlo por "sin contacto" perdería el correo. */
 async function getProfileContact(supabase: ServiceClient, profileId: string): Promise<{ email: string; name: string } | null> {
   const { data, error } = await supabase.from("profiles").select("email, full_name").eq("id", profileId).maybeSingle();
   if (error) {
@@ -88,19 +89,6 @@ async function getProfileContact(supabase: ServiceClient, profileId: string): Pr
   }
   if (!data?.email) return null;
   return { email: data.email, name: data.full_name ?? "" };
-}
-
-async function getContactBySubscription(supabase: ServiceClient, stripeSubscriptionId: string): Promise<{ email: string; name: string } | null> {
-  const { data } = await supabase
-    .from("subscriptions")
-    .select("profiles(email, full_name)")
-    .eq("stripe_subscription_id", stripeSubscriptionId)
-    .single();
-  // keep: subscriptions JOIN profiles — nested join shape not inferred by SDK without Relationships.
-  type SubProfile = { profiles: { email: string; full_name: string | null } | null };
-  const p = (data as SubProfile | null)?.profiles;
-  if (!p?.email) return null;
-  return { email: p.email, name: p.full_name ?? "" };
 }
 
 export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
@@ -164,8 +152,8 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
       stripe_subscription_id: stripeSubscriptionId,
       stripe_customer_id: stripeCustomerId,
       // El estado actual de Stripe, no uno fijo: en un reintento pueden haber pasado horas.
-      // keep: mismo mapeo que en handleSubscriptionUpdated.
-      status: subscription.status as import("@/lib/supabase/types").SubscriptionStatus,
+      // keep: mismo mapeo que en syncSubscription.
+      status: subscription.status as SubscriptionStatus,
       cancel_at_period_end: subscription.cancel_at_period_end,
       months_elapsed: 1,
       // El día en que empezó, no el día en que se procesa el evento.
@@ -455,7 +443,7 @@ async function nextContentPosition(
 type LocalSubscription = {
   id: string;
   profile_id: string;
-  status: string;
+  status: SubscriptionStatus;
   completed_at: string | null;
   cancel_at_period_end: boolean | null;
 };
@@ -476,41 +464,85 @@ async function readLocalSubscription(
   return { local: (data as LocalSubscription | null) ?? null, readError: error };
 }
 
-export async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
-  const supabase = createServiceClient();
+type SyncedSubscription = { profileId: string; stripeStatus: Stripe.Subscription.Status };
+
+const SYNC_ATTEMPTS = 3;
+
+/**
+ * Guarda la suscripción como está ahora en Stripe, no como venía en el evento: un reintento tardío
+ * trae datos viejos. Lanza si algo falla; `null` si no existe aquí.
+ *
+ * Repite si otro evento cambió el estado mientras tanto. Es lo normal en un cobro fallido, que manda
+ * `updated` y `payment_failed` a la vez: esperar al reintento de Stripe retrasaría el correo.
+ */
+async function syncSubscription(
+  supabase: ServiceClient,
+  stripeSubscriptionId: string
+): Promise<SyncedSubscription | null> {
+  for (let attempt = 0; attempt < SYNC_ATTEMPTS; attempt++) {
+    const result = await trySyncSubscription(supabase, stripeSubscriptionId);
+    if (result !== "changed") return result;
+  }
+  console.error("[webhook] sync: subscription kept changing", stripeSubscriptionId);
+  throw new Error(`subscription changed while syncing: ${stripeSubscriptionId}`);
+}
+
+async function trySyncSubscription(
+  supabase: ServiceClient,
+  stripeSubscriptionId: string
+): Promise<SyncedSubscription | "changed" | null> {
+  // La fila va antes que Stripe: al revés, un final guardado entre las dos lecturas pasaría el filtro de abajo.
+  const { local, readError } = await readLocalSubscription(supabase, stripeSubscriptionId);
+  if (readError) {
+    console.error("[webhook] sync: subscription read error", stripeSubscriptionId, readError);
+    throw new Error(`subscription read failed: ${readError.message}`);
+  }
+  if (!local) return null;
+
+  const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId);
   const { current_period_start, current_period_end } = readPeriod(subscription);
 
   // `canceled` puede llegar antes que el borrado: sobre una fila que está terminando no se copia,
-  // para no registrar como baja a quien terminó. Los fallos no lanzan: el evento es una foto, y
-  // reintentar uno viejo podría pisar otro más nuevo (D44).
-  const { local } = await readLocalSubscription(supabase, subscription.id);
+  // para no registrar como baja a quien terminó.
   const isCompleted =
-    local?.status === "completed" ||
+    local.status === "completed" ||
     (subscription.status === "canceled" &&
       isCompletionScheduled({
-        completedAt: local?.completed_at,
-        cancelAtPeriodEnd: local?.cancel_at_period_end,
+        completedAt: local.completed_at,
+        cancelAtPeriodEnd: local.cancel_at_period_end,
       }));
 
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from("subscriptions")
     .update({
       ...(isCompleted
         ? {}
         : {
             // keep: Stripe's status union is wider than ours; the DB stores the value as-is.
-            status: subscription.status as import("@/lib/supabase/types").SubscriptionStatus,
+            status: subscription.status as SubscriptionStatus,
           }),
       // La bandera no se baja mientras haya `completed_at`: el borrado depende de las dos señales.
-      ...(local?.completed_at && !subscription.cancel_at_period_end
+      ...(local.completed_at && !subscription.cancel_at_period_end
         ? {}
         : { cancel_at_period_end: subscription.cancel_at_period_end }),
       current_period_start,
       current_period_end,
     })
-    .eq("stripe_subscription_id", subscription.id);
+    .eq("stripe_subscription_id", stripeSubscriptionId)
+    // Sólo si nadie cambió el estado mientras tanto: pisar un final devolvería el acceso para siempre.
+    .eq("status", local.status)
+    .select("id");
 
-  if (error) console.error("[webhook] subscription.updated error:", error);
+  if (error) {
+    console.error("[webhook] sync: subscription write error", stripeSubscriptionId, error);
+    throw new Error(`subscription write failed: ${error.message}`);
+  }
+  if (saved.length === 0) return "changed";
+  return { profileId: local.profile_id, stripeStatus: subscription.status };
+}
+
+export async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
+  await syncSubscription(createServiceClient(), subscription.id);
 }
 
 export async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
@@ -536,47 +568,58 @@ export async function handleSubscriptionDeleted(subscription: Stripe.Subscriptio
     .update({ status: finalStatus })
     .eq("stripe_subscription_id", subscription.id);
 
-  const subRow = local ? { id: local.id, profile_id: local.profile_id } : null;
-
   // Se relanza: tragado, la fila quedaría `active` con la suscripción ya cancelada en Stripe.
   if (error) {
     console.error("[webhook] subscription.deleted error:", error);
     throw new Error(`subscription.deleted status write failed: ${error.message}`);
   }
+  // Quien completó no cuenta como baja, aunque se disputara el último cobro, ni recibe el correo de
+  // "terminó", cuyo CTA es Reactivar.
+  if (!local || finalStatus === "completed") return;
 
   // Involuntary cancellation (dunning exhausted). Voluntary ones already have a survey row from the portal.
   const cancelReason = subscription.cancellation_details?.reason;
-  // Quien terminó no cuenta como baja, aunque se disputara el último cobro.
-  if (
-    finalStatus !== "completed" &&
-    (cancelReason === "payment_failed" || cancelReason === "payment_disputed") &&
-    subRow
-  ) {
-    const row = subRow as { id: string; profile_id: string };
-    // Idempotent: Stripe can redeliver this event; at most one involuntary row per subscription.
-    const { data: existing } = await supabase
-      .from("cancellation_surveys")
-      .select("id")
-      .eq("subscription_id", row.id)
-      .eq("source", "involuntary")
-      .maybeSingle();
-    if (!existing) {
-      const { error: surveyError } = await supabase.from("cancellation_surveys").insert({
-        profile_id: row.profile_id,
-        subscription_id: row.id,
-        reason: "pago_fallido",
-        source: "involuntary",
-      });
-      if (surveyError) console.error("[webhook] pago_fallido survey insert error:", surveyError);
-    }
+  if (cancelReason === "payment_failed" || cancelReason === "payment_disputed") {
+    await recordInvoluntaryCancellation(supabase, local);
   }
 
-  // Quien completó no recibe el correo de "terminó", cuyo CTA es Reactivar.
-  if (finalStatus !== "completed") {
-    const contact = await getContactBySubscription(supabase, subscription.id);
-    if (contact) await sendSubscriptionEndedEmail({ to: contact.email, name: contact.name });
+  // El correo va al final: nada después puede fallar y repetirlo.
+  const contact = await getProfileContact(supabase, local.profile_id);
+  if (contact) await sendSubscriptionEndedEmail({ to: contact.email, name: contact.name });
+}
+
+/** El motivo `pago_fallido`, una vez por suscripción aunque el evento se repita. Lanza si algo falla. */
+async function recordInvoluntaryCancellation(
+  supabase: ServiceClient,
+  local: LocalSubscription
+): Promise<void> {
+  // `limit(1)` y no `maybeSingle()`: con dos filas daría error en todos los reintentos.
+  const { data: existing, error: readError } = await supabase
+    .from("cancellation_surveys")
+    .select("id")
+    .eq("subscription_id", local.id)
+    .eq("source", "involuntary")
+    .limit(1);
+  if (readError) {
+    console.error("[webhook] pago_fallido survey read error:", local.id, readError);
+    throw new Error(`involuntary survey read failed: ${readError.message}`);
+  }
+  if (existing.length > 0) return;
+
+  const { error } = await supabase.from("cancellation_surveys").insert({
+    profile_id: local.profile_id,
+    subscription_id: local.id,
+    reason: "pago_fallido",
+    source: "involuntary",
+  });
+  if (error) {
+    console.error("[webhook] pago_fallido survey insert error:", local.id, error);
+    throw new Error(`involuntary survey insert failed: ${error.message}`);
   }
 }
+
+/** Estados en los que todavía hay un cobro pendiente. */
+const PAYMENT_DUE_STATUSES: readonly SubscriptionStatus[] = ["past_due", "unpaid"];
 
 export async function handlePaymentFailed(invoice: Stripe.Invoice) {
   const subscriptionId = getSubscriptionIdFromInvoice(invoice);
@@ -586,13 +629,11 @@ export async function handlePaymentFailed(invoice: Stripe.Invoice) {
   }
 
   const supabase = createServiceClient();
-  const { error } = await supabase
-    .from("subscriptions")
-    .update({ status: "past_due" })
-    .eq("stripe_subscription_id", subscriptionId);
+  const synced = await syncSubscription(supabase, subscriptionId);
+  // En un reintento puede haber pagado ya, o haber terminado: "actualiza tu tarjeta" sería falso.
+  if (!synced || !PAYMENT_DUE_STATUSES.includes(synced.stripeStatus)) return;
 
-  if (error) console.error("[webhook] payment_failed update error:", error);
-
-  const contact = await getContactBySubscription(supabase, subscriptionId);
+  // El correo va al final: nada después puede fallar y repetirlo.
+  const contact = await getProfileContact(supabase, synced.profileId);
   if (contact) await sendPaymentFailedEmail({ to: contact.email, name: contact.name });
 }
