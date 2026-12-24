@@ -65,6 +65,9 @@ export interface UpcomingDayKey {
   isToday: boolean;
 }
 
+/** Días del calendario "Semana" cuando el periodo no lo recorta: hoy y los próximos 7. */
+export const WEEK_WINDOW_DAYS = 8;
+
 /**
  * Claves de día del calendario "Semana": hoy y los próximos 7 días, recortados al periodo pagado.
  * Hoy va siempre: el día de la renovación sigue mostrando su entrenamiento.
@@ -77,7 +80,7 @@ export function getUpcomingDayKeys(
   const end = currentPeriodEnd ? mexicoDay(currentPeriodEnd) : null;
 
   const keys: UpcomingDayKey[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < WEEK_WINDOW_DAYS; i++) {
     const date = addDays(today, i);
     if (i > 0 && end !== null && date >= end) break; // siguiente periodo: fuera
     keys.push({ date, ...getCurrentDayKey(currentPeriodStart, date), isToday: i === 0 });

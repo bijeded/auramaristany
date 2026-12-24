@@ -41,6 +41,7 @@ function given(published: boolean) {
     subscriptions: [{
       id: "sub", profile_id: "u1", status: "active", months_elapsed: 1,
       content_variant_id: "v1", content_ordinal: 1, content_loops: 0, program_variant_id: "v1",
+      cancel_at_period_end: false, completed_at: null,
       current_period_start: "2026-12-01T18:00:00Z", current_period_end: "2027-01-01T18:00:00Z",
       program_variants: {
         program_id: "p1",
@@ -80,8 +81,20 @@ describe("el mes publicado de la cliente", () => {
 
     expect((await getContentMonth("u1"))?.seriesId).toBe("s1");
     expect((await getTodayContent("u1"))?.day.id).toBe("day-s1");
-    expect((await getWeekCalendar("u1"))?.map((d) => d.title)).toContain("Pierna");
+    const week = await getWeekCalendar("u1");
+    expect(week?.rows.map((d) => d.title)).toContain("Pierna");
+    expect(week?.note).toBeNull();
     expect((await getCurrentMonthPillars("u1")).map((p) => p.id)).toEqual(["pillar-s1"]);
+  });
+
+  it("a tres días de renovar, la semana trae tres días y dice por qué", async () => {
+    given(true);
+    vi.setSystemTime(new Date("2026-12-29T18:00:00Z"));
+
+    const week = await getWeekCalendar("u1");
+
+    expect(week?.rows).toHaveLength(3);
+    expect(week?.note).toBe("Tu próxima semana se activa con tu renovación.");
   });
 
   it("sin publicar, no se ve en ninguna pantalla", async () => {

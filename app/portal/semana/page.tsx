@@ -15,14 +15,15 @@ export default async function PortalSemanaPage() {
 
   if (!user) redirect("/auth/login");
 
-  const [rows, hasPillars] = await Promise.all([
+  const [week, hasPillars] = await Promise.all([
     getWeekCalendar(user.id),
     hasPillarsAccess(user.id),
   ]);
 
   return (
     <WeekView
-      rows={rows}
+      rows={week?.rows ?? null}
+      note={week?.note ?? null}
       activityHref={hasPillars ? ACTIVITY_PATH : TODAY_PATH}
       dateLabel={weekdayLabel(mexicoDay(new Date()))}
     />
