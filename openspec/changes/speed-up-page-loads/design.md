@@ -74,7 +74,7 @@ Preloading every weight could compete with the page's own CSS. The implementatio
 
 The grid images get `loading="lazy"`. The cells already have a fixed aspect ratio, so nothing moves.
 
-Links last 10 minutes (`SIGNED_URL_TTL_SECONDS`) and lazy loading makes it more likely to request one after that. On an image error, a small shared hook calls `router.refresh()`, but only if the links have expired and it has not already done so in the last 10 minutes. The second condition means a file that is really missing, or a device clock that runs ahead, cannot cause a loop. The age check is a pure function with tests.
+Links last 10 minutes (`SIGNED_URL_TTL_SECONDS`) and lazy loading makes it more likely to request one after that. On an image error, a small shared hook calls `router.refresh()`, but only if the links have expired and it has not already done so in the last 10 minutes. The second condition means a file that is really missing, or a device clock that runs ahead, cannot cause a loop. It does nothing while the device is offline, because Next answers a failed refresh with a full navigation and the page would be lost. The age check is a pure function with tests.
 
 The server sends each photo's expiry time with its link. The browser cannot work it out from when the grid appeared, because the Fotos tab only appears when tapped, which can be long after the page loaded.
 
@@ -85,7 +85,7 @@ The server sends each photo's expiry time with its link. The browser cannot work
 - **[A parallel read uses a value that used to be checked first]** → Every read keeps its own filters (`published`, `profile_id`, access states). Tests cover the early returns, and `/code-review` looks at this specifically.
 - **[The gate lets someone through, or blocks someone]** → Tests call `proxy()` for each role and tier, written against the current code first. `/security-review` runs before the PR.
 - **[More simultaneous calls to Supabase]** → The total per page stays the same or drops, except one read for admins in the gate and one on Hoy.
-- **[A lazy chunk is missing after a new deploy]** → Sign-out reloads the page. For charts and the editor, reloading also fixes it.
+- **[A lazy chunk is missing after a new deploy]** → Sign-out reloads the page. The chart or editor shows a message in its place, and the rest of the page keeps working, including unsaved edits. Reloading fixes it.
 - **[Storage rejects a batch of 250 paths]** → A read-only request with 250 paths against the real bucket checks this before the helper is used (task 3.2). If there is a limit, the helper splits the list and sends the parts together.
 - **[Text looks different while fonts load]** → `next/font` adjusts the fallback font to the real one's size, which should reduce the jump. Checked by eye at 375 px and desktop.
 

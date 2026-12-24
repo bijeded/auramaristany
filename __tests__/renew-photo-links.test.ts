@@ -79,6 +79,21 @@ describe("useRenewPhotoLinks", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  // Next responde a un refresh fallido navegando de verdad: sin red, eso cambia la página por la de error.
+  it("sin conexión no pide nada, y al volver sí", () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const photos = signedNow();
+    const { result } = renderHook(() => useRenewPhotoLinks(photos));
+    vi.advanceTimersByTime(TTL);
+    result.current();
+    expect(refresh).not.toHaveBeenCalled();
+
+    online.mockReturnValue(true);
+    result.current();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    online.mockRestore();
+  });
+
   it("sin fotos no hace nada", () => {
     const { result } = renderHook(() => useRenewPhotoLinks([]));
     result.current();

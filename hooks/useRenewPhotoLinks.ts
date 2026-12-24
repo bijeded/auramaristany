@@ -12,6 +12,8 @@ export function useRenewPhotoLinks(photos: { expiresAt: number }[]): () => void 
   const expiresAt = photos[0]?.expiresAt;
 
   return useCallback(() => {
+    // Sin red, Next responde al refresh fallido navegando, y la página se pierde.
+    if (!navigator.onLine) return;
     const now = Date.now();
     if (!shouldRenewLinks({ expiresAt, renewedAt: renewedAt.current }, now)) return;
     renewedAt.current = now;

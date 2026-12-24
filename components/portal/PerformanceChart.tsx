@@ -1,13 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { loadFailed } from "@/components/ui/load-failed";
 import type { PerfPoint } from "@/lib/content/history-helpers";
 import { kgToLb } from "@/lib/content/weight-units";
 import type { WeightUnit } from "@/hooks/useProgressForm";
 
 // La librería de gráficas se descarga aparte; mientras, un hueco de la misma altura.
 const PerformanceLineChart = dynamic(
-  () => import("./PerformanceLineChart").then((m) => m.PerformanceLineChart),
+  () =>
+    import("./PerformanceLineChart")
+      .then((m) => m.PerformanceLineChart)
+      .catch(() => loadFailed("No se pudo cargar la gráfica. Recarga la página.")),
   { ssr: false, loading: () => <div style={{ height: 200 }} /> }
 );
 

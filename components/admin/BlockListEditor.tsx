@@ -10,11 +10,15 @@ import { ImageBlockEditor } from "./blocks/ImageBlockEditor";
 import { ExerciseListBlockEditor } from "./blocks/ExerciseListBlockEditor";
 import { CardioZoneBlockEditor } from "./blocks/CardioZoneBlockEditor";
 import { AgendarBlockEditor } from "./blocks/AgendarBlockEditor";
+import { loadFailed } from "@/components/ui/load-failed";
 import { BLOCK_TYPES, type BlockType } from "@/lib/content/block-types";
 
 // Tiptap pesa 129 KB: se descarga sólo si hay un bloque de texto. Mientras, el HTML ya está en el formulario.
 const TextBlockEditor = dynamic(
-  () => import("./blocks/TextBlockEditor").then((m) => m.TextBlockEditor),
+  () =>
+    import("./blocks/TextBlockEditor")
+      .then((m) => m.TextBlockEditor)
+      .catch(() => loadFailed("No se pudo cargar el editor de texto. Guarda tus cambios y recarga la página.")),
   { ssr: false }
 );
 
