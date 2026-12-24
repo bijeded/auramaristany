@@ -40,11 +40,11 @@
 
 ## 8. Integration checks
 
-- [ ] 8.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify: all four pass.
+- [x] 8.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify: all four pass.
 - [x] 8.2 Repeat 1.1 and 1.2 on this branch. Verify: every page in the proposal's table reaches its estimate or better, no page takes more steps than before, and the before and after numbers are in the PR. If an estimate is missed, explain why and correct the proposal.
-- [ ] 8.3 Against the real database, use a local production build in the built-in browser. The maintainer signs in when asked. Compare with the live demo, for one paying client, one graduated client and the admin: Hoy, activity, Semana, Historial, Perfil, dashboard, client detail and content. Verify: same data and order at 375px and desktop, no console errors, and each account lands on the same pages. Save nothing.
-- [ ] 8.4 In the same build, sign out from Perfil and from the admin. Open Fotos in Historial and the photos tab of a client with photos, if one exists; if none does, say so in the PR and rely on 7.1 for link renewal. To check renewal, shorten the link life locally and do not commit it. Verify: the session ends, photos load on scroll, and an expired one recovers.
-- [ ] 8.5 Run `/security-review` and `/code-review`. Verify: every finding is fixed, or dismissed with a reason in the PR body.
+- [x] 8.3 Against the real database, use a local production build in the built-in browser. The maintainer signs in when asked. Compare with the live demo, for one paying client, one graduated client and the admin: Hoy, activity, Semana, Historial, Perfil, dashboard, client detail and content. Verify: same data and order at 375px and desktop, no console errors, and each account lands on the same pages. Save nothing.
+- [x] 8.4 In the same build, sign out from Perfil and from the admin. Open Fotos in Historial and the photos tab of a client with photos, if one exists; if none does, say so in the PR and rely on 7.1 for link renewal. To check renewal, shorten the link life locally and do not commit it. Verify: the session ends, photos load on scroll, and an expired one recovers.
+- [x] 8.5 Run `/security-review` and `/code-review`. Verify: every finding is fixed, or dismissed with a reason in the PR body.
 - [ ] 8.6 Open the PR, with the before and after numbers and a line stating that the diff touches a silent-defect surface (cancellation state reads) and that `/code-review` ran. Verify: CI is green, and the Preview URL shows sign-in with the right fonts.
 
 ## Workflow follow-up
