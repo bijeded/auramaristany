@@ -25,7 +25,7 @@ The policy query: `select tablename, policyname, cmd, qual, with_check from pg_p
 
 ## 5. PR handoff
 
-- [ ] 5.1 Open the PR `fix(db): declare with check on four admin policies` from `task/add-admin-policy-checks`. The body gives the before and after from 1.2, 2.1 and 2.3, when 029 was applied, the review results and the silent-defect flag (**yes: migration and RLS**). Squash-merge on green CI.
+- [x] 5.1 Open the PR `fix(db): declare with check on four admin policies` from `task/add-admin-policy-checks`. The body gives the before and after from 1.2, 2.1 and 2.3, when 029 was applied, the review results and the silent-defect flag (**yes: migration and RLS**). Squash-merge on green CI.
 
 ## Workflow follow-up
 
