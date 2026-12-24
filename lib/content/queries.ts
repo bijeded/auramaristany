@@ -9,7 +9,7 @@ import type { BlockType } from "./block-types";
 import { ACCESS_STATES } from "./subscription-access";
 import { serverToday } from "./server-today";
 import type { DayKey, UpcomingDayKey } from "./access";
-import { seriesAtOrdinal, type CurriculumEntry } from "./curriculum";
+import { getPublishedSeriesId } from "./published-series";
 import { resolveContentPosition } from "./ladder";
 import {
   contentProgressLabel,
@@ -83,34 +83,6 @@ interface SubRow {
   };
 }
 
-type VariantSeriesRow = CurriculumEntry;
-
-interface DayRow {
-  id: string;
-  week_number: number;
-  day_of_week: string;
-  workout_focus: string | null;
-  title: string;
-  description: string | null;
-  day_type: string;
-  duration_minutes: number | null;
-}
-
-interface BlockRow {
-  id: string;
-  block_type: string;
-  sort_order: number;
-  content: Record<string, unknown>;
-}
-
-interface LogRow {
-  id: string;
-  completed: boolean;
-  exercises_done: Record<string, unknown> | null;
-  general_notes: string | null;
-  updated_at: string;
-}
-
 /**
  * The client's content month. Null without an access-granting subscription or a published series
  * at their position. `cache()`: Hoy lo pide dos veces por petición.
@@ -146,14 +118,9 @@ export const getContentMonth = cache(async function getContentMonth(
   if (!position) return null;
   const dayKey = getCurrentDayKey(sub.current_period_start, today);
 
-  const [{ data: rawVariantSeries }, { data: rawRung }] = await Promise.all([
-    // 2. La serie PUBLICADA en esa posición del currículo de esta variante. Filtro explícito: no se
-    // confía en RLS para una regla de negocio (regla 12).
-    supabase
-      .from("variant_series_map")
-      .select("series_id, ordinal, program_series!inner ( published )")
-      .eq("program_variant_id", position.variantId)
-      .eq("program_series.published", true),
+  const [seriesId, { data: rung }] = await Promise.all([
+    // 2. La serie publicada en esa posición del currículo.
+    getPublishedSeriesId(supabase, position),
     // 2b. El peldaño que entrena, para la etiqueta; el join de arriba cuelga de lo comprado.
     supabase
       .from("program_variants")
@@ -162,20 +129,14 @@ export const getContentMonth = cache(async function getContentMonth(
       .maybeSingle(),
   ]);
 
-  // keep: variant_series_map JOIN program_series!inner — forma del join no inferida.
-  const variantSeries = (rawVariantSeries ?? []) as unknown as VariantSeriesRow[];
-  const seriesId = seriesAtOrdinal(variantSeries, position.ordinal);
-
   if (!seriesId) return null;
-
-  const rungName = (rawRung as { name: string } | null)?.name ?? null;
 
   const program = sub.program_variants.programs;
   const progress = contentProgressLabel({
     billingModel: program.billing_model,
     durationMonths: program.duration_months,
     monthsElapsed: sub.months_elapsed,
-    rungName,
+    rungName: rung?.name ?? null,
     contentOrdinal: position.ordinal,
     contentLoops: sub.content_loops,
   });
@@ -212,7 +173,7 @@ export async function getTodayContent(
     .eq("published", true)
     .single();
 
-  const day = rawDay as DayRow | null;
+  const day = rawDay as TodayContent["day"] | null;
   if (!day) return null; // no day, or not yet published
 
   // 2. Its blocks ordered by sort_order, and any existing progress log for today
@@ -231,18 +192,15 @@ export async function getTodayContent(
       .maybeSingle(),
   ]);
 
-  const blocks = rawBlocks as BlockRow[] | null;
-  const existingLog = rawLog as LogRow | null;
-
   return {
     day,
-    blocks: (blocks ?? []) as DayBlock[],
+    blocks: (rawBlocks ?? []) as DayBlock[],
     currentDayKey,
     progress,
     repeatLabel,
     programSlug,
     subscriptionId,
-    existingLog,
+    existingLog: rawLog as ProgressLog | null,
     effectiveDate: today,
   };
 }
@@ -302,16 +260,7 @@ export async function getWeekCalendar(
 
   const position = resolveContentPosition(sub);
   if (!position) return null;
-  // El mismo filtro de serie publicada: aquí es el único control de publicación.
-  const { data: rawVariantSeries } = await supabase
-    .from("variant_series_map")
-    .select("series_id, ordinal, program_series!inner ( published )")
-    .eq("program_variant_id", position.variantId)
-    .eq("program_series.published", true);
-
-  // keep: variant_series_map JOIN program_series!inner — forma del join no inferida.
-  const variantSeries = (rawVariantSeries ?? []) as unknown as VariantSeriesRow[];
-  const seriesId = seriesAtOrdinal(variantSeries, position.ordinal);
+  const seriesId = await getPublishedSeriesId(supabase, position);
   if (!seriesId) return null;
 
   const weekNumbers = Array.from(new Set(dayKeys.map((k) => k.week_number)));

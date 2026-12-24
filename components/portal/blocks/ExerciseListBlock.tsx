@@ -4,6 +4,7 @@ import { Play, Check } from "lucide-react";
 import { useState } from "react";
 import type { ExerciseFormState, ExerciseSeriesEntry, WeightUnit } from "@/hooks/useProgressForm";
 import { WeightUnitToggle } from "@/components/portal/WeightUnitToggle";
+import { extractVideoId } from "@/lib/admin/youtube";
 import { formatRestLabel } from "@/lib/content/rest-label";
 import { describeTarget, logTarget, repsPlaceholder } from "@/lib/content/sets-reps-label";
 
@@ -39,11 +40,7 @@ interface Props {
 
 function ExerciseVideoDemo({ videoUrl, name }: { videoUrl: string; name: string }) {
   const [playing, setPlaying] = useState(false);
-  const videoId = videoUrl.includes("youtube.com/watch?v=")
-    ? videoUrl.split("v=")[1]?.split("&")[0]
-    : videoUrl.includes("youtu.be/")
-    ? videoUrl.split("youtu.be/")[1]?.split("?")[0]
-    : null;
+  const videoId = extractVideoId(videoUrl);
 
   if (!videoId) return null;
 

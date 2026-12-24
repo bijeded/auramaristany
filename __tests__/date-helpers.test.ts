@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { monthKey, monthLabel, dayLabel, weekdayLabel, longDateLabel, relativeDayLabel } from "@/lib/admin/date-helpers";
+import { monthKey, monthLabel, dayLabel, weekdayLabel, shortWeekdayLabel, longDateLabel, relativeDayLabel } from "@/lib/admin/date-helpers";
 import { mexicoDay, storedDay } from "@/lib/calendar-day";
 
 describe("monthKey", () => {
@@ -33,6 +33,12 @@ describe("weekdayLabel", () => {
   // Los siete encabezados del portal: el día real en México, no el de UTC.
   it("a las 19:30 en México sigue siendo el mismo día", () => {
     expect(weekdayLabel(mexicoDay("2026-06-09T01:30:00Z"))).toBe("Lunes, 8 de junio");
+  });
+});
+
+describe("shortWeekdayLabel", () => {
+  it("formatea weekday + día + mes cortos, capitalizado", () => {
+    expect(shortWeekdayLabel(storedDay("2026-07-22"))).toMatch(/^Mié,? 22 (de )?jul$/);
   });
 });
 

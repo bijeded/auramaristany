@@ -211,20 +211,21 @@ export async function getHistoryLog(
   const log = rawLog as DetailLogRow | null;
   if (!log) return null;
 
-  const { data: rawDay } = await supabase
-    .from("program_days")
-    .select("id, title, workout_focus, duration_minutes, day_of_week")
-    .eq("id", log.program_day_id)
-    .single();
+  const [{ data: rawDay }, { data: rawBlocks }] = await Promise.all([
+    supabase
+      .from("program_days")
+      .select("id, title, workout_focus, duration_minutes, day_of_week")
+      .eq("id", log.program_day_id)
+      .single(),
+    supabase
+      .from("program_day_blocks")
+      .select("id, block_type, sort_order, content")
+      .eq("day_id", log.program_day_id)
+      .order("sort_order"),
+  ]);
 
   const day = rawDay as DetailDayRow | null;
   if (!day) return null;
-
-  const { data: rawBlocks } = await supabase
-    .from("program_day_blocks")
-    .select("id, block_type, sort_order, content")
-    .eq("day_id", day.id)
-    .order("sort_order");
 
   return {
     logId: log.id,

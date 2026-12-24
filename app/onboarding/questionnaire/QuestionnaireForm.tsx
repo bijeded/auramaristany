@@ -3,20 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import type { QuestionnaireQuestion } from "@/lib/admin/onboarding-helpers";
 import { submitOnboarding } from "@/lib/onboarding/responsesActions";
-
-interface Question {
-  id: string;
-  question_text: string;
-  question_type: "text" | "number" | "single_choice" | "multi_choice";
-  options: string[] | null;
-  is_required: boolean;
-}
 
 export function QuestionnaireForm({
   questions,
 }: {
-  questions: Question[];
+  questions: QuestionnaireQuestion[];
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});

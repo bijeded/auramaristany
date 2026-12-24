@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import type { InboxItem } from "@/lib/content/messages";
 import { whatsappUrl } from "@/lib/admin/message-helpers";
