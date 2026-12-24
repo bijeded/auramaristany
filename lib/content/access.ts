@@ -10,6 +10,21 @@ export type DayOfWeek =
   | "sabado"
   | "domingo";
 
+const DAY_LABELS: Record<DayOfWeek, string> = {
+  lunes: "Lunes",
+  martes: "Martes",
+  miercoles: "Miércoles",
+  jueves: "Jueves",
+  viernes: "Viernes",
+  sabado: "Sábado",
+  domingo: "Domingo",
+};
+
+/** El nombre visible de un `day_of_week`; un valor desconocido se muestra tal cual. */
+export function dayLabel(dayOfWeek: string): string {
+  return (DAY_LABELS as Record<string, string>)[dayOfWeek] ?? dayOfWeek;
+}
+
 export interface DayKey {
   week_number: number; // 1–4
   day_of_week: DayOfWeek;

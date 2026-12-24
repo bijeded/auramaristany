@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { canDeleteClient, type SubStatus } from "@/lib/admin/clients-helpers";
+import { canDeleteClient } from "@/lib/admin/clients-helpers";
 import { logAndGeneric } from "@/lib/admin/errors";
 
 export async function DELETE(
@@ -21,24 +21,33 @@ export async function DELETE(
   const admin = createServiceClient();
 
   // Bloquea si hay una suscripción viva. Service client: un borrado irreversible no depende de RLS.
-  const { data: rawSubs } = await admin
+  const { data: subs, error: subsError } = await admin
     .from("subscriptions")
     .select("status")
     .eq("profile_id", clientId);
-  const subs: { status: SubStatus }[] = rawSubs ?? [];
+  // Una lectura fallida no es "sin suscripciones".
+  if (subsError) {
+    return NextResponse.json({ error: logAndGeneric("deleteClient.subscriptions", subsError) }, { status: 500 });
+  }
   const guard = canDeleteClient(subs);
   if (!guard.ok) {
     return NextResponse.json({ error: guard.reason }, { status: 409 });
   }
 
-  // Los objetos de Storage no cascadean con la FK.
-  const { data: rawPhotos } = await admin
+  // Los objetos de Storage no cascadean con la FK: si no se pueden quitar, la cuenta se queda y se reintenta.
+  const { data: photos, error: photosError } = await admin
     .from("progress_photos")
     .select("storage_path")
     .eq("profile_id", clientId);
-  const paths = (rawPhotos ?? []).map((p) => p.storage_path);
+  if (photosError) {
+    return NextResponse.json({ error: logAndGeneric("deleteClient.photos", photosError) }, { status: 500 });
+  }
+  const paths = photos.map((p) => p.storage_path);
   if (paths.length > 0) {
-    await admin.storage.from("progress").remove(paths);
+    const { error: storageError } = await admin.storage.from("progress").remove(paths);
+    if (storageError) {
+      return NextResponse.json({ error: logAndGeneric("deleteClient.storage", storageError) }, { status: 500 });
+    }
   }
 
   // Borrar el auth.user cascadea a profiles y al resto (migración 007).

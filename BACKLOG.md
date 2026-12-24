@@ -23,7 +23,7 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 | **4** | **L11** turn the automated rules on, one at a time | L6 |
 | **5** | **L1** Stripe live · **L3** onboarding questions · **L5** WhatsApp | Aura's answers (can land any time before step 6) |
 | **6** | **L8** pre-launch verification | Everything above |
-| **After launch** | **D38** · **D39** · **D40** · **L9** · **A13** · **D1** · **D3** · **D4** · **D5** | — |
+| **After launch** | **D38** · **D39** · **D40** · **D48** · **L9** · **A13** · **D1** · **D3** · **D4** · **D5** | — |
 
 ---
 
@@ -133,6 +133,7 @@ Let Aura **create** automated messages, not just edit the two existing ones.
 | **D38** | Text contrast outside the status badges | S | **Chips**, which need only `...BADGE_TONE.lavender` / `.success`: `--lavanda-dark` on `--lavanda-tint` is 4.19:1 (`SubscriptionCard`, `WorkoutView`, `HistoryDayView`, "Compartida en N" in `SeriesAccordion`); "Pilares del mes" in `SeriesAccordion` is 3.92:1; the habit counter in `PerformanceTab` is 3.63:1. **Buttons and counters**, which need a decision on `--lavanda` itself: white on it is 3.06:1 (`.pill.active`, the portal nav and message counters). **Raw hex:** `#3a8c60` in `PerformanceTab`, `WorkoutView`, `ExerciseListBlock` and `ExerciseListLogged` should be a token (D23). Also: icon tiles on tinted squares. |
 | **D39** | Two `react-hooks/set-state-in-effect` exceptions | S | `AutomatedMessagesEditor.tsx` and `OnboardingBuilder.tsx` copy saved server data into local state inside an effect. Rewriting them changes how both editors behave after a save. Rewrite without the effect and delete the exceptions. |
 | **D40** | React logs a CSP error in `next dev` | XS | React's development build uses `eval()`, which the CSP in `next.config.mjs` blocks. Production is not affected. Add `'unsafe-eval'` to `script-src` only in development, or settle it with the nonce-based CSP (L8 §5). |
+| **D48** | Two more operations ignore a failed call | S | Deleting one photo (`app/api/portal/photos/[id]`, `app/api/admin/clients/[clientId]/photos/[photoId]`) answers "ok" even if the file or its record was not deleted. `create-checkout` creates a second Stripe customer if reading the profile fails. |
 | **D4** | 250-photo cap not race-safe | S | Acceptable for a single user. |
 | **D5** | `getSentMessages` loads all `message_recipients` | S | Scaling concern; fine for now. |
 | **D1** | Admin notes on the day's log | M | Deferred from Phase 3. |

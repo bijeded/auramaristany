@@ -5,8 +5,9 @@ import {
 } from "@/lib/webhooks/calendly-verify";
 import {
   getProfileIdByEmail,
-  upsertBookingFromWebhook,
-  markBookingCanceled,
+  cancelBooking,
+  createBookingFromWebhook,
+  recordCanceledBooking,
 } from "@/lib/content/booking-queries";
 
 // Webhook de Calendly → ledger `bookings`. El matcher del proxy excluye /api/webhooks.
@@ -31,8 +32,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true });
     }
 
-    if (event.eventType === "invitee.canceled") {
-      await markBookingCanceled(event.inviteeUri);
+    const canceled = event.eventType === "invitee.canceled";
+    if (canceled && (await cancelBooking(event.inviteeUri))) {
       return NextResponse.json({ received: true });
     }
 
@@ -42,12 +43,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true });
     }
 
-    await upsertBookingFromWebhook({
+    const booking = {
       profileId,
       calendlyInviteeUri: event.inviteeUri,
       calendlyEventUri: event.eventUri,
       scheduledAt: event.scheduledAt,
-    });
+    };
+    await (canceled ? recordCanceledBooking(booking) : createBookingFromWebhook(booking));
   } catch (err) {
     // Sólo el mensaje: el objeto de error podría incluir el email.
     console.error("[calendly] Handler error:", err instanceof Error ? err.message : "unknown");

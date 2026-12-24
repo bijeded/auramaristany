@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { logAndGeneric } from "@/lib/admin/errors";
 import { mexicoDay } from "@/lib/calendar-day";
 import { validatePhotoUpload } from "@/lib/portal/photo-validation";
 
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     .from("progress")
     .upload(path, file, { contentType: file.type || undefined, upsert: false });
   if (uploadError) {
-    return NextResponse.json({ error: uploadError.message }, { status: 500 });
+    return NextResponse.json({ error: logAndGeneric("uploadPhoto.storage", uploadError) }, { status: 500 });
   }
 
   const { data, error: insertError } = await admin
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
 
   if (insertError) {
     await admin.storage.from("progress").remove([path]);
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+    return NextResponse.json({ error: logAndGeneric("uploadPhoto.insert", insertError) }, { status: 500 });
   }
 
   return NextResponse.json({ id: data.id });

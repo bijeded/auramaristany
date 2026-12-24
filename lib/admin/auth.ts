@@ -12,7 +12,7 @@ export function decideAdminAccess(
   return { ok: true };
 }
 
-type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
+export type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
 
 export type AdminAuth =
   | { ok: true; supabase: SupabaseServer; user: { id: string } }

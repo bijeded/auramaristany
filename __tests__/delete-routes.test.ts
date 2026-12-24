@@ -17,8 +17,12 @@ const { getUser, state } = vi.hoisted(() => ({
     rows: {} as Record<string, Record<string, unknown>[]>,
     removed: [] as string[][],
     deletedUsers: [] as unknown[],
+    /** Lecturas de tabla que fallan, o "storage". */
+    fail: new Set<string>(),
   },
 }));
+
+const DB_ERROR = { message: "connection lost: internal detail" };
 
 /** Cliente falso que filtra de verdad por los `.eq()` recibidos. */
 function fakeClient() {
@@ -35,8 +39,9 @@ function fakeClient() {
     storage: {
       from: () => ({
         remove: async (paths: string[]) => {
+          if (state.fail.has("storage")) return { data: null, error: DB_ERROR };
           state.removed.push(paths);
-          return { error: null };
+          return { data: [], error: null };
         },
       }),
     },
@@ -57,7 +62,8 @@ function fakeClient() {
         },
         single: async () => ({ data: matches()[0] ?? null, error: null }),
         maybeSingle: async () => ({ data: matches()[0] ?? null, error: null }),
-        then: (resolve: (r: unknown) => unknown) => resolve({ data: matches(), error: null }),
+        then: (resolve: (r: unknown) => unknown) =>
+          resolve(state.fail.has(table) ? { data: null, error: DB_ERROR } : { data: matches(), error: null }),
       };
       return builder;
     },
@@ -78,6 +84,7 @@ beforeEach(() => {
   state.queries = [];
   state.removed = [];
   state.deletedUsers = [];
+  state.fail.clear();
   state.rows = {
     profiles: [
       { id: "admin-1", role: "admin" },
@@ -141,6 +148,18 @@ describe("DELETE /api/admin/clients/[clientId]", () => {
     const res = await call();
 
     expect(res.status).toBe(409);
+    expect(state.removed).toEqual([]);
+    expect(state.deletedUsers).toEqual([]);
+  });
+
+  it.each(["subscriptions", "progress_photos", "storage"])("no borra nada si falla %s", async (failing) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.fail.add(failing);
+
+    const res = await call();
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).not.toContain("internal detail");
     expect(state.removed).toEqual([]);
     expect(state.deletedUsers).toEqual([]);
   });
