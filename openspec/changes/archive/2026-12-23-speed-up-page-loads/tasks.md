@@ -45,9 +45,9 @@
 - [x] 8.3 Against the real database, use a local production build in the built-in browser. The maintainer signs in when asked. Compare with the live demo, for one paying client, one graduated client and the admin: Hoy, activity, Semana, Historial, Perfil, dashboard, client detail and content. Verify: same data and order at 375px and desktop, no console errors, and each account lands on the same pages. Save nothing.
 - [x] 8.4 In the same build, sign out from Perfil and from the admin. Open Fotos in Historial and the photos tab of a client with photos, if one exists; if none does, say so in the PR and rely on 7.1 for link renewal. To check renewal, shorten the link life locally and do not commit it. Verify: the session ends, photos load on scroll, and an expired one recovers.
 - [x] 8.5 Run `/security-review` and `/code-review`. Verify: every finding is fixed, or dismissed with a reason in the PR body.
-- [ ] 8.6 Open the PR, with the before and after numbers and a line stating that the diff touches a silent-defect surface (cancellation state reads) and that `/code-review` ran. Verify: CI is green, and the Preview URL shows sign-in with the right fonts.
+- [x] 8.6 Open the PR, with the before and after numbers and a line stating that the diff touches a silent-defect surface (cancellation state reads) and that `/code-review` ran. Verify: CI is green, and the Preview URL shows sign-in with the right fonts. Outcome: the Preview URL needs a Vercel login, so the fonts were checked on the live sign-in page after the merge instead.
 
 ## Workflow follow-up
 
-- Squash-merge on green CI, then compare the live sign-in page's first paint with the 1.6 s sample from 23 December 2026.
+- Squash-merge on green CI, then compare the live sign-in page's first paint with the 1.6 s sample from 23 December 2026. Result, first visit after the deploy: 872 ms, with no request to Google Fonts. Samples of the old build that day ran from 280 ms (repeat visit) to 1,604 ms.
 - Archive in a separate PR (`chore/archive-speed-up-page-loads`), accepting the delta-spec sync.
