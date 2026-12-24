@@ -7,6 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { GET } from "@/app/auth/callback/route";
+import { confirmationDestination } from "@/lib/auth/confirmation-link";
 
 const ORIGIN = "https://app.example.test";
 
@@ -34,8 +35,21 @@ describe("callback de confirmación", () => {
     expect(await visit()).toBe(`${ORIGIN}/portal/today`);
   });
 
-  it("si el código no sirve, vuelve al inicio de sesión", async () => {
+  // Otro navegador, o un enlace vencido: la pantalla de confirmar lo explica.
+  it("si el código no sirve, va a la pantalla que lo explica, con el destino", async () => {
     exchangeCodeForSession.mockResolvedValue({ error: { message: "x" } });
-    expect(await visit("/checkout/strong-fit")).toBe(`${ORIGIN}/auth/login?error=callback_failed`);
+
+    const location = new URL((await visit("/checkout/strong-fit"))!);
+    expect(location.origin + location.pathname).toBe(`${ORIGIN}/auth/confirm`);
+    expect(confirmationDestination(location.searchParams.get("redirect_to"))).toBe("/checkout/strong-fit");
+  });
+
+  it("sin código hace lo mismo, y descarta un destino de otro sitio", async () => {
+    const url = new URL("/auth/callback?error_code=otp_expired&next=//otro.example", ORIGIN);
+    const location = new URL((await GET(new Request(url))).headers.get("location")!);
+
+    expect(location.origin + location.pathname).toBe(`${ORIGIN}/auth/confirm`);
+    expect(location.href).not.toContain("otro.example");
+    expect(exchangeCodeForSession).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { validatePhone } from "@/lib/auth/phone";
+import { confirmationRedirect } from "@/lib/auth/confirmation-link";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { newPasswordError } from "@/lib/auth/password";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export function RegisterForm() {
       password,
       options: {
         data: { full_name: fullName, phone: phoneCheck.normalized },
-        emailRedirectTo: `${window.location.origin}/auth/callback${nextQuery}`,
+        emailRedirectTo: confirmationRedirect(window.location.origin, next),
       },
     });
 
