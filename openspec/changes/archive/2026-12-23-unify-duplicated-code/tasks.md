@@ -33,7 +33,7 @@ Start after `protect-deletes-and-bookings` has merged. Part A is groups 1 to 3 a
 
 ## 6. PR handoff
 
-- [ ] 6.1 Open the PR `refactor: keep one copy of each shared rule` from `task/unify-duplicated-code`. The body gives the silent-defect flag (**yes: reads behind RLS, a type tied to a DB CHECK**). Squash-merge on green CI and verify that Production deployed it.
+- [x] 6.1 Open the PR `refactor: keep one copy of each shared rule` from `task/unify-duplicated-code`. The body gives the silent-defect flag (**yes: reads behind RLS, a type tied to a DB CHECK**). Squash-merge on green CI and verify that Production deployed it.
 
 ## Workflow follow-up
 
