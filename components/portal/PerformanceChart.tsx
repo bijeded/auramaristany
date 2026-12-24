@@ -1,17 +1,15 @@
 "use client";
 
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
+import dynamic from "next/dynamic";
 import type { PerfPoint } from "@/lib/content/history-helpers";
 import { kgToLb } from "@/lib/content/weight-units";
 import type { WeightUnit } from "@/hooks/useProgressForm";
+
+// La librería de gráficas se descarga aparte; mientras, un hueco de la misma altura.
+const PerformanceLineChart = dynamic(
+  () => import("./PerformanceLineChart").then((m) => m.PerformanceLineChart),
+  { ssr: false, loading: () => <div style={{ height: 200 }} /> }
+);
 
 const METRIC_LABELS: Record<string, { label: string; unit: string }> = {
   reps_done: { label: "Reps", unit: "" },
@@ -50,17 +48,6 @@ export function PerformanceChart({
   }
 
   return (
-    <ResponsiveContainer width="100%" height={200}>
-      <LineChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-        <CartesianGrid stroke="#f0eae9" vertical={false} />
-        <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--gris-suave)" }} tickLine={false} axisLine={false} />
-        <YAxis tick={{ fontSize: 10, fill: "var(--gris-suave)" }} tickLine={false} axisLine={false} width={36} />
-        <Tooltip
-          formatter={(v: unknown) => [`${v}${unit}`, METRIC_LABELS[metric]?.label ?? metric]}
-          contentStyle={{ borderRadius: 8, fontSize: 12, fontFamily: "var(--font-body)" }}
-        />
-        <Line type="monotone" dataKey="value" stroke="var(--lavanda-dark)" strokeWidth={2.5} dot={{ r: 4, fill: "#fff", stroke: "var(--lavanda-dark)", strokeWidth: 2.5 }} />
-      </LineChart>
-    </ResponsiveContainer>
+    <PerformanceLineChart data={data} unit={unit} label={METRIC_LABELS[metric]?.label ?? metric} />
   );
 }

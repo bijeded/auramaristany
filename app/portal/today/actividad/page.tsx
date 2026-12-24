@@ -17,7 +17,10 @@ export default async function ActivityPage() {
 
   if (!user) redirect("/auth/login");
 
-  const content = await getTodayContent(user.id);
+  const [content, booking] = await Promise.all([
+    getTodayContent(user.id),
+    getBookingState(user.id),
+  ]);
   // Sin pilares, el entrenamiento vive en Hoy; si el día cambió y no hay actividad, también.
   if (!hasActivity(content) || !programHasPillars(content.programSlug)) redirect(TODAY_PATH);
 
@@ -25,7 +28,7 @@ export default async function ActivityPage() {
     <WorkoutView
       key={todayFormKey(content)}
       content={content}
-      booking={await getBookingState(user.id)}
+      booking={booking}
       dateLabel={weekdayLabel(mexicoDay(new Date()))}
       backToToday
     />

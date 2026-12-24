@@ -41,11 +41,19 @@ export async function proxy(request: NextRequest) {
   let hasGraduatedSubscription = false;
 
   if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, onboarding_completed")
-      .eq("id", user.id)
-      .single();
+    const [{ data: profile }, { data: subs }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("role, onboarding_completed")
+        .eq("id", user.id)
+        .single(),
+      // Todas las filas que dan portal: quien terminó y compró otra tiene dos, y `.maybeSingle()` daría error.
+      supabase
+        .from("subscriptions")
+        .select("status")
+        .eq("profile_id", user.id)
+        .in("status", PORTAL_SHELL_STATES as readonly string[]),
+    ]);
 
     if (profile) {
       role = profile.role as UserRole;
@@ -53,13 +61,6 @@ export async function proxy(request: NextRequest) {
     }
 
     if (role === "client") {
-      // Todas las filas que dan portal: quien terminó y compró otra tiene dos, y `.maybeSingle()` daría error.
-      const { data: subs } = await supabase
-        .from("subscriptions")
-        .select("status")
-        .eq("profile_id", user.id)
-        .in("status", PORTAL_SHELL_STATES as readonly string[]);
-
       const tier = derivePortalTier(
         ((subs ?? []) as { status: string }[]).map((s) => s.status)
       );

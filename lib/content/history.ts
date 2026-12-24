@@ -76,7 +76,8 @@ export async function getHistoryList(userId: string): Promise<HistoryListItem[]>
   const { data: rawBlocks } = await supabase
     .from("program_day_blocks")
     .select("day_id, block_type, sort_order, content")
-    .in("day_id", dayIds);
+    .in("day_id", dayIds)
+    .eq("block_type", "exercise_list");
 
   const blocks = (rawBlocks ?? []) as BlockRow[];
   const totalByDay = new Map<string, number>();

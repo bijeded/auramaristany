@@ -1,9 +1,9 @@
 "use client";
+import dynamic from "next/dynamic";
 import { DndContext, closestCenter } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, X, Type, Video, FileText, Image as ImageIcon, Dumbbell, HeartPulse, CalendarClock, type LucideIcon } from "lucide-react";
-import { TextBlockEditor } from "./blocks/TextBlockEditor";
 import { YoutubeBlockEditor } from "./blocks/YoutubeBlockEditor";
 import { PdfBlockEditor } from "./blocks/PdfBlockEditor";
 import { ImageBlockEditor } from "./blocks/ImageBlockEditor";
@@ -11,6 +11,12 @@ import { ExerciseListBlockEditor } from "./blocks/ExerciseListBlockEditor";
 import { CardioZoneBlockEditor } from "./blocks/CardioZoneBlockEditor";
 import { AgendarBlockEditor } from "./blocks/AgendarBlockEditor";
 import { BLOCK_TYPES, type BlockType } from "@/lib/content/block-types";
+
+// Tiptap pesa 129 KB: se descarga sólo si hay un bloque de texto. Mientras, el HTML ya está en el formulario.
+const TextBlockEditor = dynamic(
+  () => import("./blocks/TextBlockEditor").then((m) => m.TextBlockEditor),
+  { ssr: false }
+);
 
 export interface EditorBlock { key: string; block_type: BlockType; content: Record<string, unknown>; }
 

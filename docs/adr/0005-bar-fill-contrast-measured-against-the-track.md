@@ -70,7 +70,9 @@ divergence is the accepted cost, and it should be explained to Aura rather than 
 
 **Two components were knowingly non-compliant** when this was written (`RevenueBarChart`,
 `PerformanceChart`). This ADR stated the rule without fixing them; both were brought onto
-`--lavanda-dark` by the `cleanup-batch-d15-d20-d23-d25-d26-d27` change.
+`--lavanda-dark` by the `cleanup-batch-d15-d20-d23-d25-d26-d27` change. The `speed-up-page-loads`
+change later moved the drawing, and with it the fills, to `components/admin/RevenueBars.tsx` and
+`components/portal/PerformanceLineChart.tsx`.
 
 **The check is cheap but not automatic.** Nothing in `tsc`, ESLint, the tests or the build
 computes a contrast ratio, so this rule is enforced by review and by the ratio comments on the

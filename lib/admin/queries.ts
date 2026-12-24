@@ -55,17 +55,18 @@ export interface AdminVariantCurriculum extends AdminVariant {
 
 export async function getAdminPrograms(): Promise<AdminProgram[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("programs")
-    .select("id, slug, name, billing_model, duration_months, is_active")
-    .order("name");
+  const [{ data }, { data: counts }] = await Promise.all([
+    supabase
+      .from("programs")
+      .select("id, slug, name, billing_model, duration_months, is_active")
+      .order("name"),
+    // Series por programa contadas a través del mapeo: una sin variante no es contenido, y una compartida cuenta una vez.
+    supabase
+      .from("program_series")
+      .select("program_id, variant_series_map(program_variant_id)"),
+  ]);
 
   if (!data) return [];
-
-  // Series por programa contadas a través del mapeo: una sin variante no es contenido, y una compartida cuenta una vez.
-  const { data: counts } = await supabase
-    .from("program_series")
-    .select("program_id, variant_series_map(program_variant_id)");
 
   const countMap: Record<string, number> = {};
   type CountRow = { program_id: string | null; variant_series_map: unknown[] | null };
@@ -84,26 +85,26 @@ export async function getAdminPrograms(): Promise<AdminProgram[]> {
 export async function getAdminProgram(programId: string) {
   const supabase = await createClient();
 
-  const { data: program } = await supabase
-    .from("programs")
-    .select("id, slug, name, billing_model, duration_months, is_active")
-    .eq("id", programId)
-    .single();
+  const [{ data: program }, { data: rawSeries }, { data: rawVariants }] = await Promise.all([
+    supabase
+      .from("programs")
+      .select("id, slug, name, billing_model, duration_months, is_active")
+      .eq("id", programId)
+      .single(),
+    supabase
+      .from("program_series")
+      .select(
+        "id, title, description, published, program_days(id, week_number, day_of_week, workout_focus, title, day_type, published)"
+      )
+      .eq("program_id", programId),
+    supabase
+      .from("program_variants")
+      .select("id, name")
+      .eq("program_id", programId)
+      .order("name"),
+  ]);
 
   if (!program) return null;
-
-  const { data: rawSeries } = await supabase
-    .from("program_series")
-    .select(
-      "id, title, description, published, program_days(id, week_number, day_of_week, workout_focus, title, day_type, published)"
-    )
-    .eq("program_id", programId);
-
-  const { data: rawVariants } = await supabase
-    .from("program_variants")
-    .select("id, name")
-    .eq("program_id", programId)
-    .order("name");
 
   const variants: AdminVariant[] = (rawVariants ?? []) as AdminVariant[];
 
@@ -301,14 +302,15 @@ export async function getActiveSubscriberRows(): Promise<ActiveSubRow[]> {
 
 export async function getSentMessages(): Promise<SentMessage[]> {
   const supabase = await createClient();
-  const { data: msgs } = await supabase
-    .from("messages")
-    .select("id, subject, is_broadcast, created_at")
-    .order("created_at", { ascending: false });
-
-  const { data: recips } = await supabase
-    .from("message_recipients")
-    .select("message_id, read_at, recipient_id, profiles(full_name)");
+  const [{ data: msgs }, { data: recips }] = await Promise.all([
+    supabase
+      .from("messages")
+      .select("id, subject, is_broadcast, created_at")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("message_recipients")
+      .select("message_id, read_at, recipient_id, profiles(full_name)"),
+  ]);
 
   type RecRow = { message_id: string; read_at: string | null; profiles: { full_name: string | null } | null };
   const byMessage = new Map<string, { total: number; read: number; singleName: string | null }>();

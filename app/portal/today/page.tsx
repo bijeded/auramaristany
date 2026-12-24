@@ -18,10 +18,11 @@ export default async function PortalTodayPage() {
 
   if (!user) redirect("/auth/login");
 
-  const [month, content, pillars] = await Promise.all([
+  const [month, content, pillars, booking] = await Promise.all([
     getContentMonth(user.id),
     getTodayContent(user.id),
     getCurrentMonthPillars(user.id),
+    getBookingState(user.id),
   ]);
   // El encabezado sigue el reloj real; el contenido, su fecha (DEV_DATE en desarrollo).
   const dateLabel = weekdayLabel(mexicoDay(new Date()));
@@ -34,7 +35,7 @@ export default async function PortalTodayPage() {
       <WorkoutView
         key={todayFormKey(screen.content)}
         content={screen.content}
-        booking={await getBookingState(user.id)}
+        booking={booking}
         dateLabel={dateLabel}
       />
     );
