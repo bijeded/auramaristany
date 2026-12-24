@@ -31,12 +31,12 @@
 
 ## 6. PR handoff
 
-- [ ] 6.1 Open the PR `feat(auth): confirm an account from any browser` from `task/confirm-account-any-browser`. The body gives the evidence from 5.2, the review result, the silent-defect flag (**none touched**; state whether `/code-review` ran) and the pending template step. Squash-merge on green CI and verify that Production deployed it.
+- [x] 6.1 Open the PR `feat(auth): confirm an account from any browser` from `task/confirm-account-any-browser`. The body gives the evidence from 5.2, the review result, the silent-defect flag (**none touched**; state whether `/code-review` ran) and the pending template step. Squash-merge on green CI and verify that Production deployed it.
 
 ## 7. Going live
 
-- [ ] 7.1 The maintainer sets the link in Supabase → Authentication → Email Templates → Confirm signup to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&redirect_to={{ .RedirectTo }}`, only after 6.1 is deployed. Verify with the email in 7.2.
-- [ ] 7.2 The maintainer registers on the live demo from a program's checkout on a computer, with an email that has no account, and opens the link on their phone. Verify that the phone ends up signed in on that checkout, without paying. Remove the test account afterwards, with the maintainer's approval.
+- [x] 7.1 The maintainer sets the link in Supabase → Authentication → Email Templates → Confirm signup to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&redirect_to={{ .RedirectTo }}`, only after 6.1 is deployed. Verify with the email in 7.2.
+- [x] 7.2 The maintainer registers on the live demo from a program's checkout on a computer, with an email that has no account, and opens the link on their phone. Verify that the phone ends up signed in on that checkout, without paying. Remove the test account afterwards, with the maintainer's approval.
 
 ## Workflow follow-up
 
