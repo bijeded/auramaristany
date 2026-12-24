@@ -1,4 +1,5 @@
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { AURA_SITE_URL } from "@/lib/site";
 
 export default function SinSuscripcionPage() {
   return (
@@ -22,7 +23,7 @@ export default function SinSuscripcionPage() {
           cuestionario de nivel en el sitio de Aura para elegir tu programa.
         </p>
         <a
-          href="https://demo.studiosdmm.com.mx/aura/"
+          href={AURA_SITE_URL}
           className="block w-full text-center py-3 rounded-lg font-head uppercase tracking-wider text-sm text-white mb-3"
           style={{ background: "var(--lavanda)" }}
         >

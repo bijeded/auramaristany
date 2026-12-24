@@ -3,7 +3,7 @@
 Living list of **pending** work. **Each item has a stable ID** to launch it directly into the OpenSpec loop.
 
 ```
-/openspec-propose "D47 — 404 and error pages"                                   # scope already clear
+/openspec-propose "D36 — with check on four admin policies"                     # scope already clear
 /openspec-explore "L9 — admin UI for prices"                                    # still needs defining
 ```
 
@@ -17,7 +17,7 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 
 | Step | Items | Waiting on |
 |:--:|---|---|
-| **1** | Fixes before launch, in this order: **D47** → **D36** | — |
+| **1** | Fix before launch: **D36** | — |
 | **2** | **L4** smoke test with Aura | Step 1 |
 | **3** | **L6** demo data cleanup | L4 |
 | **4** | **L11** turn the automated rules on, one at a time | L6 |
@@ -28,9 +28,6 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 ---
 
 ## 1 · Fixes Before Launch
-
-### D47 · 404 and error pages — `S`
-`app/` has no `not-found.tsx`, `error.tsx` or `global-error.tsx`, so clients see Next's default pages. A closed or misspelled checkout address already leads to the default 404. Add pages with Aura's design, copy in Spanish, and a way back.
 
 ### D36 · `for all using (is_admin())` without `with check` on four tables — `XS` · sensitive surface
 `profiles_admin_insert_update_delete`, `invoices_admin_write`, `subscription_events_admin_only`, `message_recipients_admin_write` (migration 001). Equivalent in practice (Postgres falls back to `using`), but against rule 3 / D20. Ships on its own. Same fix as migration 022: `alter policy … with check (is_admin())`.
@@ -74,6 +71,7 @@ The full pass before opening to real clients. Runs **once**, not per PR. Classif
 
 **1 · Environment, config, dependencies**
 - Every variable in `CLAUDE.md` → "Environment variables" is set in Vercel Production with its **live** value, and `DEV_DATE` is absent. A changed variable only applies after a redeploy.
+- **Aura's website address** is `https://auramaristany.com`. Today `AURA_SITE_URL` (`lib/site.ts`) is the demo site; clients reach it from "Sin suscripción activa" and from a checkout that isn't available.
 - `npm audit` has no high or critical findings. Document the ones with no fix as NOTES.
 - CI is green on the current `main` commit, and gitleaks has scanned the **full history** at least once (the per-PR scan only sees new commits).
 - **Supabase email templates:** two links in Authentication → Email Templates live outside the repo:
@@ -91,7 +89,7 @@ The full pass before opening to real clients. Runs **once**, not per PR. Classif
 
 **5 · Security** — HTTPS enforced · auth on every route holding client data · no public admin/debug route · no verbose errors to the client (rule 6) · rate limiting on the auth endpoints · CORS not `*` · CSP moved to a **nonce-based** `script-src`/`style-src` (today both keep `'unsafe-inline'`).
 
-**6 · Domain and routing** — `app.auramaristany.com` resolves · SSL valid for more than 30 days · 404 and 500 render real pages (D47).
+**6 · Domain and routing** — `app.auramaristany.com` resolves · SSL valid for more than 30 days · 404 and error pages still appear.
 
 **7 · Smoke test in Production** (human step) — the full client flow on the live config, **with a real account, not a seed one**.
 - **Pay on the live site, not on `localhost`.** In test mode, Stripe sends each event to both, and they share a database. Only the first to save the subscription sends the welcome email, so a local server, where email is off, can silently cancel it.
@@ -120,7 +118,7 @@ Let Aura **create** automated messages, not just edit the two existing ones.
 | **D38** | Text contrast outside the status badges | S | **Chips**, which need only `...BADGE_TONE.lavender` / `.success`: `--lavanda-dark` on `--lavanda-tint` is 4.19:1 (`SubscriptionCard`, `WorkoutView`, `HistoryDayView`, "Compartida en N" in `SeriesAccordion`); "Pilares del mes" in `SeriesAccordion` is 3.92:1; the habit counter in `PerformanceTab` is 3.63:1. **Buttons and counters**, which need a decision on `--lavanda` itself: white on it is 3.06:1 (`.pill.active`, the portal nav and message counters). **Raw hex:** `#3a8c60` in `PerformanceTab`, `WorkoutView`, `ExerciseListBlock` and `ExerciseListLogged` should be a token (D23). Also: icon tiles on tinted squares. |
 | **D39** | Two `react-hooks/set-state-in-effect` exceptions | S | `AutomatedMessagesEditor.tsx` and `OnboardingBuilder.tsx` copy saved server data into local state inside an effect. Rewriting them changes how both editors behave after a save. Rewrite without the effect and delete the exceptions. |
 | **D40** | React logs a CSP error in `next dev` | XS | React's development build uses `eval()`, which the CSP in `next.config.mjs` blocks. Production is not affected. Add `'unsafe-eval'` to `script-src` only in development, or settle it with the nonce-based CSP (L8 §5). |
-| **D48** | Two more operations ignore a failed call | S | Deleting one photo (`app/api/portal/photos/[id]`, `app/api/admin/clients/[clientId]/photos/[photoId]`) answers "ok" even if the file or its record was not deleted. `create-checkout` creates a second Stripe customer if reading the profile fails. |
+| **D48** | More operations that ignore a failed call | S | Deleting one photo (`app/api/portal/photos/[id]`, `app/api/admin/clients/[clientId]/photos/[photoId]`) answers "ok" even if the file or its record was not deleted. `create-checkout` creates a second Stripe customer if reading the profile fails. Also, four pages answer "not found" when the read fails: a message, a day in the history, and a client or program in the admin. |
 | **D4** | 250-photo cap not race-safe | S | Acceptable for a single user. |
 | **D5** | `getSentMessages` loads all `message_recipients` | S | Scaling concern; fine for now. |
 | **D1** | Admin notes on the day's log | M | Deferred from Phase 3. |

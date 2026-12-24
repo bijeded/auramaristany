@@ -21,12 +21,18 @@ export default async function CheckoutPage({ params }: PageProps) {
   const { variantSlug } = await params;
   const supabase = await createClient();
 
-  const { data: variantRaw } = await supabase
+  const { data: variantRaw, error } = await supabase
     .from("program_variants")
     .select("id, name, price_mxn, programs(name, billing_model, duration_months)")
     .eq("slug", variantSlug)
     .eq("is_active", true)
-    .single();
+    .maybeSingle();
+
+  // No es "no existe": con el aviso de no disponible se iría quien venía a comprar.
+  if (error) {
+    console.error("[checkout] no se pudo leer el programa", variantSlug, error);
+    throw new Error("program_variants read failed");
+  }
 
   const variant = variantRaw as VariantRow | null;
 
