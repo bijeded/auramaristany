@@ -3,12 +3,8 @@
 import { Clock, Dumbbell, CheckCircle2, Loader2 } from "lucide-react";
 import { dayLabel } from "@/lib/content/access";
 import type { TodayContent, DayBlock } from "@/lib/content/queries";
-import { TextBlock } from "./blocks/TextBlock";
-import { YoutubeBlock } from "./blocks/YoutubeBlock";
-import { PdfBlock } from "./blocks/PdfBlock";
-import { ImageBlock } from "./blocks/ImageBlock";
+import { BlockView } from "./blocks/BlockView";
 import { ExerciseListBlock } from "./blocks/ExerciseListBlock";
-import { CardioZoneBlock } from "./blocks/CardioZoneBlock";
 import { AgendarBlock, type AgendarBookingState } from "./blocks/AgendarBlock";
 import { BackToToday } from "./BackToToday";
 import { PortalHeader } from "./PortalHeader";
@@ -129,6 +125,7 @@ function SaveStatusBar({ status, onOpenToday }: { status: SaveStatus; onOpenToda
   );
 }
 
+/** Los dos bloques que dependen de su registro o de sus reservas; el resto se ve igual en todas partes. */
 function BlockRenderer({
   block,
   formState,
@@ -147,32 +144,6 @@ function BlockRenderer({
   onSetWeightUnit: (exerciseId: string, unit: WeightUnit) => void;
 }) {
   switch (block.block_type) {
-    case "text":
-      return <TextBlock content={block.content as { html: string }} />;
-    case "youtube":
-      return (
-        <YoutubeBlock
-          content={block.content as { video_id: string; title: string }}
-        />
-      );
-    case "pdf":
-      return (
-        <PdfBlock
-          content={
-            block.content as {
-              storage_path: string;
-              filename: string;
-              label: string;
-            }
-          }
-        />
-      );
-    case "image":
-      return (
-        <ImageBlock
-          content={block.content as { storage_path: string; alt: string }}
-        />
-      );
     case "exercise_list":
       return (
         <ExerciseListBlock
@@ -188,14 +159,10 @@ function BlockRenderer({
           onSetWeightUnit={onSetWeightUnit}
         />
       );
-    case "cardio_zone2":
-      return <CardioZoneBlock zone={2} />;
-    case "cardio_zone3":
-      return <CardioZoneBlock zone={3} />;
     case "agendar":
       return <AgendarBlock booking={booking} />;
     default:
-      return null;
+      return <BlockView block={block} />;
   }
 }
 

@@ -1,4 +1,3 @@
-"use client";
 import { TextBlock } from "./TextBlock";
 import { YoutubeBlock } from "./YoutubeBlock";
 import { PdfBlock } from "./PdfBlock";

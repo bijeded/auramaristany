@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { dayLabel } from "@/lib/content/access";
-import { requireAdmin, type SupabaseServer } from "./auth";
+import { callFunction } from "@/lib/supabase/call-function";
+import type { SupabaseServer } from "@/lib/supabase/server";
+import { requireAdmin } from "./auth";
+import { toBlockRows, type BlockRow, type SaveBlockInput } from "./block-rows";
 import { validateDayInput, blocksError } from "./content-validation";
-import { sanitizeRichText } from "./sanitize-html";
 import { logAndGeneric } from "./errors";
-import type { Json } from "@/lib/supabase/types";
 
 const FOREIGN_KEY_VIOLATION = "23503";
 
@@ -55,20 +56,9 @@ export async function saveDay(data: SaveDayInput): Promise<{ dayId: string; erro
   return { dayId: inserted.id };
 }
 
-type BlockRow = { block_type: string; sort_order: number; content: Json };
-
 /** Reemplaza los bloques de un día en una transacción (migración 021): si falla, el día conserva los que tenía. */
 function replaceDayBlocks(supabase: SupabaseServer, dayId: string, rows: BlockRow[]) {
-  // keep: rpc tipado en el CLIENTE, no en el método (regla 10).
-  const client = supabase as unknown as {
-    rpc: (fn: string, args: { p_day_id: string; p_blocks: BlockRow[] }) => Promise<{ error: { message: string } | null }>;
-  };
-  return client.rpc("save_day_blocks", { p_day_id: dayId, p_blocks: rows });
-}
-
-export interface SaveBlockInput {
-  block_type: string;
-  content: Record<string, unknown>;
+  return callFunction(supabase, "save_day_blocks", { p_day_id: dayId, p_blocks: rows });
 }
 
 export async function saveBlocks(dayId: string, blocks: SaveBlockInput[]): Promise<{ error?: string }> {
@@ -79,17 +69,7 @@ export async function saveBlocks(dayId: string, blocks: SaveBlockInput[]): Promi
   const invalid = blocksError(blocks);
   if (invalid) return { error: invalid };
 
-  const rows = blocks.map((b, i) => ({
-    block_type: b.block_type,
-    sort_order: i,
-    content: (
-      b.block_type === "text" && typeof (b.content as { html?: unknown }).html === "string"
-        ? { ...b.content, html: sanitizeRichText((b.content as { html: string }).html) }
-        : b.content
-    ) as Json,
-  }));
-
-  const { error } = await replaceDayBlocks(supabase, dayId, rows);
+  const { error } = await replaceDayBlocks(supabase, dayId, toBlockRows(blocks));
   if (error) return { error: logAndGeneric("saveBlocks", error) };
 
   revalidatePath("/portal/today");

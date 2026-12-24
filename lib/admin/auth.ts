@@ -1,24 +1,24 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, type SupabaseServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
-export type AdminDecision = { ok: true } | { ok: false; error: string };
+/** `status`: el código HTTP con que responde una ruta de API. */
+export type AdminDenial = { ok: false; status: 401 | 403; error: string };
+export type AdminDecision = { ok: true } | AdminDenial;
 
 export function decideAdminAccess(
   user: { id: string } | null,
   role: string | null | undefined
 ): AdminDecision {
-  if (!user) return { ok: false, error: "No autenticado" };
-  if (role !== "admin") return { ok: false, error: "No autorizado" };
+  if (!user) return { ok: false, status: 401, error: "No autenticado" };
+  if (role !== "admin") return { ok: false, status: 403, error: "No autorizado" };
   return { ok: true };
 }
 
-export type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
-
 export type AdminAuth =
   | { ok: true; supabase: SupabaseServer; user: { id: string } }
-  | { ok: false; error: string };
+  | AdminDenial;
 
-// Verifica sesión + rol admin. Para server-actions: devuelve {ok,error}.
+// Verifica sesión + rol admin. Para server actions y rutas de API.
 export async function requireAdmin(): Promise<AdminAuth> {
   const supabase = await createClient();
   const {

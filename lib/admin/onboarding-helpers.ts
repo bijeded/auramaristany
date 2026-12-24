@@ -18,6 +18,9 @@ export interface OnboardingQuestion {
   sort_order: number;
 }
 
+/** Lo que el cuestionario del cliente lee de cada pregunta. */
+export type QuestionnaireQuestion = Omit<OnboardingQuestion, "is_active" | "sort_order">;
+
 export interface ValidationResult {
   ok: boolean;
   error?: string;

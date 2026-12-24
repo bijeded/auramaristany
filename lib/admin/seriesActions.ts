@@ -2,15 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { callFunction } from "@/lib/supabase/call-function";
+import type { SupabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "./auth";
 import { logAndGeneric } from "./errors";
 import { uuidLike } from "@/lib/validation/uuid-like";
-
-type SupabaseLike = Awaited<ReturnType<typeof requireAdmin>> & { ok: true } extends {
-  supabase: infer S;
-}
-  ? S
-  : never;
 
 /** `field: "ordinal"`: el error es del campo Mes #, para pintarlo inline. */
 export interface SeriesActionResult {
@@ -67,7 +63,7 @@ const updateSchema = z.object({ ...baseSchema, published: z.boolean() });
 /** 23505 en `variant_series_map`: esa variante ya tiene una serie en esa posición. */
 /** Nombra la variante y el mes que chocaron, consultados después del 23505; si falla, mensaje genérico. */
 async function positionTakenMessage(
-  supabase: SupabaseLike,
+  supabase: SupabaseServer,
   mappings: SeriesMappingInput[],
   excludeSeriesId?: string
 ): Promise<string> {
@@ -131,7 +127,7 @@ function validationFailure(error: z.ZodError): SeriesActionResult {
  * de B, y sus clientes recibirían contenido de A.
  */
 async function variantsBelongToProgram(
-  supabase: SupabaseLike,
+  supabase: SupabaseServer,
   programId: string,
   mappings: SeriesMappingInput[]
 ): Promise<boolean> {
@@ -169,19 +165,7 @@ export async function createSeries(
   }
 
   // Serie y mapeos en una llamada (migración 022): un 23505 deshace también el insert de la serie.
-  // keep: rpc tipado en el CLIENTE, no en el método (regla 10).
-  const client = supabase as unknown as {
-    rpc: (
-      fn: string,
-      args: {
-        p_program_id: string;
-        p_title: string;
-        p_description: string | null;
-        p_mappings: { program_variant_id: string; ordinal: number }[];
-      }
-    ) => Promise<{ data: string | null; error: { code?: string; message: string } | null }>;
-  };
-  const { error } = await client.rpc("create_series_with_mappings", {
+  const { error } = await callFunction(supabase, "create_series_with_mappings", {
     p_program_id: programId,
     p_title: input.title,
     p_description: input.description ?? null,
@@ -234,20 +218,7 @@ export async function updateSeries(
   }
 
   // Mapeos y metadatos en una llamada (migración 021): un 23505 deshace el delete y el update.
-  // keep: rpc tipado en el CLIENTE, no en el método (regla 10).
-  const client = supabase as unknown as {
-    rpc: (
-      fn: string,
-      args: {
-        p_series_id: string;
-        p_mappings: { program_variant_id: string; ordinal: number }[];
-        p_title: string;
-        p_description: string | null;
-        p_published: boolean;
-      }
-    ) => Promise<{ error: { code?: string; message: string } | null }>;
-  };
-  const { error } = await client.rpc("update_series_with_mappings", {
+  const { error } = await callFunction(supabase, "update_series_with_mappings", {
     p_series_id: seriesId,
     p_mappings: input.mappings.map((m) => ({ program_variant_id: m.variantId, ordinal: m.ordinal })),
     p_title: input.title,

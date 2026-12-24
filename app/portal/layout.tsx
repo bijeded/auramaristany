@@ -16,15 +16,13 @@ export default async function PortalLayout({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const unreadMessages = user ? await getUnreadCount(user.id) : 0;
-  // Una lectura para la cáscara: pago pendiente (banner) y nivel (pestañas).
-  const { data: subRows, error: subsError } = user
-    ? await supabase
-        .from("subscriptions")
-        .select("status")
-        .eq("profile_id", user.id)
-        .in("status", PORTAL_SHELL_STATES)
-    : { data: null, error: null };
+  const [unreadMessages, { data: subRows, error: subsError }] = user
+    ? await Promise.all([
+        getUnreadCount(user.id),
+        // Una lectura para la cáscara: pago pendiente (banner) y nivel (pestañas).
+        supabase.from("subscriptions").select("status").eq("profile_id", user.id).in("status", PORTAL_SHELL_STATES),
+      ])
+    : [0, { data: null, error: null }];
 
   const statuses = ((subRows ?? []) as { status: string }[]).map((s) => s.status);
   const pastDue = statuses.includes("past_due");

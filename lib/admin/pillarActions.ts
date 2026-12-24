@@ -1,11 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { SaveBlockInput } from "./dayActions";
+import { callFunction } from "@/lib/supabase/call-function";
 import { requireAdmin } from "./auth";
+import { toBlockRows, type SaveBlockInput } from "./block-rows";
 import { blocksError, validatePillarInput } from "./content-validation";
-import { sanitizeRichText } from "./sanitize-html";
 import { logAndGeneric } from "./errors";
-import type { Json } from "@/lib/supabase/types";
 
 export async function savePillar(data: {
   seriesId: string; pillarKey: string; title: string; published: boolean;
@@ -32,21 +31,11 @@ export async function savePillarBlocks(pillarId: string, blocks: SaveBlockInput[
   const supabase = auth.supabase;
   const invalid = blocksError(blocks);
   if (invalid) return { error: invalid };
-  const rows = blocks.map((b, i) => ({
-    block_type: b.block_type,
-    sort_order: i,
-    content: (
-      b.block_type === "text" && typeof (b.content as { html?: unknown }).html === "string"
-        ? { ...b.content, html: sanitizeRichText((b.content as { html: string }).html) }
-        : b.content
-    ) as Json,
-  }));
   // Borrar e insertar en una llamada (migración 021), como `saveBlocks`.
-  // keep: rpc tipado en el CLIENTE, no en el método (regla 10).
-  const client = supabase as unknown as {
-    rpc: (fn: string, args: { p_pillar_id: string; p_blocks: typeof rows }) => Promise<{ error: { message: string } | null }>;
-  };
-  const { error } = await client.rpc("save_pillar_blocks", { p_pillar_id: pillarId, p_blocks: rows });
+  const { error } = await callFunction(supabase, "save_pillar_blocks", {
+    p_pillar_id: pillarId,
+    p_blocks: toBlockRows(blocks),
+  });
   if (error) return { error: logAndGeneric("savePillarBlocks", error) };
   revalidatePath("/portal/today");
   revalidatePath("/portal/today/pilares/[pillarKey]", "page");

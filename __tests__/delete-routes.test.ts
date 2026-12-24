@@ -75,6 +75,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceClient: vi.fn(() => fake
 
 import { DELETE as deleteOwnPhoto } from "@/app/api/portal/photos/[id]/route";
 import { DELETE as deleteClient } from "@/app/api/admin/clients/[clientId]/route";
+import { POST as uploadContent } from "@/app/api/admin/upload/route";
 import { DELETE as deleteClientPhoto } from "@/app/api/admin/clients/[clientId]/photos/[photoId]/route";
 
 const req = new Request("http://localhost/", { method: "DELETE" });
@@ -122,6 +123,29 @@ describe("DELETE /api/portal/photos/[id]", () => {
       ["profile_id", "client-1"],
     ]);
     expect(deletes()).toEqual([]);
+  });
+});
+
+describe("las rutas de admin", () => {
+  const routes = {
+    "borrar cliente": () => deleteClient(req, { params: Promise.resolve({ clientId: "client-1" }) }),
+    "borrar foto": () =>
+      deleteClientPhoto(req, { params: Promise.resolve({ clientId: "client-1", photoId: "photo-1" }) }),
+    "subir archivo": () => uploadContent(new Request("http://localhost/", { method: "POST", body: new FormData() })),
+  };
+
+  it.each(Object.entries(routes))("%s: 401 sin sesión y 403 sin ser admin, sin tocar nada", async (_name, call) => {
+    getUser.mockReset().mockResolvedValueOnce({ data: { user: null } });
+    const anonymous = await call();
+    expect([anonymous.status, await anonymous.json()]).toEqual([401, { error: "No autenticado" }]);
+
+    getUser.mockResolvedValueOnce({ data: { user: { id: "client-1" } } });
+    const client = await call();
+    expect([client.status, await client.json()]).toEqual([403, { error: "No autorizado" }]);
+
+    expect(state.queries.filter((q) => q.table !== "profiles")).toEqual([]);
+    expect(state.removed).toEqual([]);
+    expect(state.deletedUsers).toEqual([]);
   });
 });
 

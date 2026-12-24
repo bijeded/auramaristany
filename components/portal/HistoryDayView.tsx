@@ -1,24 +1,14 @@
-"use client";
-
 import Link from "next/link";
 import { ChevronLeft, Clock, Dumbbell } from "lucide-react";
 import { PortalHeader } from "./PortalHeader";
 import { BlockView } from "./blocks/BlockView";
+import { weekdayLabel } from "@/lib/admin/date-helpers";
+import { storedDay } from "@/lib/calendar-day";
 import type { HistoryLogDetail } from "@/lib/content/history";
 import { historyMonthHref } from "@/lib/content/history-months";
 
-function formatLogDate(isoDate: string): string {
-  const date = new Date(`${isoDate}T12:00:00`);
-  const str = date.toLocaleDateString("es-MX", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  return str.charAt(0).toUpperCase() + str.slice(1);
-}
-
 export function HistoryDayView({ detail }: { detail: HistoryLogDetail }) {
-  const dateLabel = formatLogDate(detail.logDate);
+  const dateLabel = weekdayLabel(storedDay(detail.logDate));
 
   return (
     <div style={{ background: "var(--blanco)" }}>

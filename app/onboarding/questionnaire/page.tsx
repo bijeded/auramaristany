@@ -1,14 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import type { QuestionnaireQuestion } from "@/lib/admin/onboarding-helpers";
 import { QuestionnaireForm } from "./QuestionnaireForm";
-
-interface DbQuestion {
-  id: string;
-  question_text: string;
-  question_type: "text" | "number" | "single_choice" | "multi_choice";
-  options: string[] | null;
-  is_required: boolean;
-}
 
 export default async function QuestionnairePage() {
   const supabase = await createClient();
@@ -34,7 +27,7 @@ export default async function QuestionnairePage() {
     .eq("is_active", true)
     .order("sort_order");
 
-  const questions = (questionsRaw as DbQuestion[] | null) ?? [];
+  const questions = (questionsRaw as QuestionnaireQuestion[] | null) ?? [];
 
   return (
     <div className="flex flex-col items-center p-6">

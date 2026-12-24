@@ -40,6 +40,13 @@ export function weekdayLabel(day: CalendarDay): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** "Lun 8 de jun": filas de la Semana y del historial. */
+export function shortWeekdayLabel(day: CalendarDay): string {
+  const date = new Date(`${day}T12:00:00`);
+  const s = date.toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 /** "8 de junio de 2026" — con año. Usado en SubscriptionCard. */
 export function longDateLabel(day: CalendarDay): string {
   return new Date(`${day}T12:00:00`).toLocaleDateString("es-MX", {

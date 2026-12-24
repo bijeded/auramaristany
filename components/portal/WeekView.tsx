@@ -2,18 +2,9 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { PortalHeader } from "./PortalHeader";
 import { NO_ACTIVITIES_LABEL, TODAY_PATH } from "@/lib/content/today-screen";
+import { shortWeekdayLabel } from "@/lib/admin/date-helpers";
+import { storedDay } from "@/lib/calendar-day";
 import type { WeekCalendarRow } from "@/lib/content/queries";
-
-// "YYYY-MM-DD" → "Lun 22 jul" (T12:00:00 evita el corrimiento de día).
-function formatRowDate(isoDate: string): string {
-  const date = new Date(`${isoDate}T12:00:00`);
-  const str = date.toLocaleDateString("es-MX", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-  return str.charAt(0).toUpperCase() + str.slice(1);
-}
 
 function RowContent({ row }: { row: WeekCalendarRow }) {
   return (
@@ -27,7 +18,7 @@ function RowContent({ row }: { row: WeekCalendarRow }) {
             color: row.isToday ? "var(--lavanda)" : "var(--gris-suave)",
           }}
         >
-          {row.isToday ? "Hoy" : formatRowDate(row.date)}
+          {row.isToday ? "Hoy" : shortWeekdayLabel(storedDay(row.date))}
         </span>
       </div>
       <div className="flex-1 min-w-0">

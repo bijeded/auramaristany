@@ -1,9 +1,9 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { ACCESS_STATES } from "./subscription-access";
-import { seriesAtOrdinal, type CurriculumEntry } from "./curriculum";
 import { resolveContentPosition } from "./ladder";
 import { programHasPillars } from "./pillar-list";
+import { getPublishedSeriesId } from "./published-series";
 
 export interface PillarWithBlocks {
   id: string;
@@ -56,15 +56,7 @@ export async function getCurrentMonthPillars(userId: string): Promise<PillarWith
   const position = resolveContentPosition(sub);
   if (!position) return [];
 
-  // Filtro explícito por serie publicada (regla 12).
-  const { data: rawMap } = await supabase
-    .from("variant_series_map")
-    .select("series_id, ordinal, program_series!inner ( published )")
-    .eq("program_variant_id", position.variantId)
-    .eq("program_series.published", true);
-  // keep: variant_series_map JOIN program_series!inner — forma del join no inferida.
-  const map = (rawMap ?? []) as unknown as CurriculumEntry[];
-  const seriesId = seriesAtOrdinal(map, position.ordinal);
+  const seriesId = await getPublishedSeriesId(supabase, position);
   if (!seriesId) return [];
 
   const { data: rawPillars } = await supabase

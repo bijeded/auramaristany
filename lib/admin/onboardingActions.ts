@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { callFunction } from "@/lib/supabase/call-function";
 import { validateQuestion, reindexOrder, type QuestionInput } from "./onboarding-helpers";
 import { requireAdmin } from "./auth";
 import { logAndGeneric, ADMIN_GENERIC_ERROR } from "./errors";
@@ -66,16 +67,8 @@ export async function reorderQuestions(orderedIds: string[]): Promise<{ error?: 
   if (parsed.data.length === 0) return {};
 
   // `reindexOrder` calcula las posiciones; la función de la base las aplica de una vez.
-  // keep: rpc tipado en el CLIENTE, no en el método (regla 10).
-  const client = supabase as unknown as {
-    rpc: (
-      fn: string,
-      args: { payload: { id: string; sort_order: number }[] }
-    ) => Promise<{ data: number | null; error: { message: string } | null }>;
-  };
-
   // La función verifica que tocó una fila por par y, si no, deshace toda la llamada.
-  const { error } = await client.rpc("reorder_onboarding_questions", {
+  const { error } = await callFunction(supabase, "reorder_onboarding_questions", {
     payload: reindexOrder(parsed.data),
   });
   if (error) return { error: logAndGeneric("reorderQuestions", error) };

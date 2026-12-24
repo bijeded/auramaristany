@@ -8,7 +8,8 @@ import { PerformanceChart } from "./PerformanceChart";
 import type { PerfExercise } from "@/lib/content/history-helpers";
 import type { HistoryListItem } from "@/lib/content/history";
 import { HISTORY_MONTH_PARAM, historyMonth } from "@/lib/content/history-months";
-import { monthLabel } from "@/lib/admin/date-helpers";
+import { monthLabel, shortWeekdayLabel } from "@/lib/admin/date-helpers";
+import { storedDay } from "@/lib/calendar-day";
 import type { WeightUnit } from "@/hooks/useProgressForm";
 import { WeightUnitToggle } from "./WeightUnitToggle";
 
@@ -16,12 +17,6 @@ const METRIC_LABELS: Record<string, string> = {
   reps_done: "Reps",
   weight_kg: "Peso",
 };
-
-function shortDate(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
-  const s = d.toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" });
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
 
 /** Un control de mes. Sin mes al cual ir (`month` null) queda deshabilitado. */
 function MonthButton({ month, label, children }: { month: string | null; label: string; children: React.ReactNode }) {
@@ -170,7 +165,7 @@ export function PerformanceTab({
                     {h.dayTitle}
                   </div>
                   <div className="font-body" style={{ fontSize: 11.5, color: "var(--gris-suave)" }}>
-                    {shortDate(h.logDate)}
+                    {shortWeekdayLabel(storedDay(h.logDate))}
                     {h.workoutFocus ? ` · ${h.workoutFocus}` : ""}
                   </div>
                 </div>

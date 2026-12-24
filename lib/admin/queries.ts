@@ -196,22 +196,23 @@ export interface DayWithBlocks {
 export async function getDayWithBlocks(dayId: string): Promise<DayWithBlocks | null> {
   const supabase = await createClient();
 
-  const { data: rawDay } = await supabase
-    .from("program_days")
-    .select(
-      "id, series_id, week_number, day_of_week, workout_focus, title, description, day_type, duration_minutes, published"
-    )
-    .eq("id", dayId)
-    .single();
+  const [{ data: rawDay }, { data: rawBlocks }] = await Promise.all([
+    supabase
+      .from("program_days")
+      .select(
+        "id, series_id, week_number, day_of_week, workout_focus, title, description, day_type, duration_minutes, published"
+      )
+      .eq("id", dayId)
+      .single(),
+    supabase
+      .from("program_day_blocks")
+      .select("id, block_type, sort_order, content")
+      .eq("day_id", dayId)
+      .order("sort_order"),
+  ]);
 
   const day = rawDay as Omit<DayWithBlocks, "blocks"> | null;
   if (!day) return null;
-
-  const { data: rawBlocks } = await supabase
-    .from("program_day_blocks")
-    .select("id, block_type, sort_order, content")
-    .eq("day_id", dayId)
-    .order("sort_order");
 
   return { ...day, blocks: (rawBlocks as BlockData[]) ?? [] };
 }

@@ -1,5 +1,3 @@
-"use client";
-
 export function PortalHeader({ dateLabel }: { dateLabel: string }) {
   return (
     <div

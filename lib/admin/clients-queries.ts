@@ -38,7 +38,10 @@ export async function getClientsList(): Promise<ClientListRow[]> {
     .from("subscriptions")
     .select(
       "profile_id, status, cancel_at_period_end, completed_at, current_period_end, enrollment_date, created_at, profiles(full_name, email, phone, progress_logs(log_date)), program_variants!program_variant_id(name, price_mxn, programs(name))"
-    );
+    )
+    // Sólo el registro más reciente de cada quien.
+    .order("log_date", { referencedTable: "profiles.progress_logs", ascending: false })
+    .limit(1, { referencedTable: "profiles.progress_logs" });
 
   // keep: subscriptions JOIN profiles (+ progress_logs) JOIN program_variants JOIN programs — nested join not inferred.
   const rows = ((data ?? []) as RawSubRow[]).filter(
@@ -56,11 +59,6 @@ export async function getClientsList(): Promise<ClientListRow[]> {
   for (const subs of Array.from(byProfile.values())) {
     const primary = pickPrimarySubscription(subs) as RawSubRow | null;
     if (!primary) continue;
-    const logs = primary.profiles!.progress_logs ?? [];
-    const lastActivity = logs.reduce<string | null>(
-      (max, l) => (max === null || l.log_date > max ? l.log_date : max),
-      null
-    );
     result.push({
       profile_id: primary.profile_id,
       full_name: primary.profiles!.full_name,
@@ -74,7 +72,7 @@ export async function getClientsList(): Promise<ClientListRow[]> {
       completed_at: primary.completed_at,
       price_mxn: primary.program_variants!.price_mxn,
       status: primary.status,
-      last_activity_date: lastActivity,
+      last_activity_date: primary.profiles!.progress_logs?.[0]?.log_date ?? null,
     });
   }
 
