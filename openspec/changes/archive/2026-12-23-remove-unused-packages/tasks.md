@@ -21,7 +21,7 @@ No `design.md`: there is no architectural choice.
 
 ## 4. PR handoff
 
-- [ ] 4.1 Open the PR `chore: remove unused packages and components` from `task/remove-unused-packages`, with the package counts before and after and the silent-defect flag (**no**). Squash-merge on green CI and verify that Production deployed it.
+- [x] 4.1 Open the PR `chore: remove unused packages and components` from `task/remove-unused-packages`, with the package counts before and after and the silent-defect flag (**no**). Squash-merge on green CI and verify that Production deployed it.
 
 ## Workflow follow-up
 
