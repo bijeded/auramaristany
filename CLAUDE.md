@@ -129,7 +129,7 @@ They are separate because a change cannot honestly be archived until it has ship
 npm install                 # install deps (local); npm ci in CI
 npm run dev                 # dev server (localhost:3000)
 npm run test:run            # run tests once (CI); npm test = watch
-npm run lint                # ESLint 9 over app, components and lib
+npm run lint                # ESLint 9 over all source except __tests__
 npx tsc --noEmit            # typecheck
 npm run build               # production build
 ```

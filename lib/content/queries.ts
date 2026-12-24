@@ -19,18 +19,6 @@ import {
 import type { CalendarDay } from "@/lib/calendar-day";
 import type { Json } from "@/lib/supabase/types";
 
-export interface Exercise {
-  id: string;
-  name: string;
-  sets: number;
-  reps: string;
-  work_seconds?: number; // presente = por tiempo; ausente = por repeticiones (sets-reps-label.ts)
-  rest_seconds: number;
-  notes?: string;
-  video_url?: string;
-  metrics: string[]; // e.g. ['reps_done', 'weight_kg']
-}
-
 export interface DayBlock {
   id: string;
   block_type: BlockType;
@@ -351,12 +339,6 @@ export async function getWeekCalendar(
   });
 }
 
-export function pickAccessSubscriptionId(
-  row: { id: string } | null
-): string | null {
-  return row?.id ?? null;
-}
-
 /** La suscripción con acceso del usuario. Nunca un id enviado por el cliente. */
 export async function getAccessSubscriptionId(userId: string): Promise<string | null> {
   const supabase = await createClient();
@@ -366,7 +348,7 @@ export async function getAccessSubscriptionId(userId: string): Promise<string | 
     .eq("profile_id", userId)
     .in("status", ACCESS_STATES)
     .maybeSingle();
-  return pickAccessSubscriptionId(data as { id: string } | null);
+  return data?.id ?? null;
 }
 
 /**
