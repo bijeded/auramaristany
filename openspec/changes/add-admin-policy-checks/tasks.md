@@ -11,17 +11,17 @@ The policy query: `select tablename, policyname, cmd, qual, with_check from pg_p
 
 ## 2. Production
 
-- [ ] 2.1 Record the state before, read-only: the policy query and every policy on the four tables. Verify that the query returns exactly the four in the proposal. Anything else stops the change.
-- [ ] 2.2 Run `/security-review` (RLS, migration) and `/code-review` (migration, RLS) on the migration before applying it. Verify that each finding is fixed, or dismissed with a reason in the PR body.
-- [ ] 2.3 Apply 029. Verify (rule 11): the policy query returns nothing; the four policies have `with_check = is_admin()`; and everything else on the four tables is identical to 2.1. Record the time for the PR body.
+- [x] 2.1 Record the state before, read-only: the policy query and every policy on the four tables. Verify that the query returns exactly the four in the proposal. Anything else stops the change.
+- [x] 2.2 Run `/security-review` (RLS, migration) and `/code-review` (migration, RLS) on the migration before applying it. Verify that each finding is fixed, or dismissed with a reason in the PR body.
+- [x] 2.3 Apply 029. Verify (rule 11): the policy query returns nothing; the four policies have `with_check = is_admin()`; and everything else on the four tables is identical to 2.1. Record the time for the PR body.
 
 ## 3. Documentation
 
-- [ ] 3.1 In `BACKLOG.md`: delete the "Fixes Before Launch" section and step 1 of "Order of work", renumber the steps, the sections and the references to them, and use L6 in the example command. Verify that `grep -nE "D36|Step 1" BACKLOG.md` shows no reference to the deleted step.
+- [x] 3.1 In `BACKLOG.md`: delete the "Fixes Before Launch" section and step 1 of "Order of work", renumber the steps, the sections and the references to them, and use L6 in the example command. Verify that `grep -nE "D36|Step 1" BACKLOG.md` shows no reference to the deleted step.
 
 ## 4. Verification
 
-- [ ] 4.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all pass.
+- [x] 4.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all pass.
 
 ## 5. PR handoff
 

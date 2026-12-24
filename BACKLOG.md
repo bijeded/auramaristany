@@ -3,7 +3,7 @@
 Living list of **pending** work. **Each item has a stable ID** to launch it directly into the OpenSpec loop.
 
 ```
-/openspec-propose "D36 — with check on four admin policies"                     # scope already clear
+/openspec-propose "L6 — demo data cleanup script"                              # scope already clear
 /openspec-explore "L9 — admin UI for prices"                                    # still needs defining
 ```
 
@@ -17,24 +17,16 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 
 | Step | Items | Waiting on |
 |:--:|---|---|
-| **1** | Fix before launch: **D36** | — |
-| **2** | **L4** smoke test with Aura | Step 1 |
-| **3** | **L6** demo data cleanup | L4 |
-| **4** | **L11** turn the automated rules on, one at a time | L6 |
-| **5** | **L1** Stripe live · **L3** onboarding questions · **L5** WhatsApp | Aura's answers (can land any time before step 6) |
-| **6** | **L8** pre-launch verification | Everything above |
+| **1** | **L4** smoke test with Aura | — |
+| **2** | **L6** demo data cleanup | L4 |
+| **3** | **L11** turn the automated rules on, one at a time | L6 |
+| **4** | **L1** Stripe live · **L3** onboarding questions · **L5** WhatsApp | Aura's answers (can land any time before step 5) |
+| **5** | **L8** pre-launch verification | Everything above |
 | **After launch** | **D38** · **D39** · **D40** · **D48** · **L9** · **A13** · **D1** · **D3** · **D4** · **D5** | — |
 
 ---
 
-## 1 · Fixes Before Launch
-
-### D36 · `for all using (is_admin())` without `with check` on four tables — `XS` · sensitive surface
-`profiles_admin_insert_update_delete`, `invoices_admin_write`, `subscription_events_admin_only`, `message_recipients_admin_write` (migration 001). Equivalent in practice (Postgres falls back to `using`), but against rule 3 / D20. Ships on its own. Same fix as migration 022: `alter policy … with check (is_admin())`.
-
----
-
-## 2 · Launch
+## 1 · Launch
 
 ### L4 · E2E smoke test with Aura — `S`
 Real registration → email confirmation → onboarding → test checkout (`4242 4242 4242 4242`) → portal, plus an admin login. Onboarding through to the portal has not been tested on the live site yet.
@@ -100,7 +92,7 @@ The full pass before opening to real clients. Runs **once**, not per PR. Classif
 
 ---
 
-## 3 · After Launch
+## 2 · After Launch
 
 ### L9 · Admin UI for plans/prices? — `L` · decision pending
 Build a UI to manage variants and prices, or keep the script + SQL. Script + SQL stays until decided.
