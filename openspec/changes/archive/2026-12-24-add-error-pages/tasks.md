@@ -28,7 +28,7 @@
 
 ## 6. PR handoff
 
-- [ ] 6.1 Open the PR `feat(ui): add 404 and error pages` from `task/add-error-pages`. The body gives the evidence from 5.2 and 5.3, and the silent-defect flag (**none touched**; state whether `/code-review` ran). Squash-merge on green CI, and verify on the live site that an unknown address and an unknown checkout show the new pages with status 404.
+- [x] 6.1 Open the PR `feat(ui): add 404 and error pages` from `task/add-error-pages`. The body gives the evidence from 5.2 and 5.3, and the silent-defect flag (**none touched**; state whether `/code-review` ran). Squash-merge on green CI, and verify on the live site that an unknown address and an unknown checkout show the new pages with status 404.
 
 ## Workflow follow-up
 
