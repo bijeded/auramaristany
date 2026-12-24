@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { Trash2, X } from "lucide-react";
 import { monthKey, monthLabel, dayLabel } from "@/lib/admin/date-helpers";
 import { storedDay } from "@/lib/calendar-day";
+import { useRenewPhotoLinks } from "@/hooks/useRenewPhotoLinks";
 import type { ClientPhoto } from "@/lib/admin/clients-queries";
 
 export function ClientPhotosTab({ clientId, photos }: { clientId: string; photos: ClientPhoto[] }) {
   const router = useRouter();
+  const renewLinks = useRenewPhotoLinks(photos);
   const [filter, setFilter] = useState<string>("todas");
   const [viewIdx, setViewIdx] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function ClientPhotosTab({ clientId, photos }: { clientId: string; photos
           return (
             <div key={p.id} style={{ borderRadius: 10, overflow: "hidden", position: "relative", aspectRatio: "1", cursor: "pointer" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt={p.caption ?? "Foto de progreso"} onClick={() => setViewIdx(idx)}
+              <img loading="lazy" src={p.url} onError={renewLinks} alt={p.caption ?? "Foto de progreso"} onClick={() => setViewIdx(idx)}
                 style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               <span style={{ position: "absolute", bottom: 6, left: 6, background: "rgba(26,26,26,.6)", color: "#fff", fontSize: 9.5, fontWeight: 600, padding: "2px 6px", borderRadius: 5, fontFamily: "var(--font-body)" }}>
                 {dayLabel(storedDay(p.photoDate))}
@@ -69,7 +71,7 @@ export function ClientPhotosTab({ clientId, photos }: { clientId: string; photos
             <X size={28} />
           </button>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photos[viewIdx].url} alt={photos[viewIdx].caption ?? "Foto"} onClick={(e) => e.stopPropagation()}
+          <img src={photos[viewIdx].url} onError={renewLinks} alt={photos[viewIdx].caption ?? "Foto"} onClick={(e) => e.stopPropagation()}
             style={{ maxWidth: "90vw", maxHeight: "85vh", borderRadius: 10, objectFit: "contain" }} />
         </div>
       )}

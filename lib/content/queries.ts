@@ -158,13 +158,21 @@ export const getContentMonth = cache(async function getContentMonth(
   if (!position) return null;
   const dayKey = getCurrentDayKey(sub.current_period_start, today);
 
-  // 2. La serie PUBLICADA en esa posición del currículo de esta variante. Filtro explícito: no se
-  // confía en RLS para una regla de negocio (regla 12).
-  const { data: rawVariantSeries } = await supabase
-    .from("variant_series_map")
-    .select("series_id, ordinal, program_series!inner ( published )")
-    .eq("program_variant_id", position.variantId)
-    .eq("program_series.published", true);
+  const [{ data: rawVariantSeries }, { data: rawRung }] = await Promise.all([
+    // 2. La serie PUBLICADA en esa posición del currículo de esta variante. Filtro explícito: no se
+    // confía en RLS para una regla de negocio (regla 12).
+    supabase
+      .from("variant_series_map")
+      .select("series_id, ordinal, program_series!inner ( published )")
+      .eq("program_variant_id", position.variantId)
+      .eq("program_series.published", true),
+    // 2b. El peldaño que entrena, para la etiqueta; el join de arriba cuelga de lo comprado.
+    supabase
+      .from("program_variants")
+      .select("name")
+      .eq("id", position.variantId)
+      .maybeSingle(),
+  ]);
 
   // keep: variant_series_map JOIN program_series!inner — forma del join no inferida.
   const variantSeries = (rawVariantSeries ?? []) as unknown as VariantSeriesRow[];
@@ -172,12 +180,6 @@ export const getContentMonth = cache(async function getContentMonth(
 
   if (!seriesId) return null;
 
-  // 2b. El peldaño que entrena, para la etiqueta; el join de arriba cuelga de lo comprado.
-  const { data: rawRung } = await supabase
-    .from("program_variants")
-    .select("name")
-    .eq("id", position.variantId)
-    .maybeSingle();
   const rungName = (rawRung as { name: string } | null)?.name ?? null;
 
   const program = sub.program_variants.programs;
@@ -225,24 +227,23 @@ export async function getTodayContent(
   const day = rawDay as DayRow | null;
   if (!day) return null; // no day, or not yet published
 
-  // 2. Fetch blocks ordered by sort_order
-  const { data: rawBlocks } = await supabase
-    .from("program_day_blocks")
-    .select("id, block_type, sort_order, content")
-    .eq("day_id", day.id)
-    .order("sort_order");
+  // 2. Its blocks ordered by sort_order, and any existing progress log for today
+  const [{ data: rawBlocks }, { data: rawLog }] = await Promise.all([
+    supabase
+      .from("program_day_blocks")
+      .select("id, block_type, sort_order, content")
+      .eq("day_id", day.id)
+      .order("sort_order"),
+    supabase
+      .from("progress_logs")
+      .select("id, completed, exercises_done, general_notes:notes, updated_at")
+      .eq("profile_id", userId)
+      .eq("program_day_id", day.id)
+      .eq("log_date", today)
+      .maybeSingle(),
+  ]);
 
   const blocks = rawBlocks as BlockRow[] | null;
-
-  // 3. Load any existing progress log for today
-  const { data: rawLog } = await supabase
-    .from("progress_logs")
-    .select("id, completed, exercises_done, general_notes:notes, updated_at")
-    .eq("profile_id", userId)
-    .eq("program_day_id", day.id)
-    .eq("log_date", today)
-    .maybeSingle();
-
   const existingLog = rawLog as LogRow | null;
 
   return {

@@ -11,10 +11,12 @@ export default async function PillarsPage({
 }) {
   await requireAdminPage();
   const { programId, seriesId } = await params;
-  const result = await getAdminProgram(programId);
+  const [result, pillars] = await Promise.all([
+    getAdminProgram(programId),
+    getSeriesPillars(seriesId),
+  ]);
   if (!result) notFound();
   const { program } = result;
-  const pillars = await getSeriesPillars(seriesId);
   return (
     <div className="p-6 max-w-2xl">
       <nav className="flex items-center gap-2 mb-6 font-body" style={{ fontSize: 13, color: "var(--gris-suave)" }}>

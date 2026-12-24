@@ -2,7 +2,7 @@ import "server-only";
 import { requireAdmin } from "./auth";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { SIGNED_URL_TTL_SECONDS } from "@/lib/storage/signed-url";
+import { signPhotoUrls, type SignedPhoto } from "@/lib/storage/sign-photo-urls";
 import {
   pickPrimarySubscription,
   canDeleteClient,
@@ -109,7 +109,7 @@ export interface ClientSubscription {
 
 export interface OnboardingAnswer { question: string; answer: string }
 export interface ProgressEntry { date: string; title: string; focus: string | null; completed: boolean; doneCount: number }
-export interface ClientPhoto { id: string; url: string; photoDate: string; caption: string | null }
+export type ClientPhoto = SignedPhoto;
 export interface PaymentEntry { date: string; amount: number; status: string }
 export interface ClientMessage { id: string; subject: string; createdAt: string; readAt: string | null }
 
@@ -124,28 +124,99 @@ export interface ClientDetail {
   canDelete: { ok: boolean; reason?: string };
 }
 
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+async function readRungNames(supabase: Supabase, ids: string[]): Promise<{ id: string; name: string }[]> {
+  if (ids.length === 0) return [];
+  const { data } = await supabase.from("program_variants").select("id, name").in("id", ids);
+  return (data ?? []) as { id: string; name: string }[];
+}
+
+/** Las encuestas de estas suscripciones, la más reciente primero. */
+async function readSurveys(
+  supabase: Supabase,
+  subIds: string[]
+): Promise<{ subscription_id: string | null; reason: string; detail: string | null }[]> {
+  if (subIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("cancellation_surveys")
+    .select("subscription_id, reason, detail, created_at")
+    .in("subscription_id", subIds)
+    // Nada impide dos filas para una misma suscripción, así que se ordena y
+    // se queda la primera: que decida la fecha, no el orden de inserción.
+    // `nullsFirst: false` porque `created_at` es nullable (migración 011:
+    // `default now()`, sin `not null`) y Postgres pone los NULL primero en
+    // orden descendente — una fila sin fecha le ganaría a la más reciente.
+    .order("created_at", { ascending: false, nullsFirst: false });
+  // Aquí sí se mira el error: sin él, la ficha afirmaría "Sin motivo registrado".
+  if (error) {
+    console.error("[getClientDetail] cancellation_surveys read failed", error);
+  }
+  // keep: `types.ts` tipa `reason` como la unión, pero la base puede ir por delante (regla 8).
+  return (data ?? []) as { subscription_id: string | null; reason: string; detail: string | null }[];
+}
+
 export async function getClientDetail(clientId: string): Promise<ClientDetail | null> {
   const auth = await requireAdmin();
   if (!auth.ok) throw new Error(auth.error);
   const supabase = await createClient();
 
-  const { data: rawProfile } = await supabase
-    .from("profiles")
-    .select("id, full_name, email, phone, avatar_url")
-    .eq("id", clientId)
-    .maybeSingle();
+  const [
+    { data: rawProfile },
+    { data: rawSubs },
+    { data: rawQuestions },
+    { data: rawResp },
+    { data: rawLogs },
+    { data: rawPhotos },
+    { data: rawInvoices },
+    { data: rawMsgs },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, phone, avatar_url")
+      .eq("id", clientId)
+      .maybeSingle(),
+    supabase
+      .from("subscriptions")
+      .select(
+        "id, status, completed_at, cancel_at_period_end, enrollment_date, current_period_end, months_elapsed, content_variant_id, content_ordinal, content_loops, program_variants!program_variant_id(name, price_mxn, programs(name, billing_model, duration_months))"
+      )
+      .eq("profile_id", clientId)
+      .order("enrollment_date", { ascending: false }),
+    supabase
+      .from("onboarding_questions")
+      .select("id, question_text, sort_order")
+      .eq("is_active", true)
+      .order("sort_order"),
+    supabase
+      .from("onboarding_responses")
+      .select("responses")
+      .eq("profile_id", clientId)
+      .maybeSingle(),
+    supabase
+      .from("progress_logs")
+      .select("log_date, completed, exercises_done, program_days(title, workout_focus)")
+      .eq("profile_id", clientId)
+      .order("log_date", { ascending: false }),
+    supabase
+      .from("progress_photos")
+      .select("id, storage_path, taken_at, caption")
+      .eq("profile_id", clientId)
+      .order("taken_at", { ascending: false }),
+    supabase
+      .from("invoices")
+      .select("amount_paid, invoice_date, status, subscriptions!inner(profile_id)")
+      .eq("subscriptions.profile_id", clientId)
+      .order("invoice_date", { ascending: false }),
+    supabase
+      .from("message_recipients")
+      .select("read_at, messages(id, subject, created_at)")
+      .eq("recipient_id", clientId),
+  ]);
   const profile = rawProfile as ClientDetail["profile"] | null;
   if (!profile) return null;
 
   // Suscripciones
-  const { data: rawSubs } = await supabase
-    .from("subscriptions")
-    .select(
-      "id, status, completed_at, cancel_at_period_end, enrollment_date, current_period_end, months_elapsed, content_variant_id, content_ordinal, content_loops, program_variants!program_variant_id(name, price_mxn, programs(name, billing_model, duration_months))"
-    )
-    .eq("profile_id", clientId)
-    .order("enrollment_date", { ascending: false });
-
   type RawSub = {
     id: string; status: SubStatus; completed_at: string | null; cancel_at_period_end: boolean | null;
     enrollment_date: string; current_period_end: string | null; months_elapsed: number;
@@ -157,41 +228,21 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
   const rungIds = Array.from(
     new Set(((rawSubs ?? []) as RawSub[]).map((s) => s.content_variant_id).filter((id): id is string => !!id))
   );
-  const rungNames = new Map<string, string>();
-  if (rungIds.length > 0) {
-    const { data: rungRows } = await supabase
-      .from("program_variants")
-      .select("id, name")
-      .in("id", rungIds);
-    for (const r of (rungRows ?? []) as { id: string; name: string }[]) {
-      rungNames.set(r.id, r.name);
-    }
-  }
-
   // Motivos de baja, por `subscription_id` y no por perfil: con dos suscripciones, el perfil
   // mezclaría motivos, y las encuestas huérfanas quedan fuera solas.
   const subIds = ((rawSubs ?? []) as RawSub[]).map((s) => s.id);
+
+  const [rungRows, surveyRows, photos] = await Promise.all([
+    readRungNames(supabase, rungIds),
+    readSurveys(supabase, subIds),
+    // Fotos: filas vía RLS de admin, URLs firmadas vía service client.
+    signPhotoUrls(createServiceClient(), rawPhotos ?? []),
+  ]);
+  const rungNames = new Map(rungRows.map((r) => [r.id, r.name]));
   const surveys = new Map<string, CancellationSurveyLike>();
-  if (subIds.length > 0) {
-    const { data: surveyRows, error: surveyError } = await supabase
-      .from("cancellation_surveys")
-      .select("subscription_id, reason, detail, created_at")
-      .in("subscription_id", subIds)
-      // Nada impide dos filas para una misma suscripción, así que se ordena y
-      // se queda la primera: que decida la fecha, no el orden de inserción.
-      // `nullsFirst: false` porque `created_at` es nullable (migración 011:
-      // `default now()`, sin `not null`) y Postgres pone los NULL primero en
-      // orden descendente — una fila sin fecha le ganaría a la más reciente.
-      .order("created_at", { ascending: false, nullsFirst: false });
-    // Aquí sí se mira el error: sin él, la ficha afirmaría "Sin motivo registrado".
-    if (surveyError) {
-      console.error("[getClientDetail] cancellation_surveys read failed", surveyError);
-    }
-    // keep: `types.ts` tipa `reason` como la unión, pero la base puede ir por delante (regla 8).
-    for (const r of (surveyRows ?? []) as { subscription_id: string | null; reason: string; detail: string | null }[]) {
-      if (r.subscription_id && !surveys.has(r.subscription_id)) {
-        surveys.set(r.subscription_id, { reason: r.reason, detail: r.detail });
-      }
+  for (const r of surveyRows) {
+    if (r.subscription_id && !surveys.has(r.subscription_id)) {
+      surveys.set(r.subscription_id, { reason: r.reason, detail: r.detail });
     }
   }
 
@@ -218,17 +269,6 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
     }));
 
   // Onboarding
-  const { data: rawQuestions } = await supabase
-    .from("onboarding_questions")
-    .select("id, question_text, sort_order")
-    .eq("is_active", true)
-    .order("sort_order");
-  const { data: rawResp } = await supabase
-    .from("onboarding_responses")
-    .select("responses")
-    .eq("profile_id", clientId)
-    .maybeSingle();
-
   type Q = { id: string; question_text: string };
   const responses = ((rawResp as { responses: Record<string, unknown> } | null)?.responses) ?? {};
   const onboarding: OnboardingAnswer[] = ((rawQuestions ?? []) as Q[]).map((q) => {
@@ -238,11 +278,6 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
   });
 
   // Progreso
-  const { data: rawLogs } = await supabase
-    .from("progress_logs")
-    .select("log_date, completed, exercises_done, program_days(title, workout_focus)")
-    .eq("profile_id", clientId)
-    .order("log_date", { ascending: false });
   type RawLog = { log_date: string; completed: boolean; exercises_done: ExercisesDone | null; program_days: { title: string; workout_focus: string | null } | null };
   // keep: progress_logs JOIN program_days — nested join shape not inferred.
   const progress: ProgressEntry[] = ((rawLogs ?? []) as RawLog[]).map((l) => ({
@@ -253,28 +288,7 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
     doneCount: countCompleted(l.exercises_done),
   }));
 
-  // Fotos: filas vía RLS de admin, URLs firmadas vía service client.
-  const { data: rawPhotos } = await supabase
-    .from("progress_photos")
-    .select("id, storage_path, taken_at, caption")
-    .eq("profile_id", clientId)
-    .order("taken_at", { ascending: false });
-  type RawPhoto = { id: string; storage_path: string; taken_at: string; caption: string | null };
-  const service = createServiceClient();
-  const photos: ClientPhoto[] = [];
-  for (const p of (rawPhotos ?? []) as RawPhoto[]) {
-    const { data: signed } = await service.storage.from("progress").createSignedUrl(p.storage_path, SIGNED_URL_TTL_SECONDS);
-    if (signed?.signedUrl) {
-      photos.push({ id: p.id, url: signed.signedUrl, photoDate: p.taken_at, caption: p.caption });
-    }
-  }
-
   // Pagos
-  const { data: rawInvoices } = await supabase
-    .from("invoices")
-    .select("amount_paid, invoice_date, status, subscriptions!inner(profile_id)")
-    .eq("subscriptions.profile_id", clientId)
-    .order("invoice_date", { ascending: false });
   type RawInv = { amount_paid: number; invoice_date: string; status: string };
   // keep: invoices JOIN subscriptions!inner (profile_id filter) — join shape not inferred.
   const payments: PaymentEntry[] = ((rawInvoices ?? []) as RawInv[]).map((i) => ({
@@ -284,10 +298,6 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail | 
   }));
 
   // Mensajes
-  const { data: rawMsgs } = await supabase
-    .from("message_recipients")
-    .select("read_at, messages(id, subject, created_at)")
-    .eq("recipient_id", clientId);
   type RawMsg = { read_at: string | null; messages: { id: string; subject: string; created_at: string } | null };
   // keep: message_recipients JOIN messages — nested join shape not inferred.
   const messages: ClientMessage[] = ((rawMsgs ?? []) as RawMsg[])

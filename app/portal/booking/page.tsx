@@ -51,9 +51,11 @@ export default async function PortalBookingPage() {
 
   if (!user) redirect("/auth/login");
 
-  // `getTodayContent` ya exige acceso: null es sin suscripción o día de descanso.
-  const content = await getTodayContent(user.id);
-  const booking = await getBookingState(user.id);
+  const [content, booking] = await Promise.all([
+    // Ya exige acceso: null es sin suscripción o día de descanso.
+    getTodayContent(user.id),
+    getBookingState(user.id),
+  ]);
 
   if (booking.hasFutureCall) {
     return (

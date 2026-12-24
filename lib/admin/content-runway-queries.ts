@@ -42,30 +42,29 @@ export async function getContentRunway(
   if (!auth.ok) throw new Error(auth.error);
   const supabase = await createClient();
 
-  const { data: rawSubs } = await supabase
-    .from("subscriptions")
-    .select(
-      "id, profile_id, months_elapsed, content_variant_id, content_ordinal, content_loops, program_variant_id, profiles(full_name), program_variants!program_variant_id(programs(name, billing_model, duration_months))"
-    )
-    .in("status", ACCESS_STATES);
+  const [{ data: rawSubs }, { data: rawVariants }, { data: rawMap }] = await Promise.all([
+    supabase
+      .from("subscriptions")
+      .select(
+        "id, profile_id, months_elapsed, content_variant_id, content_ordinal, content_loops, program_variant_id, profiles(full_name), program_variants!program_variant_id(programs(name, billing_model, duration_months))"
+      )
+      .in("status", ACCESS_STATES),
+    supabase.from("program_variants").select("id, name, ladder_next_variant_id"),
+    // Sólo series publicadas. ⚠ Diverge de `readCurriculum`, que no filtra: con un peldaño siguiente de
+    // borradores, la cliente cruza y encuentra el día vacío. Por eso el aviso habla de series publicadas.
+    supabase
+      .from("variant_series_map")
+      .select("program_variant_id, ordinal, program_series!inner ( published )")
+      .eq("program_series.published", true),
+  ]);
 
   // keep: subscriptions JOIN profiles + program_variants JOIN programs — join anidado no inferido.
   const subs = (rawSubs ?? []) as unknown as RawSub[];
   if (subs.length === 0) return [];
 
-  const { data: rawVariants } = await supabase
-    .from("program_variants")
-    .select("id, name, ladder_next_variant_id");
   const variants = new Map(
     ((rawVariants ?? []) as VariantRow[]).map((v) => [v.id, v])
   );
-
-  // Sólo series publicadas. ⚠ Diverge de `readCurriculum`, que no filtra: con un peldaño siguiente de
-  // borradores, la cliente cruza y encuentra el día vacío. Por eso el aviso habla de series publicadas.
-  const { data: rawMap } = await supabase
-    .from("variant_series_map")
-    .select("program_variant_id, ordinal, program_series!inner ( published )")
-    .eq("program_series.published", true);
 
   // keep: variant_series_map JOIN program_series!inner — forma del join no inferida.
   const ordinalsByVariant = new Map<string, number[]>();

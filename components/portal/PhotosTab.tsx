@@ -7,16 +7,14 @@ import { compressImage } from "@/lib/portal/photo-compress";
 import { MAX_PHOTOS } from "@/lib/portal/photo-validation";
 import { monthKey, monthLabel, dayLabel } from "@/lib/admin/date-helpers";
 import { storedDay } from "@/lib/calendar-day";
+import { useRenewPhotoLinks } from "@/hooks/useRenewPhotoLinks";
+import type { SignedPhoto } from "@/lib/storage/sign-photo-urls";
 
-export interface PhotoItem {
-  id: string;
-  url: string; // signed URL
-  photoDate: string; // "YYYY-MM-DD"
-  caption: string | null;
-}
+export type PhotoItem = SignedPhoto;
 
 export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
   const router = useRouter();
+  const renewLinks = useRenewPhotoLinks(photos);
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +136,7 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
               style={{ border: "none", padding: 0, borderRadius: 10, overflow: "hidden", position: "relative", cursor: "pointer", aspectRatio: "1" }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={f.url} alt={f.caption ?? "Foto de progreso"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <img loading="lazy" src={f.url} onError={renewLinks} alt={f.caption ?? "Foto de progreso"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               <span style={{ position: "absolute", bottom: 6, left: 6, background: "rgba(26,26,26,.6)", color: "#fff", fontSize: 9.5, fontWeight: 600, padding: "2px 6px", borderRadius: 5 }}>
                 {dayLabel(storedDay(f.photoDate))}
               </span>
@@ -200,7 +198,7 @@ export function PhotosTab({ photos }: { photos: PhotoItem[] }) {
               </button>
             )}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={visible[viewIdx].url} alt={visible[viewIdx].caption ?? "Foto"} style={{ maxWidth: "100%", maxHeight: "70vh", objectFit: "contain", borderRadius: 12 }} />
+            <img src={visible[viewIdx].url} onError={renewLinks} alt={visible[viewIdx].caption ?? "Foto"} style={{ maxWidth: "100%", maxHeight: "70vh", objectFit: "contain", borderRadius: 12 }} />
             {viewIdx < visible.length - 1 && (
               <button onClick={() => setViewIdx(viewIdx + 1)} style={{ position: "absolute", right: 8, background: "rgba(255,255,255,.15)", border: "none", borderRadius: "50%", width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                 <ChevronRight size={22} color="#fff" />
