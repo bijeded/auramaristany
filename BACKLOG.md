@@ -17,7 +17,7 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 
 | Step | Items | Waiting on |
 |:--:|---|---|
-| **1** | Fixes before launch, in this order: **D44** → **D43 + D42** → **D46** → **D47** → **D36** | — |
+| **1** | Fixes before launch, in this order: **D44** → **D46** → **D47** → **D36** | — |
 | **2** | **L4** smoke test with Aura | Step 1 |
 | **3** | **L6** demo data cleanup | L4 |
 | **4** | **L11** turn the automated rules on, one at a time | L6 |
@@ -34,11 +34,6 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 - **The case with no next event:** `updated` arrives with status `canceled` after a finished plan was stored as `completed`, and its read fails. It overwrites `completed` with `canceled`, and she loses the graduate access for good. `canceled` is final in Stripe, so this case can safely throw.
 - **Why they can't all just throw:** each event carries a snapshot, and retrying an old one could undo a newer one (a client who already paid going back to `past_due`). Probable fix: fetch the current subscription from Stripe instead of trusting the event, then throw on failure.
 - **Same file, also ignoring failures:** the automatic `pago_fallido` record when a subscription ends (can be lost or duplicated), and `getContactBySubscription` (the "subscription ended" and "payment failed" emails can be skipped).
-
-### D43 + D42 · Invoice dates and revenue months in Mexico time — `S` + `S`
-Both are the remainder of ADR 0007. Do them together and **before L6**: the demo invoices get deleted there, so little or nothing needs correcting.
-- **D43:** `invoiceRecord` (`lib/webhooks/stripe-handlers.ts`) and `scripts/backfill-first-invoices.ts` store the UTC date of `invoice.created`, so a payment after 18:00 Mexico time is dated the next day in Ajustes and in admin.
-- **D42:** "Ingresos por mes" (`lib/admin/finance-helpers.ts`) groups invoices and builds its list of months in UTC, so from 18:00 on the last day of a month the chart already shows the new one.
 
 ### D46 · Confirming the account in another browser gives no explanation — `S`
 The confirmation link only signs her in on the browser where she registered. Opened elsewhere (registers on the computer, opens the email on the phone), the account is confirmed, but she lands on `/auth/login?error=callback_failed` and the page shows nothing about it. Show a message saying the account is confirmed and she can sign in, or use a `token_hash` link as the password reset does.
