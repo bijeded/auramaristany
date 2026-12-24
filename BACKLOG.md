@@ -22,25 +22,27 @@ Living list of **pending** work. **Each item has a stable ID** to launch it dire
 | **3** | **L11** turn the automated rules on, one at a time | L6 |
 | **4** | **L1** Stripe live · **L3** onboarding questions · **L5** WhatsApp | Aura's answers (can land any time before step 5) |
 | **5** | **L8** pre-launch verification | Everything above |
-| **After launch** | **D38** · **D39** · **D40** · **D48** · **L9** · **A13** · **D1** · **D3** · **D4** · **D5** | — |
+| **After launch** | **A14** · **D49** · **D48** · **D38** · **D39** · **D40** · **L9** · **A13** · **D1** · **D3** · **D4** · **D5** | A14: Aura's answers |
 
 ---
 
 ## 1 · Launch
 
 ### L4 · E2E smoke test with Aura — `S`
-Real registration → email confirmation → onboarding → test checkout (`4242 4242 4242 4242`) → portal, plus an admin login. Onboarding through to the portal has not been tested on the live site yet.
+Onboarding → test checkout (`4242 4242 4242 4242`) → portal → booking a call, plus an admin login, all with a new account. Registering and confirming from another device already works on the live site (2026-12-24); the rest has not been tested there.
 - Pay on the live site, never on `localhost` (see L8 §7).
+- The live site has no bookings yet. Only CuarentaMás has the booking block, on Monday to Wednesday of weeks 1 and 3, so use that program.
 
 ### L6 · Demo data cleanup — `S` · gates L11
 Delete only client data (auth users, profiles, subscriptions, invoices, progress, messages, photos), keeping the admin and the catalog.
+- 32 accounts are demo ones (`@test.aura.mx`). One other client account isn't: decide whether it goes too before running anything.
 - ⚠ **Don't run `scripts/seed-demo.ts` for this.** It deletes every user, the admin included, and then creates the demo clients again. Its table order is a useful reference; the cleanup needs its own script.
 
 ### L11 · Turn the automated rules on — `S` · blocked by L6
 Both rules ship with `is_active = false`. Turning one on mails every matching client the next morning, so do it one at a time.
 - **`inactivity_nudge`:** it matches most demo clients, and their `@test.aura.mx` addresses don't exist. Turned on before L6, it would send a batch of hard bounces from a new sender.
-- **`booking_reminder`:** needs `agendar` blocks in weeks 1 and 3. CuarentaMás has them; Extra and Strong & Fit don't, so their clients get no reminder.
-- **First, confirm the cron runs.** No scheduled run has been confirmed on Next 16. A successful run logs nothing: look for `/api/cron/…` with status 200 and user agent `vercel-cron` in Vercel's request logs, which last about an hour on Hobby. `automated-messages` runs between 9:00 and 10:00 Mexico time, `purge-messages` between 21:00 and 22:00.
+- **`booking_reminder`:** only reaches CuarentaMás clients. Extra and Strong & Fit have no booking block.
+- **First, confirm the cron runs.** A successful run logs nothing: look for `/api/cron/…` with status 200 and user agent `vercel-cron` in Vercel's request logs, which last about an hour on Hobby. `automated-messages` runs between 9:00 and 10:00 Mexico time, `purge-messages` between 21:00 and 22:00.
 - **Then:** call `GET /api/cron/automated-messages?dryRun=1` with the `CRON_SECRET` bearer token, read the counts, and use the Activar button in `/admin/automated-messages`.
 - **After the first one:** this path has never delivered a real message. Confirm a client gets the in-app message **and** the email, and that the next day's run re-sends **nothing**.
 
@@ -53,7 +55,7 @@ Both rules ship with `is_active = false`. Turning one on mails every matching cl
 **Decision:** when to open CuarentaMás Esencial Avanzado for sale. It was created closed (migration 028). Opening it means setting `is_active`, checking the name and price at checkout, and adding the WordPress button.
 
 ### L3 · Onboarding question set — `S` · blocked (Aura defines them)
-Aura loads her real questions from `/admin/onboarding-settings`, replacing the 3 test ones.
+Aura loads her real questions from `/admin/onboarding-settings`, replacing the 2 test ones.
 
 ### L5 · Real WhatsApp — `S` · blocked (Aura's number)
 Replace the test number in `NEXT_PUBLIC_AURA_WHATSAPP`, then redeploy.
@@ -65,7 +67,7 @@ The full pass before opening to real clients. Runs **once**, not per PR. Classif
 - Every variable in `CLAUDE.md` → "Environment variables" is set in Vercel Production with its **live** value, and `DEV_DATE` is absent. A changed variable only applies after a redeploy.
 - **Aura's website address** is `https://auramaristany.com`. Today `AURA_SITE_URL` (`lib/site.ts`) is the demo site; clients reach it from "Sin suscripción activa" and from a checkout that isn't available.
 - `npm audit` has no high or critical findings. Document the ones with no fix as NOTES.
-- CI is green on the current `main` commit, and gitleaks has scanned the **full history** at least once (the per-PR scan only sees new commits).
+- CI was green on the last PR (it doesn't run on `main`), and gitleaks has scanned the **full history** at least once (the per-PR scan only sees new commits).
 - **Supabase email templates:** two links in Authentication → Email Templates live outside the repo:
   - "Reset password": `{{ .SiteURL }}/auth/reset-password/update?token_hash={{ .TokenHash }}`. With the default link, nobody can reset a password.
   - "Confirm signup": `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&redirect_to={{ .RedirectTo }}`. With the default link, an account can only be confirmed smoothly in the browser that registered.
@@ -86,13 +88,18 @@ The full pass before opening to real clients. Runs **once**, not per PR. Classif
 **7 · Smoke test in Production** (human step) — the full client flow on the live config, **with a real account, not a seed one**.
 - **Pay on the live site, not on `localhost`.** In test mode, Stripe sends each event to both, and they share a database. Only the first to save the subscription sends the welcome email, so a local server, where email is off, can silently cancel it.
 - **Check that emails reach the inbox, not spam,** in Gmail and Hotmail: account confirmation, welcome and password reset. The welcome email has landed in Hotmail's spam; SPF, DKIM and DMARC exist, so the likely cause is a new sender. If it still happens, read `Authentication-Results` in the message source.
-- **Trigger a failed payment** and confirm the "payment failed" email arrives. It has never been tested on the live site.
+- **Trigger a failed payment, then let the subscription end,** and confirm that the "payment failed" and "subscription ended" emails arrive. Both were tested locally, never through real delivery.
 
 **8 · Operational readiness** — the rollback path is understood, uptime alerting exists, and the deploy process is written in `CLAUDE.md`.
 
 ---
 
 ## 2 · After Launch
+
+### A14 · Add and remove clients, and offline payments — `L` · blocked (Aura's answers)
+Let Aura add and remove clients from the admin, and record payments made outside the app. Move it before launch if she needs it from day one.
+- **Decided:** an offline client is a Stripe subscription that sends an invoice instead of charging a card. "Registrar pago" marks the invoice as paid in Stripe, so the existing webhook records it and advances the month. Removing a client who never paid deletes them; one who paid is cancelled and keeps their history.
+- **Aura decides:** monthly or occasional, days to pay, how long an unpaid client keeps access, whether a cancellation is immediate, and whether clients get Stripe's monthly invoice email.
 
 ### L9 · Admin UI for plans/prices? — `L` · decision pending
 Build a UI to manage variants and prices, or keep the script + SQL. Script + SQL stays until decided.
@@ -107,11 +114,12 @@ Let Aura **create** automated messages, not just edit the two existing ones.
 
 | ID | Item | Size | Note |
 |----|------|:----:|------|
-| **D38** | Text contrast outside the status badges | S | **Chips**, which need only `...BADGE_TONE.lavender` / `.success`: `--lavanda-dark` on `--lavanda-tint` is 4.19:1 (`SubscriptionCard`, `WorkoutView`, `HistoryDayView`, "Compartida en N" in `SeriesAccordion`); "Pilares del mes" in `SeriesAccordion` is 3.92:1; the habit counter in `PerformanceTab` is 3.63:1. **Buttons and counters**, which need a decision on `--lavanda` itself: white on it is 3.06:1 (`.pill.active`, the portal nav and message counters). **Raw hex:** `#3a8c60` in `PerformanceTab`, `WorkoutView`, `ExerciseListBlock` and `ExerciseListLogged` should be a token (D23). Also: icon tiles on tinted squares. |
+| **D38** | Text contrast outside the status badges | S | **Chips**, which need only `...BADGE_TONE.lavender`: `--lavanda-dark` on `--lavanda-tint` is 4.19:1 (`SubscriptionCard`, `WorkoutView`, `HistoryDayView`, and the published and "Compartida en N" chips in `SeriesAccordion`); "Pilares del mes" in `SeriesAccordion` is 3.92:1. **Raw hex:** `#3a8c60` in `PerformanceTab` (3.63:1 on its tint), `WorkoutView`, `ExerciseListBlock` and `ExerciseListLogged` becomes `--exito-text`. **Needs a decision on `--lavanda` itself:** white on it is 3.06:1 (every main button, `.pill.active`, the portal nav and message counters). |
 | **D39** | Two `react-hooks/set-state-in-effect` exceptions | S | `AutomatedMessagesEditor.tsx` and `OnboardingBuilder.tsx` copy saved server data into local state inside an effect. Rewriting them changes how both editors behave after a save. Rewrite without the effect and delete the exceptions. |
 | **D40** | React logs a CSP error in `next dev` | XS | React's development build uses `eval()`, which the CSP in `next.config.mjs` blocks. Production is not affected. Add `'unsafe-eval'` to `script-src` only in development, or settle it with the nonce-based CSP (L8 §5). |
-| **D48** | More operations that ignore a failed call | S | Deleting one photo (`app/api/portal/photos/[id]`, `app/api/admin/clients/[clientId]/photos/[photoId]`) answers "ok" even if the file or its record was not deleted. `create-checkout` creates a second Stripe customer if reading the profile fails. Also, four pages answer "not found" when the read fails: a message, a day in the history, and a client or program in the admin. |
+| **D48** | Operations that ignore a failed call | S | Deleting one photo (`app/api/portal/photos/[id]`, `app/api/admin/clients/[clientId]/photos/[photoId]`) answers "ok" even if the file or its record was not deleted. `create-checkout` creates a second Stripe customer if reading the profile fails. Four pages answer "not found" when the read fails: a message, a day in the history, and a client or program in the admin. |
+| **D49** | Unclear answers before confirming the account | S | Signing in with the right password before confirming says "Correo o contraseña incorrectos"; Supabase returns `email_not_confirmed`, so it can say so and offer another link. Registering again before confirming sends a new link but silently keeps the first password. |
 | **D4** | 250-photo cap not race-safe | S | Acceptable for a single user. |
 | **D5** | `getSentMessages` loads all `message_recipients` | S | Scaling concern; fine for now. |
-| **D1** | Admin notes on the day's log | M | Deferred from Phase 3. |
-| **D3** | Zapier on-subscribe | M | Deferred from Phase 4. |
+| **D1** | Admin notes on the day's log | M | Let Aura write a note on a day a client logged. |
+| **D3** | Newsletter sign-up on subscribing | M | Send each new subscriber to Aura's newsletter through Zapier. |
