@@ -61,10 +61,13 @@ function RowContent({ row }: { row: WeekCalendarRow }) {
 
 export function WeekView({
   rows,
+  note,
   activityHref,
   dateLabel,
 }: {
   rows: WeekCalendarRow[] | null;
+  /** Por qué la lista trae menos días de los normales. */
+  note: string | null;
   /** Dónde está el entrenamiento del día: depende de si el programa tiene pilares. */
   activityHref: string;
   dateLabel: string;
@@ -130,6 +133,16 @@ export function WeekView({
               );
             })}
           </div>
+        )}
+
+        {/* --gris-texto: --gris-suave sobre blanco no llega a 4.5:1. */}
+        {note && rows && rows.length > 0 && (
+          <p
+            className="font-body text-center mt-4"
+            style={{ fontSize: 14, color: "var(--gris-texto)" }}
+          >
+            {note}
+          </p>
         )}
       </div>
     </div>

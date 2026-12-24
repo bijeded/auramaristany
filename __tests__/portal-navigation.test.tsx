@@ -40,7 +40,7 @@ describe("WeekView", () => {
     day_type: null, workout_focus: null,
   });
   const view = (todayTitle: string | null, activityHref: string) =>
-    render(<WeekView rows={[row(todayTitle, true), row(null, false)]} activityHref={activityHref} dateLabel="Hoy" />);
+    render(<WeekView rows={[row(todayTitle, true), row(null, false)]} note={null} activityHref={activityHref} dateLabel="Hoy" />);
   const onlyLink = () => screen.getByRole("link").getAttribute("href");
 
   it("CuarentaMás: la fila de hoy abre la actividad", () => {
@@ -63,5 +63,27 @@ describe("WeekView", () => {
   it("un descanso escrito como contenido conserva su título", () => {
     view("Descanso Activo", "/portal/today/actividad");
     expect(screen.getByText("Descanso Activo")).toBeInTheDocument();
+  });
+
+  const NOTE = "Tu próxima semana se activa con tu renovación.";
+  const withNote = (rows: WeekCalendarRow[] | null, note: string | null) =>
+    render(<WeekView rows={rows} note={note} activityHref="/portal/today" dateLabel="Hoy" />);
+
+  it("la nota se lee como texto, no como enlace", () => {
+    withNote([row("Pierna", true)], NOTE);
+    expect(screen.getByText(NOTE).closest("a, button")).toBeNull();
+  });
+
+  it("sin nota, el único párrafo es el subtítulo", () => {
+    const { container } = withNote([row("Pierna", true)], null);
+    expect([...container.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+      expect.stringMatching(/^Recuerda revisar/),
+    ]);
+  });
+
+  it("sin mes publicado, sólo el aviso de la nueva serie", () => {
+    withNote(null, NOTE);
+    expect(screen.getByText(/Tu nueva serie se activa/)).toBeInTheDocument();
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 });

@@ -11,13 +11,14 @@ import { serverToday } from "./server-today";
 import type { DayKey, UpcomingDayKey } from "./access";
 import { getPublishedSeriesId } from "./published-series";
 import { resolveContentPosition } from "./ladder";
+import { weekNote } from "./week-note";
 import {
   contentProgressLabel,
   repeatMarker,
   type ContentProgress,
 } from "@/lib/portal/progress-display";
 import type { CalendarDay } from "@/lib/calendar-day";
-import type { Json } from "@/lib/supabase/types";
+import type { Json, SubscriptionStatus } from "@/lib/supabase/types";
 
 export interface DayBlock {
   id: string;
@@ -217,6 +218,12 @@ export interface WeekCalendarRow {
   workout_focus: string | null;
 }
 
+export interface WeekCalendar {
+  rows: WeekCalendarRow[];
+  /** Por qué hay menos días de los normales, `null` si están todos. */
+  note: string | null;
+}
+
 interface WeekDayRow {
   week_number: number;
   day_of_week: string;
@@ -227,18 +234,19 @@ interface WeekDayRow {
 
 /**
  * Filas del calendario de 7 días (/portal/semana), recortado al periodo. Sólo títulos: los días
- * futuros no son navegables. No filtra `program_days.published`: el calendario muestra días sin publicar.
+ * futuros no son navegables. No filtra `program_days.published`: RLS oculta los días sin publicar, que
+ * salen como "Sin actividades".
  */
 export async function getWeekCalendar(
   userId: string
-): Promise<WeekCalendarRow[] | null> {
+): Promise<WeekCalendar | null> {
   const supabase = await createClient();
   const today = serverToday();
 
   const { data: rawSub } = await supabase
     .from("subscriptions")
     .select(
-      `id, content_variant_id, content_ordinal, current_period_start, current_period_end, program_variant_id`
+      `id, status, cancel_at_period_end, completed_at, content_variant_id, content_ordinal, current_period_start, current_period_end, program_variant_id`
     )
     .eq("profile_id", userId)
     .in("status", ACCESS_STATES)
@@ -246,6 +254,9 @@ export async function getWeekCalendar(
 
   const sub = rawSub as
     | (Pick<SubRow, "id" | "content_variant_id" | "content_ordinal" | "current_period_start" | "program_variant_id"> & {
+        status: SubscriptionStatus;
+        cancel_at_period_end: boolean;
+        completed_at: string | null;
         current_period_end: string | null;
       })
     | null;
@@ -256,7 +267,6 @@ export async function getWeekCalendar(
     sub.current_period_end,
     today
   );
-  if (dayKeys.length === 0) return [];
 
   const position = resolveContentPosition(sub);
   if (!position) return null;
@@ -275,7 +285,7 @@ export async function getWeekCalendar(
     days.map((d) => [`${d.week_number}:${d.day_of_week}`, d])
   );
 
-  return dayKeys.map((k: UpcomingDayKey) => {
+  const rows = dayKeys.map((k: UpcomingDayKey) => {
     const day = byKey.get(`${k.week_number}:${k.day_of_week}`);
     return {
       date: k.date,
@@ -286,6 +296,7 @@ export async function getWeekCalendar(
       workout_focus: day?.workout_focus ?? null,
     };
   });
+  return { rows, note: weekNote(rows.length, sub) };
 }
 
 /** La suscripción con acceso del usuario. Nunca un id enviado por el cliente. */
