@@ -49,16 +49,19 @@ When the system cannot read the stored subscription, get the current one from St
 
 ### Requirement: A concurrent ending is never overwritten
 
-When a stored subscription's status changes while a "subscription changed" or "payment failed" event is being processed, the system SHALL NOT overwrite the new status. It SHALL fail the event so that the retry starts from the current state.
+When a stored subscription's status changes while a "subscription changed" or "payment failed" event is being processed, the system SHALL NOT overwrite the new status. It SHALL start again from the current state, without waiting for Stripe to resend the event, and SHALL fail the event if the status keeps changing.
 
 #### Scenario: The subscription ends while a failed payment is being processed
 - **WHEN** the system is processing a "payment failed" event and, before it saves, the subscription is stored as `canceled`
-- **THEN** the status stays `canceled` and the event fails
-- **AND** the retry leaves it as `canceled`
+- **THEN** the status stays `canceled` and she receives no "payment failed" email
 
 #### Scenario: A plan completes while a change is being processed
 - **WHEN** the system is processing a "subscription changed" event and, before it saves, the subscription is stored as `completed`
 - **THEN** the status stays `completed`
+
+#### Scenario: Both events of a failed payment arrive together
+- **WHEN** a renewal fails and Stripe sends "subscription changed" and "payment failed" at the same time
+- **THEN** the status becomes `past_due`, she receives one "payment failed" email, and both events respond successfully
 
 ### Requirement: The payment-failed email is sent only while a payment is due
 

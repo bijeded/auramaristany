@@ -1582,7 +1582,18 @@ describe("la suscripción guardada sigue a Stripe, no al evento", () => {
       await expect(handleSubscriptionUpdated(subscription())).rejects.toThrow();
     });
 
-    it("sólo guarda si el estado sigue siendo el que leyó; si cambió, falla", async () => {
+    // Lo normal en un cobro fallido: `updated` y `payment_failed` llegan juntos y uno pierde.
+    it("si otro evento cambió el estado, vuelve a leer y guarda en la misma petición", async () => {
+      updatedRows.mockReturnValueOnce({ data: [], error: null });
+      subLookupRow.mockReturnValueOnce(localRow()).mockReturnValue(localRow({ status: "past_due" }));
+
+      await handleSubscriptionUpdated(subscription());
+
+      expect(retrieveMock).toHaveBeenCalledTimes(2);
+      expect(updateGuardMock.mock.calls).toEqual([["status", "active"], ["status", "past_due"]]);
+    });
+
+    it("si el estado no deja de cambiar, falla para que Stripe reintente", async () => {
       updatedRows.mockReturnValue({ data: [], error: null });
 
       await expect(handleSubscriptionUpdated(subscription())).rejects.toThrow();
@@ -1654,6 +1665,15 @@ describe("la suscripción guardada sigue a Stripe, no al evento", () => {
       expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
 
       await handlePaymentFailed(failedInvoice);
+      expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("choca con `updated`, que llega a la vez: avisa sin esperar al reintento de Stripe", async () => {
+      retrieveMock.mockResolvedValue(subscription({ status: "past_due" }));
+      updatedRows.mockReturnValueOnce({ data: [], error: null });
+
+      await handlePaymentFailed(failedInvoice);
+
       expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(1);
     });
 

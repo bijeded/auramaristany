@@ -33,7 +33,9 @@ Alternatives rejected:
 
 ### D2 · Save only if the status hasn't changed since it was read
 
-The update filters by the status read in step 1 and returns the saved row. If no row comes back, another event changed it in the meantime: throw and let Stripe retry.
+The update filters by the status read in step 1 and returns the saved row. If no row comes back, another event changed it in the meantime: start again from step 1 in the same request, up to three times, and then throw so Stripe retries.
+
+Starting again matters because the collision is normal: every failed renewal sends "updated" and "payment failed" together. Throwing at once, as first planned, would delay the email until Stripe's next retry (found in the code review).
 
 Without this there is a real case: the last payment attempt fails and Stripe sends "payment failed" and "deleted" almost together. The first could fetch `past_due`, the second could save `canceled`, and then the first would save `past_due`. No later event would correct it, and the client would keep access without paying.
 
@@ -66,9 +68,8 @@ Add to rule 16 in `CLAUDE.md`: *"Never save an event's copy of an object that ca
 ## Risks / Trade-offs
 
 - **Two "updated" events processed at the same instant, with the same status,** can still leave the older period or scheduled cancellation. → The window drops from hours to milliseconds. The status, which controls access, is covered by D2.
-- **More 500s in Stripe's dashboard** when D2 detects a collision. → The next retry resolves it.
 - **An error that never goes away** fails until Stripe stops retrying. → Stripe reports failing webhooks by email, which is better than not knowing.
-- **The live demo and a local server share the database and Stripe test mode.** → The runtime check uses a disposable client and signed events sent only to the local server.
+- **The "payment failed" email depends on Stripe already holding the subscription as `past_due`.** → Checked with a real failed renewal: `past_due` came before the "payment failed" event.
 
 ## Migration Plan
 

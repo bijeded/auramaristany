@@ -25,19 +25,19 @@ Tests go in `__tests__/webhooks.test.ts`. Each new test is run on the current co
 ## 5. Verification
 
 - [x] 5.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all four pass.
-- [ ] 5.2 Prepare the runtime check. Note the account, profile, subscription, invoice and cancellation-reason counts. Create a disposable client (`@test.aura.mx`) and a Stripe test-mode subscription paid with a test card, through the API and not checkout, so the live demo sends no welcome email. Insert her local row. The local server reaches the real database through a local proxy that fails chosen requests until told to stop. Verify that email is off locally and that the live demo has already handled Stripe's events for that subscription.
-- [ ] 5.3 Send signed events only to the local server and check the row after each one:
-  - "Updated" carrying an old `past_due`: 200, and the row stays `active`.
-  - "Payment failed" with the subscription paid: 200, and the row stays `active`.
-  - "Updated" with the read failing, then with the save failing: 500 each time and no change. Without the failure: 200.
-  - "Deleted" with reason `payment_failed` and the reason insert failing: 500 and no reason. Without the failure: 200 and one reason. Sent a third time: still one.
-  - Row set to `completed`, subscription then cancelled in Stripe, and "updated" with the read failing: 500 and still `completed`. Without the failure: 200 and still `completed`.
-- [ ] 5.4 Clean up: delete the disposable account first and then its Stripe customer. Verify that the counts match those from 5.2.
-- [ ] 5.5 Run `/security-review` (webhooks, money, service-role) and `/code-review` (subscription status and cancellation state). Verify that each finding is fixed, or dismissed with a reason in the PR body.
+- [x] 5.2 Prepare the runtime check against a disposable local database in Docker with this repo's migrations, never the live one. The app reaches it through a local proxy that fails chosen requests until told to stop, and a local stand-in receives the emails. Subscriptions are created in Stripe test mode; the live demo doesn't know them, so it ignores their events.
+- [x] 5.3 Send signed events to the local app and check the row, the reasons and the emails after each one:
+  - "Updated" carrying an old `past_due`, and "payment failed" with the subscription paid: 200, the row stays `active` and no email is sent.
+  - "Updated" and "payment failed" with the read failing, then with the save failing: 500 each time and no change. Without the failure: 200.
+  - "Deleted" with reason `payment_failed` and the check, the insert or the contact read failing: 500 and no email. Without the failure: 200, one reason and one email.
+  - Row set to `completed`, subscription cancelled in Stripe, and "updated" with the read failing: 500 and still `completed`. Without the failure: 200 and still `completed`.
+  - Three events at the same instant: all 200, and the row matches Stripe.
+- [x] 5.4 Fail a real renewal with a Stripe test clock, with Stripe delivering the events to the local app; pay it; then cancel. Verify `past_due` and one "payment failed" email, then `active`, then `canceled` and one "ended" email. Delete the Stripe test objects and the local database.
+- [x] 5.5 Run `/security-review` (webhooks, money, service-role) and `/code-review` (subscription status and cancellation state). Verify that each finding is fixed, or dismissed with a reason in the PR body.
 
 ## 6. PR handoff
 
-- [ ] 6.1 Open the PR `fix(webhooks): save Stripe's current subscription and retry on failure` from `task/sync-subscription-from-stripe`. The body gives the evidence from 5.3, the review results, the silent-defect flag (**yes: subscription status and cancellation state**), and what was not checked at runtime: a real failed payment and the delivery of both emails, because they would send mail to an address that doesn't exist (BACKLOG L8 §7 covers the failed payment and its email). Squash-merge on green CI and verify that Production deployed it.
+- [ ] 6.1 Open the PR `fix(webhooks): save Stripe's current subscription and retry on failure` from `task/sync-subscription-from-stripe`. The body gives the evidence from 5.3, the review results, the silent-defect flag (**yes: subscription status and cancellation state**), and that real delivery through Resend was not checked. Squash-merge on green CI and verify that Production deployed it.
 
 ## Workflow follow-up
 

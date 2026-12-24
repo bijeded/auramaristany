@@ -464,14 +464,33 @@ async function readLocalSubscription(
   return { local: (data as LocalSubscription | null) ?? null, readError: error };
 }
 
+type SyncedSubscription = { profileId: string; stripeStatus: Stripe.Subscription.Status };
+
+const SYNC_ATTEMPTS = 3;
+
 /**
  * Guarda la suscripción como está ahora en Stripe, no como venía en el evento: un reintento tardío
  * trae datos viejos. Lanza si algo falla; `null` si no existe aquí.
+ *
+ * Repite si otro evento cambió el estado mientras tanto. Es lo normal en un cobro fallido, que manda
+ * `updated` y `payment_failed` a la vez: esperar al reintento de Stripe retrasaría el correo.
  */
 async function syncSubscription(
   supabase: ServiceClient,
   stripeSubscriptionId: string
-): Promise<{ profileId: string; stripeStatus: Stripe.Subscription.Status } | null> {
+): Promise<SyncedSubscription | null> {
+  for (let attempt = 0; attempt < SYNC_ATTEMPTS; attempt++) {
+    const result = await trySyncSubscription(supabase, stripeSubscriptionId);
+    if (result !== "changed") return result;
+  }
+  console.error("[webhook] sync: subscription kept changing", stripeSubscriptionId);
+  throw new Error(`subscription changed while syncing: ${stripeSubscriptionId}`);
+}
+
+async function trySyncSubscription(
+  supabase: ServiceClient,
+  stripeSubscriptionId: string
+): Promise<SyncedSubscription | "changed" | null> {
   // La fila va antes que Stripe: al revés, un final guardado entre las dos lecturas pasaría el filtro de abajo.
   const { local, readError } = await readLocalSubscription(supabase, stripeSubscriptionId);
   if (readError) {
@@ -518,9 +537,7 @@ async function syncSubscription(
     console.error("[webhook] sync: subscription write error", stripeSubscriptionId, error);
     throw new Error(`subscription write failed: ${error.message}`);
   }
-  if (!saved?.length) {
-    throw new Error(`subscription changed while syncing: ${stripeSubscriptionId}`);
-  }
+  if (saved.length === 0) return "changed";
   return { profileId: local.profile_id, stripeStatus: subscription.status };
 }
 
