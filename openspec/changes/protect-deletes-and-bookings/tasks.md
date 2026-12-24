@@ -18,6 +18,7 @@ Groups 1 to 4 are independent; any of them can be dropped.
 
 - [x] 3.1 Add tests for the Calendly route covering every scenario of the `portal-booking` delta. Verify that those for failures and event order fail on today's code.
 - [x] 3.2 Implement D6 and D7. Verify that 3.1 passes and that no log or response contains the email.
+- [x] 3.4 Fix the review findings, test-first: match the email by equality (D8), and check a week for records one row per day so the 1000-row limit cannot hide one. Verify that the new tests fail first.
 - [x] 3.3 Update the decision and consequences in ADR 0001. Verify that `grep -rn "update-only\|residual" docs/adr` finds no outdated statement.
 
 ## 4. Error texts (D)
@@ -30,7 +31,7 @@ Groups 1 to 4 are independent; any of them can be dropped.
 - [x] 5.1 Run `npx tsc --noEmit`, `npm run lint`, `npm run test:run` and `npm run build`. Verify that all pass.
 - [x] 5.2 Runtime check against a disposable local database in Docker with this repo's migrations, never the live demo. Verify there: deleting and overwriting a logged and an unlogged day, a failed block copy, and signed Calendly events in the orders of the delta spec. If the local database cannot be set up, stop and say so instead of using the live one.
 - [x] 5.3 In the built-in browser, against that local database, check the day grid at desktop size and at 375px: the messages for a logged day, copying a day and copying a week. Verify that the texts are readable and correct.
-- [ ] 5.4 Run `/security-review` and `/code-review`. Verify that each finding is fixed, or dismissed with a reason in the PR body.
+- [x] 5.4 Run `/security-review` and `/code-review`. Verify that each finding is fixed, or dismissed with a reason in the PR body.
 
 ## 6. PR handoff
 

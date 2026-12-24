@@ -15,7 +15,7 @@ Clients need to book biweekly 1:1 video calls (Zoom/Meet) from the portal, gated
 - Book through a **Calendly embed hosted on our own `/portal/booking` route** (free tier, no OAuth). Because the embed is same-origin under our Supabase session, eligibility is **re-derived server-side** (`getUser()` + `subscriptionGrantsAccess()` + content check) — there is **no cross-domain HMAC signed link** (the original A6 design's core, now removed).
 - **Cadence is content-driven, not computed.** The `agendar` block *is* the booking CTA; Aura places it on the `program_day`s where a window should open (e.g. three consecutive days = a 3-day window). No anchor date, no rolling-window math — the block only renders on its day.
 - **Dedup is a ledger.** A `bookings` table, written **only** by the Calendly webhook under service-role (`invitee.created` inserts an active row and never touches an existing one; `invitee.canceled` is terminal, and records the row as cancelled if the booking had not been saved), maintains the rule **"one future non-canceled call at a time."** The same predicate drives both the `/portal/booking` gate and the block's active/disabled state, so booking on an earlier window day auto-disables the CTA on later days.
-- Invitee→profile mapping is by **prefilled email**, matched with LIKE metacharacters escaped (exact, case-insensitive).
+- Invitee→profile mapping is by **prefilled email**, compared in lowercase for equality, never as a pattern.
 
 ## Alternatives considered
 

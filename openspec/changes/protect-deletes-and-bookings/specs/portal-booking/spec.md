@@ -18,6 +18,18 @@ When a correctly signed booking event cannot be saved because the database faile
 - **WHEN** a signed `invitee.canceled` event arrives and the booking cannot be updated
 - **THEN** the endpoint answers with a server error, and a later delivery cancels the booking
 
+### Requirement: The invitee email is matched exactly
+
+The endpoint SHALL match the invitee email to a profile by equality, ignoring letter case. Characters with a special meaning in database searches SHALL be treated as plain text.
+
+#### Scenario: Email with a wildcard character
+- **WHEN** a signed `invitee.created` event carries `*@example.com` and several clients have addresses in that domain
+- **THEN** the endpoint answers with success and writes no booking
+
+#### Scenario: Email in capitals
+- **WHEN** a signed `invitee.created` event carries a client's email written in capitals
+- **THEN** the booking is saved for that client
+
 ### Requirement: A cancellation is final whatever the order of events
 
 Once a booking has been cancelled, a later or repeated `invitee.created` event for the same booking SHALL NOT make it active again. This SHALL hold even when the cancellation arrives before the booking was saved. A rescheduled call is a new booking and is not affected.

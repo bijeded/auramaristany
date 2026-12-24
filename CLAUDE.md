@@ -212,7 +212,7 @@ Each rule is one imperative plus the failure it prevents, compressed. **The poin
 2. **Identity always from** `getUser()` **on the server** — never trust an ID sent by the client. (INP-4 / EDGE-5)
 3. **RLS is the security boundary.** RLS-aware client by default; service-role only when essential **and** behind `requireAdmin()`/`requireAdminPage()` (`lib/admin/auth.ts`). `for all` policies need an explicit `with check` (D20).
 4. **Validate all input server-side with zod**; sanitize Tiptap HTML with `sanitize-html` on save (`lib/admin/content-validation.ts`, `sanitize-html.ts`). ⚠ Use the `uuidLike` regex, never `z.string().uuid()` — hand-seeded catalog ids carry no RFC 4122 nibbles, so `.uuid()` rejects every real id. (L2a)
-5. **Never pass a third-party or user string into** `ilike`**/**`like` **unescaped** — `%` and `_` are wildcards and `_` is legal in an email → cross-account matching. Use `.eq` on a normalized column, or `escapeLikePattern()`. (Calendly webhook)
+5. **Never pass a third-party or user string into** `ilike`**/**`like` — `%`, `_` and PostgREST's `*` are wildcards, `_` and `*` are legal in an email, and `*` cannot be escaped → cross-account matching. Use `.eq` on a normalized column. (Calendly webhook)
 6. **Raw Postgres errors →** `logAndGeneric` (server log + generic client message); never leak details.
 
 **Database and types**

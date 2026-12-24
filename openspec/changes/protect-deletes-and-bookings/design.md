@@ -31,6 +31,8 @@ Alternative: a `clone_day` Postgres function, fully atomic. Rejected for now: it
 
 **D7. "Created" inserts and never updates** (`ignoreDuplicates` on `calendly_invitee_uri`), so a cancelled row stays cancelled. **"Canceled" updates by invitee URI; if no row matched and the email maps to a profile, it writes the row already cancelled.** Both events carry the email and time. Rescheduling creates a new invitee URI, so it is not blocked. The status values stay in `BookingStatus`, matching the `CHECK` in migration 012. ADR 0001 is updated: its "accepted residual" no longer applies.
 
+**D8. The webhook finds the client by equality on the lowercased email,** not with `ilike` (added after review). The database API treats `*` as a wildcard and offers no way to escape it: an address containing one could match another client, or match several and now fail every retry. Every stored email is lowercase. `escapeLikePattern` is removed and rule 5 updated.
+
 ## Risks / Trade-offs
 
 - [A client logs a day between the check and the overwrite in D2] → Same result as Aura editing that day at that moment. Accepted.

@@ -29,6 +29,7 @@ const supabase = {
     let op = "select";
     let payload: Row | Row[] = {};
     let columns: string[] = [];
+    let max = 1000; // PostgREST corta ahí cada respuesta.
     const filters: ((r: Row) => boolean)[] = [];
 
     const run = (): { data: Row[] | null; error: { code: string; message: string } | null } => {
@@ -51,7 +52,7 @@ const supabase = {
         db.rows[table] = db.rows[table].filter((r) => !hits.includes(r));
       }
       const picked = hits.map((r) => Object.fromEntries(Object.entries(r).filter(([c]) => columns.includes(c))));
-      return { data: picked, error: null };
+      return { data: picked.slice(0, max), error: null };
     };
 
     const one = async () => {
@@ -66,7 +67,7 @@ const supabase = {
       eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return builder; },
       in: (c: string, vs: unknown[]) => { filters.push((r) => vs.includes(r[c])); return builder; },
       order: () => builder,
-      limit: () => builder,
+      limit: (n: number) => { max = n; return builder; },
       single: one,
       maybeSingle: one,
       then: (resolve: (v: unknown) => unknown) => Promise.resolve(run()).then(resolve),
@@ -258,6 +259,17 @@ describe("cloneWeek", () => {
     expect(error).toContain("viernes");
     expect(blocksOf("dst-lun")).toEqual(["viejo lunes"]);
     expect(blocksOf("dst-vie")).toEqual(["viejo viernes"]);
+  });
+
+  it("finds a logged day even when another one has more records than a response can hold", async () => {
+    db.rows.progress_logs = [
+      ...Array.from({ length: 1000 }, (_, i) => ({ ...log("dst-lun"), id: `log-${i}` })),
+      log("dst-vie"),
+    ];
+
+    const { error } = await cloneWeek("s1", 1, 2, true);
+
+    expect(error).toContain("lunes, viernes");
   });
 
   it("ignores records on destination days that the source week does not replace", async () => {

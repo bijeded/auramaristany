@@ -114,11 +114,14 @@ export async function deleteDay(dayId: string): Promise<{ error?: string }> {
 async function daysWithRecords(
   supabase: SupabaseServer,
   dayIds: string[]
-): Promise<{ ids: Set<string | null>; error?: string }> {
-  const { data, error } = await supabase
-    .from("progress_logs").select("program_day_id").in("program_day_id", dayIds);
+): Promise<{ ids: Set<string>; error?: string }> {
+  // Un registro por día: en una sola lectura, el tope de 1000 filas de PostgREST podría ocultar un día.
+  const reads = await Promise.all(dayIds.map((id) =>
+    supabase.from("progress_logs").select("program_day_id").eq("program_day_id", id).limit(1)
+  ));
+  const error = reads.find((r) => r.error)?.error;
   if (error) return { ids: new Set(), error: logAndGeneric("daysWithRecords", error) };
-  return { ids: new Set(data.map((l) => l.program_day_id)) };
+  return { ids: new Set(dayIds.filter((_, i) => reads[i].data?.length)) };
 }
 
 /** `occupied`: el destino ya tiene contenido y falta confirmar que se sobrescribe. */

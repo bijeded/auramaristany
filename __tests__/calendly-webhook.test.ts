@@ -10,7 +10,13 @@ const { db } = vi.hoisted(() => ({
 }));
 
 const EMAIL = "cliente@example.com";
-const PROFILES = [{ id: "profile-1", email: EMAIL }];
+const PROFILES = [
+  { id: "profile-1", email: EMAIL },
+  { id: "profile-2", email: "otro.cliente@example.com" },
+];
+
+const oneOf = (hits: Row[]) =>
+  hits.length > 1 ? { data: null, error: { code: "PGRST116", message: "multiple rows" } } : { data: hits[0] ?? null, error: null };
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({
@@ -22,12 +28,14 @@ vi.mock("@/lib/supabase/service", () => ({
           : null;
       return {
         select: () => ({
+          eq: (_c: string, email: string) => ({
+            maybeSingle: async () => failure("select") ?? oneOf(PROFILES.filter((p) => p.email === email)),
+          }),
+          // Como PostgREST: `*` equivale a `%` y no se puede escapar.
           ilike: (_c: string, pattern: string) => ({
             maybeSingle: async () =>
-              failure("select") ?? {
-                data: PROFILES.find((p) => p.email.toLowerCase() === pattern.toLowerCase()) ?? null,
-                error: null,
-              },
+              failure("select") ??
+              oneOf(PROFILES.filter((p) => new RegExp(`^${pattern.replaceAll("*", ".*")}$`, "i").test(p.email))),
           }),
         }),
         upsert: async (row: Row, opts: { onConflict: string; ignoreDuplicates?: boolean }) => {
@@ -116,6 +124,20 @@ describe("POST /api/webhooks/calendly", () => {
       expect(db.bookings).toEqual([]);
     }
   );
+
+  it.each(["*@example.com", "c*te@example.com", "c%te@example.com", "client_@example.com"])(
+    "treats %s as a literal address, not as a pattern",
+    async (email) => {
+      expect((await send("invitee.created", { email })).status).toBe(200);
+      expect(db.bookings).toEqual([]);
+    }
+  );
+
+  it("matches the email whatever its case", async () => {
+    await send("invitee.created", { email: "Cliente@Example.com" });
+
+    expect(db.bookings[0]).toMatchObject({ profile_id: "profile-1" });
+  });
 
   it.each(["profiles.select", "bookings.upsert"])(
     "asks for a retry when %s fails, and the retry saves the booking",

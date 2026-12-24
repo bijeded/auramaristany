@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { BookingStatus } from "@/lib/supabase/types";
 import {
-  escapeLikePattern,
   hasFutureCall,
   nextScheduledDate,
   type BookingLike,
@@ -49,14 +48,14 @@ function bookingFailure(step: string, error: { code?: string }): Error {
 
 /**
  * El profile_id del email de Calendly (service-role), o null: el webhook confirma sin escribir.
- * ⚠ El email viene de terceros: se escapa antes de `ilike` (regla 5).
+ * ⚠ El email viene de terceros: `.eq` y no `ilike` (regla 5). Supabase Auth guarda los emails en minúsculas.
  */
 export async function getProfileIdByEmail(email: string): Promise<string | null> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("profiles")
     .select("id")
-    .ilike("email", escapeLikePattern(email))
+    .eq("email", email.toLowerCase())
     .maybeSingle();
   if (error) throw bookingFailure("profile lookup", error);
   return data?.id ?? null;

@@ -32,6 +32,8 @@ A1 follows from the code and the database schema; it has not been reproduced on 
 - If a booking event cannot be saved, the webhook answers with an error and Calendly retries it (for up to 24 hours, per its documentation).
 - A cancelled booking stays cancelled when an older "created" event arrives late. Today that would reactivate it. ADR 0001 accepted this because it was rare; retries make it likely, so it has to be fixed together.
 
+- The client is found by exact email. Today an address containing `*` could match another client (found in review).
+
 **D: error texts**
 
 - Uploading a progress photo shows a generic Spanish message on failure instead of the database's raw text. The message-cleanup cron stops returning raw database text too.
@@ -58,8 +60,8 @@ None.
 ## Impact
 
 - **Code:** `lib/admin/dayActions.ts`, `components/admin/DayCellMenu.tsx`, `components/admin/CloneWeekButton.tsx`, `app/api/admin/clients/[clientId]/route.ts`, `lib/content/booking-queries.ts`, `app/api/webhooks/calendly/route.ts`, `app/api/portal/photos/route.ts`, `app/api/cron/purge-messages/route.ts`, and their tests.
-- **Docs:** ADR 0001 and `BACKLOG.md`.
+- **Docs:** ADR 0001, `CLAUDE.md` rule 5 and `BACKLOG.md`.
 - **Sensitive surface:** yes, service-role and webhooks. `/security-review` is required. No fan-out change: the cron only changes its error text.
 - **Silent-defect surface:** yes, booking status and reads behind RLS. `/code-review` is required.
-- **Review rules touched:** 3, 6, 10, 16, 20.
+- **Review rules touched:** 3, 5, 6, 10, 16, 20.
 - **Money or people figures:** none.
